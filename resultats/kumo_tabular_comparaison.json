@@ -1,0 +1,137 @@
+{
+ "taille": "small",
+ "contexte": 3000,
+ "estimateurs": 4,
+ "vrais_messages": 267,
+ "vrais_arnaques": 87,
+ "variantes": {
+  "lr": {
+   "vrais_messages": {
+    "auc": 0.964,
+    "detection_a_5pct_de_fausses_alertes": 0.8391,
+    "detection_seuil_0.5": 0.8966,
+    "fausses_alertes_seuil_0.5": 0.0611,
+    "detection_seuil_0.7": 0.7126,
+    "fausses_alertes_seuil_0.7": 0.0111
+   },
+   "messages_synthetiques": {
+    "auc": 0.9879,
+    "detection_a_5pct_de_fausses_alertes": 0.9072,
+    "detection_seuil_0.5": 0.9849,
+    "fausses_alertes_seuil_0.5": 0.1278,
+    "detection_seuil_0.7": 0.8655,
+    "fausses_alertes_seuil_0.7": 0.0315
+   }
+  },
+  "tab": {
+   "vrais_messages": {
+    "auc": 0.8873,
+    "detection_a_5pct_de_fausses_alertes": 0.5172,
+    "detection_seuil_0.5": 0.7701,
+    "fausses_alertes_seuil_0.5": 0.1167,
+    "detection_seuil_0.7": 0.5632,
+    "fausses_alertes_seuil_0.7": 0.0722
+   },
+   "messages_synthetiques": {
+    "auc": 0.956,
+    "detection_a_5pct_de_fausses_alertes": 0.8002,
+    "detection_seuil_0.5": 0.9374,
+    "fausses_alertes_seuil_0.5": 0.179,
+    "detection_seuil_0.7": 0.8845,
+    "fausses_alertes_seuil_0.7": 0.0865
+   }
+  },
+  "pile": {
+   "vrais_messages": {
+    "auc": 0.96,
+    "detection_a_5pct_de_fausses_alertes": 0.8736,
+    "detection_seuil_0.5": 0.8966,
+    "fausses_alertes_seuil_0.5": 0.0556,
+    "detection_seuil_0.7": 0.8391,
+    "fausses_alertes_seuil_0.7": 0.0222
+   },
+   "messages_synthetiques": {
+    "auc": 0.974,
+    "detection_a_5pct_de_fausses_alertes": 0.8434,
+    "detection_seuil_0.5": 0.9743,
+    "fausses_alertes_seuil_0.5": 0.1672,
+    "detection_seuil_0.7": 0.9583,
+    "fausses_alertes_seuil_0.7": 0.1332
+   }
+  },
+  "moy_pile": {
+   "vrais_messages": {
+    "auc": 0.9696,
+    "detection_a_5pct_de_fausses_alertes": 0.8736,
+    "detection_seuil_0.5": 0.8851,
+    "fausses_alertes_seuil_0.5": 0.0556,
+    "detection_seuil_0.7": 0.8161,
+    "fausses_alertes_seuil_0.7": 0.0167
+   },
+   "messages_synthetiques": {
+    "auc": 0.987,
+    "detection_a_5pct_de_fausses_alertes": 0.9235,
+    "detection_seuil_0.5": 0.9788,
+    "fausses_alertes_seuil_0.5": 0.1642,
+    "detection_seuil_0.7": 0.9368,
+    "fausses_alertes_seuil_0.7": 0.0851
+   }
+  }
+ },
+ "ecart_avec_kora_lite_sur_les_vrais_messages": {
+  "tab": {
+   "auc": {
+    "moyenne": -0.0761,
+    "ic95": [
+     -0.1123,
+     -0.0427
+    ],
+    "distinct_du_hasard": true
+   },
+   "detection_5pct": {
+    "moyenne": -0.3232,
+    "ic95": [
+     -0.5057,
+     -0.1379
+    ],
+    "distinct_du_hasard": true
+   }
+  },
+  "pile": {
+   "auc": {
+    "moyenne": -0.0041,
+    "ic95": [
+     -0.0212,
+     0.0087
+    ],
+    "distinct_du_hasard": false
+   },
+   "detection_5pct": {
+    "moyenne": 0.0274,
+    "ic95": [
+     -0.069,
+     0.1379
+    ],
+    "distinct_du_hasard": false
+   }
+  },
+  "moy_pile": {
+   "auc": {
+    "moyenne": 0.0055,
+    "ic95": [
+     -0.0006,
+     0.0132
+    ],
+    "distinct_du_hasard": false
+   },
+   "detection_5pct": {
+    "moyenne": 0.0358,
+    "ic95": [
+     -0.0463,
+     0.1379
+    ],
+    "distinct_du_hasard": false
+   }
+  }
+ }
+}
