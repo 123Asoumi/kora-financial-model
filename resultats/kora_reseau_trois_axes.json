@@ -1,0 +1,304 @@
+{
+ "avertissement": "données synthétiques (reseau/simuler_momo.py) : valide la mécanique, pas la performance réelle",
+ "contexte": 1464,
+ "test": 2146,
+ "arnaques_test": 346,
+ "axe3_comptes": {
+  "auc_comptes_frauduleux": 0.8086,
+  "comptes_juges": 2966,
+  "dont_frauduleux": 93,
+  "signales_au_depart": 34,
+  "score_moyen_mules_reseaux_nes_apres_coupure": 0.354,
+  "score_moyen_fraudeurs_connus_non_signales": 0.43,
+  "score_moyen_comptes_normaux": 0.013
+ },
+ "vitesse_processeur": {
+  "axe2_secondes_par_transaction": 1.604,
+  "axe1_secondes_par_transaction": 0.0045
+ },
+ "variantes": {
+  "axe1_kumo_tabular": {
+   "tout_le_test": {
+    "detection_a_1pct_fausses_alertes": 0.8237,
+    "auc": 0.9882
+   },
+   "destinataire_pas_sur_liste_noire": {
+    "detection_a_1pct_fausses_alertes": 0.8258,
+    "auc": 0.9877
+   },
+   "reseaux_nes_apres_coupure": {
+    "detection_a_1pct_fausses_alertes": 0.7857,
+    "auc": 0.9854
+   },
+   "scenario_faux_transfert": {
+    "detection_a_1pct_fausses_alertes": 0.9118,
+    "auc": 0.9955
+   },
+   "scenario_frais_a_payer": {
+    "detection_a_1pct_fausses_alertes": 0.6766,
+    "auc": 0.9778
+   },
+   "scenario_prise_de_compte": {
+    "detection_a_1pct_fausses_alertes": 0.991,
+    "auc": 0.9993
+   }
+  },
+  "axe2_kumo_anomaly_seul": {
+   "tout_le_test": {
+    "detection_a_1pct_fausses_alertes": 0.0202,
+    "auc": 0.5914
+   },
+   "destinataire_pas_sur_liste_noire": {
+    "detection_a_1pct_fausses_alertes": 0.0209,
+    "auc": 0.5928
+   },
+   "reseaux_nes_apres_coupure": {
+    "detection_a_1pct_fausses_alertes": 0.0238,
+    "auc": 0.5755
+   },
+   "scenario_faux_transfert": {
+    "detection_a_1pct_fausses_alertes": 0.0588,
+    "auc": 0.6927
+   },
+   "scenario_frais_a_payer": {
+    "detection_a_1pct_fausses_alertes": 0.006,
+    "auc": 0.5425
+   },
+   "scenario_prise_de_compte": {
+    "detection_a_1pct_fausses_alertes": 0.018,
+    "auc": 0.6029
+   }
+  },
+  "axe2_reference_ecart_simple": {
+   "tout_le_test": {
+    "detection_a_1pct_fausses_alertes": 0.0636,
+    "auc": 0.6575
+   },
+   "destinataire_pas_sur_liste_noire": {
+    "detection_a_1pct_fausses_alertes": 0.0592,
+    "auc": 0.6608
+   },
+   "reseaux_nes_apres_coupure": {
+    "detection_a_1pct_fausses_alertes": 0.0774,
+    "auc": 0.6617
+   },
+   "scenario_faux_transfert": {
+    "detection_a_1pct_fausses_alertes": 0.1324,
+    "auc": 0.7968
+   },
+   "scenario_frais_a_payer": {
+    "detection_a_1pct_fausses_alertes": 0.012,
+    "auc": 0.532
+   },
+   "scenario_prise_de_compte": {
+    "detection_a_1pct_fausses_alertes": 0.0991,
+    "auc": 0.7611
+   }
+  },
+  "axe3_kumo_relational_seul": {
+   "tout_le_test": {
+    "detection_a_1pct_fausses_alertes": 0.0,
+    "auc": 0.8382
+   },
+   "destinataire_pas_sur_liste_noire": {
+    "detection_a_1pct_fausses_alertes": 0.0,
+    "auc": 0.8146
+   },
+   "reseaux_nes_apres_coupure": {
+    "detection_a_1pct_fausses_alertes": 0.0,
+    "auc": 0.7979
+   },
+   "scenario_faux_transfert": {
+    "detection_a_1pct_fausses_alertes": 0.0,
+    "auc": 0.8779
+   },
+   "scenario_frais_a_payer": {
+    "detection_a_1pct_fausses_alertes": 0.0,
+    "auc": 0.8219
+   },
+   "scenario_prise_de_compte": {
+    "detection_a_1pct_fausses_alertes": 0.0,
+    "auc": 0.8383
+   }
+  },
+  "axes_1_2_kumo": {
+   "tout_le_test": {
+    "detection_a_1pct_fausses_alertes": 0.8006,
+    "auc": 0.9872
+   },
+   "destinataire_pas_sur_liste_noire": {
+    "detection_a_1pct_fausses_alertes": 0.8014,
+    "auc": 0.9866
+   },
+   "reseaux_nes_apres_coupure": {
+    "detection_a_1pct_fausses_alertes": 0.756,
+    "auc": 0.9843
+   },
+   "scenario_faux_transfert": {
+    "detection_a_1pct_fausses_alertes": 0.8971,
+    "auc": 0.9951
+   },
+   "scenario_frais_a_payer": {
+    "detection_a_1pct_fausses_alertes": 0.6407,
+    "auc": 0.9763
+   },
+   "scenario_prise_de_compte": {
+    "detection_a_1pct_fausses_alertes": 0.982,
+    "auc": 0.9989
+   }
+  },
+  "axes_1_3_kumo": {
+   "tout_le_test": {
+    "detection_a_1pct_fausses_alertes": 0.7717,
+    "auc": 0.9872
+   },
+   "destinataire_pas_sur_liste_noire": {
+    "detection_a_1pct_fausses_alertes": 0.7282,
+    "auc": 0.9873
+   },
+   "reseaux_nes_apres_coupure": {
+    "detection_a_1pct_fausses_alertes": 0.6131,
+    "auc": 0.977
+   },
+   "scenario_faux_transfert": {
+    "detection_a_1pct_fausses_alertes": 0.8382,
+    "auc": 0.9963
+   },
+   "scenario_frais_a_payer": {
+    "detection_a_1pct_fausses_alertes": 0.6228,
+    "auc": 0.9759
+   },
+   "scenario_prise_de_compte": {
+    "detection_a_1pct_fausses_alertes": 0.955,
+    "auc": 0.9987
+   }
+  },
+  "kora_reseau_3_axes_kumo": {
+   "tout_le_test": {
+    "detection_a_1pct_fausses_alertes": 0.8092,
+    "auc": 0.9878
+   },
+   "destinataire_pas_sur_liste_noire": {
+    "detection_a_1pct_fausses_alertes": 0.77,
+    "auc": 0.9878
+   },
+   "reseaux_nes_apres_coupure": {
+    "detection_a_1pct_fausses_alertes": 0.6488,
+    "auc": 0.9774
+   },
+   "scenario_faux_transfert": {
+    "detection_a_1pct_fausses_alertes": 0.8676,
+    "auc": 0.9962
+   },
+   "scenario_frais_a_payer": {
+    "detection_a_1pct_fausses_alertes": 0.7006,
+    "auc": 0.9773
+   },
+   "scenario_prise_de_compte": {
+    "detection_a_1pct_fausses_alertes": 0.9369,
+    "auc": 0.9984
+   }
+  },
+  "kora_reseau_axe2_simple": {
+   "tout_le_test": {
+    "detection_a_1pct_fausses_alertes": 0.7948,
+    "auc": 0.9877
+   },
+   "destinataire_pas_sur_liste_noire": {
+    "detection_a_1pct_fausses_alertes": 0.7526,
+    "auc": 0.9878
+   },
+   "reseaux_nes_apres_coupure": {
+    "detection_a_1pct_fausses_alertes": 0.6012,
+    "auc": 0.9763
+   },
+   "scenario_faux_transfert": {
+    "detection_a_1pct_fausses_alertes": 0.8382,
+    "auc": 0.9955
+   },
+   "scenario_frais_a_payer": {
+    "detection_a_1pct_fausses_alertes": 0.6766,
+    "auc": 0.9774
+   },
+   "scenario_prise_de_compte": {
+    "detection_a_1pct_fausses_alertes": 0.9459,
+    "auc": 0.9985
+   }
+  },
+  "reference_boosting_axe1": {
+   "tout_le_test": {
+    "detection_a_1pct_fausses_alertes": 0.7428,
+    "auc": 0.9848
+   },
+   "destinataire_pas_sur_liste_noire": {
+    "detection_a_1pct_fausses_alertes": 0.7422,
+    "auc": 0.9839
+   },
+   "reseaux_nes_apres_coupure": {
+    "detection_a_1pct_fausses_alertes": 0.7143,
+    "auc": 0.9843
+   },
+   "scenario_faux_transfert": {
+    "detection_a_1pct_fausses_alertes": 0.8382,
+    "auc": 0.9952
+   },
+   "scenario_frais_a_payer": {
+    "detection_a_1pct_fausses_alertes": 0.5569,
+    "auc": 0.9716
+   },
+   "scenario_prise_de_compte": {
+    "detection_a_1pct_fausses_alertes": 0.964,
+    "auc": 0.9982
+   }
+  },
+  "reference_boosting_3_axes": {
+   "tout_le_test": {
+    "detection_a_1pct_fausses_alertes": 0.7139,
+    "auc": 0.9777
+   },
+   "destinataire_pas_sur_liste_noire": {
+    "detection_a_1pct_fausses_alertes": 0.6551,
+    "auc": 0.9762
+   },
+   "reseaux_nes_apres_coupure": {
+    "detection_a_1pct_fausses_alertes": 0.6012,
+    "auc": 0.9686
+   },
+   "scenario_faux_transfert": {
+    "detection_a_1pct_fausses_alertes": 0.7941,
+    "auc": 0.9925
+   },
+   "scenario_frais_a_payer": {
+    "detection_a_1pct_fausses_alertes": 0.5389,
+    "auc": 0.9591
+   },
+   "scenario_prise_de_compte": {
+    "detection_a_1pct_fausses_alertes": 0.9279,
+    "auc": 0.9968
+   }
+  }
+ },
+ "ecarts_auc_ic95": {
+  "kora_reseau_3_axes_kumo vs axe1_kumo_tabular": {
+   "moyenne": -0.0004,
+   "ic95": [
+    -0.0029,
+    0.0022
+   ]
+  },
+  "kora_reseau_3_axes_kumo vs reference_boosting_3_axes": {
+   "moyenne": 0.0102,
+   "ic95": [
+    0.0055,
+    0.0158
+   ]
+  },
+  "kora_reseau_3_axes_kumo vs kora_reseau_axe2_simple": {
+   "moyenne": 0.0,
+   "ic95": [
+    -0.001,
+    0.0011
+   ]
+  }
+ }
+}
