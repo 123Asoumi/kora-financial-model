@@ -12,3 +12,4 @@ data/externes/brut/
 # Keystore de signature Android : SECRET, ne jamais versionner
 *.jks
 *.keystore
+data/transactions_simulees/
