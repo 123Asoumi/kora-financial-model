@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GPUteam5 · KORA, le bouclier anti-arnaque Mobile Money</title>
+<meta name="description" content="GPUteam5 présente KORA : colle un SMS, un message WhatsApp ou une capture d'écran, en français ou en fon. KORA dit si c'est une arnaque Mobile Money, explique pourquoi et donne le bon réflexe.">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" href="icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  /* GPUteam5 : blanc, bleu du logo, noir. Une seule échelle d'espacement, un seul rayon pour les cartes, un seul bouton (la pilule), une seule ligne fine.
+     Interface neutre à plus de 90 % : la couleur vient du logo, de la mascotte et des vrais écrans de l'appli. */
+  :root {
+    color-scheme: light;
+    --blanc: #FFFFFF; --ink: #0B0F1A; --ink-2: #2B3144; --muted: #4B5366;
+    --bleu: #0052FE; --bleu-fonce: #0040C9; --bleu-pale: #EDF3FF; --bleu-ligne: #CFE0FF;
+    --nuit: #0B0F1A; --gris: #F4F6FA; --ligne: rgba(11, 15, 26, .12);
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px; --s9: 96px; --s10: 128px;
+    --rayon: 20px; --nav: 72px; --gut: 80px;
+    --titre: "Space Grotesk", "Arial Narrow", system-ui, sans-serif; --texte: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: auto; scroll-padding-top: var(--nav); }
+  body { margin: 0; background: var(--blanc); color: var(--ink); font-family: var(--texte); font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  img { max-width: 100%; display: block; }
+  p { margin: 0; }
+  h1, h2, h3, h4 { margin: 0; font-family: var(--titre); font-weight: 700; letter-spacing: -.035em; line-height: 1.04; text-wrap: balance; }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--bleu); outline-offset: 3px; border-radius: 8px; }
+  .wrap { width: min(1280px, calc(100% - 2 * var(--gut))); margin-left: auto; margin-right: auto; }
+  .i { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .skip { position: absolute; left: var(--s4); top: -80px; z-index: 100; background: var(--ink); color: #fff; padding: var(--s3) var(--s5); border-radius: 999px; font-weight: 600; text-decoration: none; }
+  .skip:focus { top: var(--s3); }
+
+  /* ---------- boutons : une seule forme, la pilule ---------- */
+  .bt { display: inline-flex; align-items: center; justify-content: center; gap: var(--s3); min-height: 52px; padding: 0 var(--s6); border-radius: 999px; border: 2px solid transparent; font: 600 16px var(--texte); text-decoration: none; cursor: pointer; transition: transform .15s, background .15s, border-color .15s, color .15s; }
+  .bt:hover { transform: translateY(-2px); } .bt:active { transform: translateY(0) scale(.98); }
+  .bt .i { font-size: 20px; }
+  .bt.plein { background: var(--bleu); color: #fff; } .bt.plein:hover { background: var(--bleu-fonce); }
+  .bt.contour { background: transparent; color: var(--ink); border-color: var(--ink); } .bt.contour:hover { background: var(--ink); color: #fff; }
+  .bt.blanc { background: #fff; color: var(--ink); } .bt.blanc:hover { background: var(--bleu-pale); }
+  .bt.filet { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .5); } .bt.filet:hover { background: #fff; color: var(--ink); }
+  .lien { text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat; transition: background-size .25s; } .lien:hover { background-size: 100% 2px; }
+
+  /* ---------- en-tête ---------- */
+  .nav { position: fixed; z-index: 50; left: 0; right: 0; top: 0; height: var(--nav); background: rgba(255, 255, 255, .88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid transparent; transition: border-color .2s; padding-top: env(safe-area-inset-top, 0px); }
+  .nav.fil { border-bottom-color: var(--ligne); }
+  .nav .wrap { height: 100%; display: flex; align-items: center; gap: var(--s6); }
+  .logo { display: inline-flex; align-items: center; min-height: 44px; flex: none; } .logo img { height: 26px; width: auto; }
+  .liens { display: flex; gap: var(--s5); margin-left: auto; }
+  .liens a { font-size: 15px; font-weight: 500; color: var(--ink-2); }
+  .nav .bt { min-height: 44px; padding: 0 var(--s5); font-size: 15px; }
+  .burger { display: none; margin-left: auto; width: 44px; height: 44px; border: 1px solid var(--ligne); background: #fff; color: var(--ink); border-radius: 50%; place-items: center; cursor: pointer; }
+  .burger .i { font-size: 22px; }
+  .menu { display: none; position: absolute; left: 0; right: 0; top: 100%; background: #fff; border-bottom: 1px solid var(--ligne); padding: var(--s2) max(var(--s5), env(safe-area-inset-left, 0px)) var(--s5); }
+  .menu.ouvert { display: grid; }
+  .menu a { text-decoration: none; font-family: var(--titre); font-weight: 600; font-size: 22px; padding: var(--s4) 0; border-bottom: 1px solid var(--ligne); }
+
+  /* ---------- sections : une par écran ---------- */
+  main > section { position: relative; min-height: 100svh; padding: calc(var(--nav) + var(--s7)) 0 var(--s8); display: flex; align-items: center; }
+  main > section > .wrap { position: relative; z-index: 1; }
+  .tete { max-width: 760px; margin-bottom: var(--s7); display: grid; gap: var(--s4); }
+  .tete.centre { margin-left: auto; margin-right: auto; text-align: center; justify-items: center; }
+  h2 { font-size: clamp(34px, 4.6vw, 64px); }
+  .tete p { color: var(--muted); font-size: 19px; max-width: 34em; }
+
+  /* ---------- héros ---------- */
+  .hero { text-align: center; background: radial-gradient(900px 480px at 82% 0%, rgba(0, 82, 254, .14), transparent 70%), radial-gradient(700px 400px at 8% 6%, rgba(255, 217, 174, .5), transparent 70%), linear-gradient(180deg, #F3F7FF 0%, #FFFFFF 78%); overflow: hidden; }
+  .hero > .wrap { padding-bottom: var(--s10); }
+  .hero .decor { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 220px; z-index: 0; pointer-events: none; }
+  .hero .mascotte { position: absolute; z-index: 0; right: 3%; top: -64px; width: 300px; height: 430px; clip-path: inset(0 0 10% 0); }
+  .hero .mascotte iframe { pointer-events: none; }
+  .puce { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: var(--s2); background: #fff; border: 1px solid var(--bleu-ligne); border-radius: 999px; padding: var(--s2) var(--s4); font-size: 14px; font-weight: 500; color: var(--ink-2); }
+  .puce::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--bleu); }
+  .hero h1 { position: relative; z-index: 1; max-width: 8.8em; margin: var(--s5) auto 0; font-size: clamp(52px, 8.4vw, 116px); letter-spacing: -.05em; line-height: .96; }
+  .souligne { position: relative; display: inline-block; }
+  .souligne svg { position: absolute; left: -2%; bottom: -.1em; width: 104%; height: .18em; overflow: visible; }
+  .hero .sous { position: relative; z-index: 1; margin: var(--s5) auto 0; max-width: 31em; color: var(--ink-2); font-size: clamp(18px, 1.6vw, 21px); }
+  .actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s3); margin-top: var(--s6); }
+  .hero .note { position: relative; z-index: 1; margin-top: var(--s5); font-size: 14px; color: var(--muted); display: inline-flex; align-items: center; gap: var(--s2); }
+  .hero .note .i { font-size: 16px; color: var(--bleu); }
+  [data-enter] { animation: entre .8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d, 0s); }
+  @keyframes entre { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- la mascotte : l'image en attendant, puis la vraie mascotte 3D de l'appli ---------- */
+  .vivante { position: relative; filter: drop-shadow(0 12px 12px rgba(11, 15, 26, .25)); }
+  .vivante img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; transform-origin: 50% 100%; animation: balance 5s ease-in-out infinite; }
+  .vivante iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; opacity: 0; }
+  .vivante.pret iframe { opacity: 1; } .vivante.pret img { opacity: 0; }
+  @media (pointer: coarse) { .vivante iframe { pointer-events: none; } }
+  @keyframes balance { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg) translateY(-4px); } }
+
+  /* ---------- scène des chiffres ---------- */
+  .arene { position: relative; overflow: hidden; border-radius: var(--rayon); height: 500px; border: 1px solid var(--ligne); background: radial-gradient(380px 380px at 50% 74%, rgba(255, 217, 174, .9), rgba(255, 217, 174, 0) 70%), linear-gradient(180deg, var(--bleu-pale) 0%, #fff 100%); }
+  .harpe { position: absolute; left: 0; right: 0; bottom: 0; height: 82%; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 3%; pointer-events: none; }
+  .harpe i { width: 2px; border-radius: 2px; background: linear-gradient(180deg, rgba(0, 82, 254, 0), var(--bleu-ligne) 40%, #FF8A2B); opacity: .85; animation: pince 2.6s ease-in-out infinite; }
+  .harpe i:nth-child(3n) { animation-delay: .4s; } .harpe i:nth-child(3n+1) { animation-delay: .9s; }
+  @keyframes pince { 0%, 60%, 100% { transform: translateX(0); } 64% { transform: translateX(4px); } 69% { transform: translateX(-3px); } 74% { transform: translateX(2px); } 79% { transform: translateX(-1px); } }
+  .arene .mascotte.centre { position: absolute; z-index: 2; left: 50%; bottom: -14px; width: 360px; height: 510px; margin-left: -180px; }
+  .tuile { position: absolute; z-index: 3; width: min(250px, 25%); border-radius: var(--rayon); padding: var(--s5); display: grid; gap: var(--s5); align-content: space-between; animation: flotte 6s ease-in-out infinite; transition: box-shadow .25s, transform .25s; }
+  .tuile.a { background: var(--bleu); color: #fff; } .tuile.b { background: var(--nuit); color: #fff; } .tuile.c { background: #fff; color: var(--ink); border: 1px solid var(--ligne); } .tuile.d { background: var(--bleu-pale); color: var(--ink); border: 1px solid var(--bleu-ligne); }
+  .t1 { left: 4%; top: 44px; } .t2 { right: 4%; top: 78px; animation-delay: -1.5s; } .t3 { left: 7%; bottom: 52px; animation-delay: -3s; } .t4 { right: 7%; bottom: 40px; animation-delay: -4.5s; }
+  .tuile.vif, .tuile:hover { box-shadow: 0 22px 36px -18px rgba(11, 15, 26, .55); transform: translateY(-2px); z-index: 4; }
+  @keyframes flotte { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+  .tuile .ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; background: rgba(255, 255, 255, .18); }
+  .tuile.c .ic, .tuile.d .ic { background: var(--bleu-pale); color: var(--bleu); } .tuile.d .ic { background: #fff; }
+  .tuile b { display: block; font-family: var(--titre); font-weight: 700; font-size: clamp(30px, 3vw, 40px); letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .tuile small { display: block; margin-top: var(--s2); font-size: 15px; line-height: 1.35; opacity: .9; }
+
+  /* ---------- démonstration : de vrais écrans de l'appli ---------- */
+  .demo { background: var(--gris); }
+  .demo .wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: var(--s9); align-items: start; }
+  .demo .tete { margin-bottom: 0; }
+  .onglets { display: grid; gap: var(--s3); margin-top: var(--s5); }
+  .onglet { display: grid; gap: var(--s2); text-align: left; background: #fff; border: 1px solid var(--ligne); border-radius: var(--rayon); padding: var(--s5); cursor: pointer; font: inherit; color: inherit; transition: border-color .2s, transform .2s, box-shadow .2s; }
+  .onglet:hover { transform: translateY(-2px); }
+  .onglet b { font-family: var(--titre); font-size: 20px; letter-spacing: -.02em; display: flex; align-items: center; gap: var(--s3); }
+  .onglet b::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #D92D20; } .onglet[data-i="2"] b::before { background: #0B7A43; }
+  .onglet span { color: var(--muted); font-size: 16px; line-height: 1.5; }
+  .onglet[aria-selected="true"] { border-color: var(--bleu); box-shadow: 0 0 0 1px var(--bleu); }
+  .tel { position: relative; justify-self: center; width: min(320px, 78vw); aspect-ratio: 600 / 997; background: var(--ink); border-radius: 44px 44px 0 0; padding: 12px 12px 0; box-shadow: 0 40px 60px -30px rgba(11, 15, 26, .5); }
+  .tel .ecran { position: relative; width: 100%; height: 100%; border-radius: 34px 34px 0 0; overflow: hidden; background: #F6F3FF; }
+  .tel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; transition: opacity .35s; }
+  .tel img.actif { opacity: 1; }
+
+  /* ---------- trois gestes ---------- */
+  .gestes { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s5); counter-reset: geste; }
+  .geste { border: 1px solid var(--ligne); border-radius: var(--rayon); padding: var(--s5); display: grid; gap: var(--s4); align-content: start; min-height: 260px; transition: transform .2s, box-shadow .2s; }
+  .geste:hover { transform: translateY(-2px); box-shadow: 0 18px 30px -22px rgba(11, 15, 26, .5); }
+  .geste .vis { height: 140px; border-radius: 12px; background: var(--bleu-pale); display: grid; place-items: center; color: var(--bleu); font-size: 56px; position: relative; }
+  .geste .vis::after { counter-increment: geste; content: counter(geste); position: absolute; left: var(--s3); top: var(--s3); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--bleu); color: #fff; font-family: var(--titre); font-weight: 700; font-size: 16px; }
+  .geste h3 { font-size: 24px; letter-spacing: -.03em; }
+  .geste p { color: var(--muted); }
+  .canaux { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s6); }
+  .canal { display: inline-flex; align-items: center; gap: var(--s3); border: 1px solid var(--ligne); border-radius: 999px; padding: var(--s2) var(--s5) var(--s2) var(--s3); font-weight: 500; font-size: 16px; }
+  .canal .i { font-size: 18px; color: var(--bleu); }
+
+  /* ---------- fonctions ---------- */
+  .fonctions { background: var(--gris); }
+  .grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s5); }
+  .carte { background: #fff; border: 1px solid var(--ligne); border-radius: var(--rayon); padding: var(--s5); display: grid; gap: var(--s2); align-content: start; transition: transform .2s, box-shadow .2s; }
+  .carte:hover { transform: translateY(-2px); box-shadow: 0 18px 30px -22px rgba(11, 15, 26, .5); }
+  .carte .ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--bleu-pale); color: var(--bleu); font-size: 22px; margin-bottom: var(--s2); }
+  .carte h3 { font-size: 24px; letter-spacing: -.03em; }
+  .carte p { color: var(--muted); font-size: 16px; }
+
+  /* ---------- règles d'or ---------- */
+  .regles .enonce { font-family: var(--titre); font-weight: 700; font-size: clamp(36px, 5.6vw, 84px); letter-spacing: -.045em; line-height: 1.02; max-width: 15em; }
+  .regles .mot { opacity: .2; transition: opacity .25s; } .regles .mot.on { opacity: 1; } .regles .mot.bleu.on { color: var(--bleu); }
+  .reflexes { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s5); margin-top: var(--s8); }
+  .reflexes p { border-top: 2px solid var(--ink); padding-top: var(--s4); font-size: 19px; line-height: 1.45; color: var(--ink-2); }
+
+  /* ---------- équipe ---------- */
+  .equipe { background: var(--gris); }
+  .gens { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s5); }
+  .membre { display: grid; gap: var(--s2); align-content: start; } .membre .photo { margin-bottom: var(--s2); }
+  .gens .photo { overflow: hidden; border-radius: var(--rayon); aspect-ratio: 1; background: var(--bleu-pale); }
+  .gens img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s; } .membre:hover img { transform: scale(1.03); }
+  .gens h3 { font-size: 20px; letter-spacing: -.02em; line-height: 1.2; }
+  .gens p { color: var(--muted); font-size: 16px; }
+
+  /* ---------- bande noire : télécharger ---------- */
+  .appel { background: var(--nuit); color: #fff; overflow: hidden; }
+  .appel .wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: var(--s8); align-items: start; }
+  .appel h2 { font-size: clamp(38px, 5.4vw, 76px); }
+  .appel p { color: #C9D0E0; font-size: 19px; margin-top: var(--s5); max-width: 28em; }
+  .appel .actions { justify-content: flex-start; margin-top: var(--s6); }
+  .appel .scene { position: relative; height: 520px; }
+  .appel .scene .mascotte { position: absolute; left: 50%; bottom: -18px; width: 360px; height: 520px; margin-left: -180px; z-index: 2; }
+  .appel .harpe { height: 70%; padding: 0 4%; }
+  .appel .harpe i { background: linear-gradient(180deg, rgba(0, 82, 254, 0), #3D7BFF 40%, #FF8A2B); }
+
+  /* ---------- questions ---------- */
+  .faq .wrap { display: grid; grid-template-columns: 1fr 1.4fr; gap: var(--s9); align-items: start; }
+  .faq .tete { margin-bottom: 0; }
+  .liste { display: grid; gap: 0; border-top: 1px solid var(--ligne); }
+  details { border-bottom: 1px solid var(--ligne); }
+  summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s5); padding: var(--s5) 0; font-family: var(--titre); font-weight: 600; font-size: 21px; letter-spacing: -.02em; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--ligne); display: grid; place-items: center; font-family: var(--texte); font-weight: 400; font-size: 22px; transition: transform .2s, background .2s; }
+  details[open] summary::after { transform: rotate(45deg); background: var(--bleu-pale); }
+  details p { color: var(--muted); padding: 0 0 var(--s5); max-width: 38em; }
+
+  /* ---------- pied ---------- */
+  footer { background: var(--nuit); color: #C9D0E0; padding: var(--s9) 0 calc(var(--s7) + env(safe-area-inset-bottom, 0px)); }
+  footer .haut { display: grid; grid-template-columns: 1.2fr 1fr; gap: var(--s8); align-items: start; }
+  footer .logo img { height: 34px; }
+  footer p { margin-top: var(--s4); max-width: 30em; }
+  footer .cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3) var(--s7); }
+  footer a { color: #fff; font-weight: 500; display: inline-flex; align-items: center; min-height: 44px; }
+  footer .bas { margin-top: var(--s8); padding-top: var(--s5); border-top: 1px solid rgba(255, 255, 255, .16); font-size: 14px; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); justify-content: space-between; }
+
+  @media (max-width: 1023px) {
+    :root { --gut: 40px; }
+    .demo .wrap, .appel .wrap, .faq .wrap, footer .haut { grid-template-columns: 1fr; gap: var(--s7); }
+    .grille, .gestes, .reflexes { grid-template-columns: 1fr 1fr; } .gens { grid-template-columns: 1fr 1fr; }
+    main > section { min-height: 0; }
+    .appel .scene { height: 440px; } .appel .scene .mascotte { width: 300px; height: 440px; margin-left: -150px; }
+  }
+  @media (max-width: 1023px) { .hero { min-height: 100svh; } }
+  @media (max-width: 860px) { .liens, .nav .bt { display: none; } .burger { display: grid; } }
+  @media (max-width: 760px) {
+    :root { --gut: 20px; }
+    main > section { padding: calc(var(--nav) + var(--s6)) 0 var(--s7); }
+    .hero > .wrap { padding-top: var(--s9); padding-bottom: var(--s9); }
+    .hero .mascotte { width: 150px; height: 215px; right: 9%; top: -12px; }
+    .grille, .gestes, .reflexes { grid-template-columns: 1fr; }
+    .arene { height: auto; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); padding: var(--s4); }
+    .arene .mascotte.centre { position: relative; grid-column: 1 / -1; left: auto; bottom: auto; margin: 0 auto; width: 270px; height: 380px; order: -1; }
+    .tuile { position: relative; width: auto; left: auto; right: auto; top: auto; bottom: auto; padding: var(--s4); gap: var(--s4); }
+    footer .cols { grid-template-columns: 1fr 1fr; gap: var(--s3) var(--s5); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .regles .mot { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sms" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21v-4M8 9h8M8 12.5h5"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9 5V4h6v1M9 11h6M9 15h4"/></symbol>
+  <symbol id="i-call" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-lang" viewBox="0 0 24 24"><path d="M4 6h9M8.5 4v2M6 6c.5 4 3 6.5 6 8M11 6c-.5 3-3 6-7 8M13 20l4-9 4 9M14.5 17h5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-bulle" viewBox="0 0 24 24"><circle cx="15" cy="9" r="5.5"/><path d="M3 14v5a2 2 0 0 0 2 2h9"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M3 9a14 14 0 0 1 18 0M6 12.5a9.5 9.5 0 0 1 12 0M9 16a5 5 0 0 1 6 0M12 19.5v.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+  <symbol id="i-screens" viewBox="0 0 24 24"><rect x="3" y="4" width="14" height="10" rx="2"/><rect x="15" y="10" width="6" height="10" rx="1.5"/><path d="M8 18h4"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-4 4-4 14 0 18M12 3c4 4 4 14 0 18"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="3"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8M12 16v5"/></symbol>
+</svg>
+
+<a class="skip" href="#haut">Aller au contenu</a>
+
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="logo" href="#haut" aria-label="GPUteam5, accueil"><img src="gputeam5.png" alt="GPUteam5" width="200" height="26"></a>
+    <nav class="liens" aria-label="Navigation principale">
+      <a class="lien" href="#demo">Démo</a><a class="lien" href="#fonctions">Fonctions</a><a class="lien" href="#equipe">Équipe</a><a class="lien" href="#telecharger">Télécharger</a><a class="lien" href="#faq">Questions</a>
+    </nav>
+    <a class="bt plein" href="https://kora-0-01.vercel.app">Essayer KORA</a>
+    <button class="burger" id="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu"><svg class="i"><use href="#i-menu"/></svg></button>
+  </div>
+  <div class="menu" id="menu"><a href="#demo">Démo</a><a href="#fonctions">Fonctions</a><a href="#equipe">Équipe</a><a href="#telecharger">Télécharger</a><a href="#faq">Questions</a></div>
+</header>
+
+<main id="haut">
+  <section class="hero">
+    <svg class="decor" viewBox="0 0 1440 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <path d="M0 300V160L120 100 230 160 340 80 470 170 600 110 720 180 860 90 990 170 1110 120 1240 180 1340 130 1440 170V300Z" fill="#E3ECFF"/>
+      <path d="M0 300V206L140 156 260 214 400 146 540 220 680 164 820 228 960 156 1100 224 1250 166 1440 218V300Z" fill="#D2E1FF"/>
+      <g fill="#fff"><ellipse cx="86" cy="226" rx="80" ry="26"/><ellipse cx="150" cy="208" rx="50" ry="26"/><ellipse cx="1340" cy="218" rx="92" ry="28"/><ellipse cx="1280" cy="200" rx="52" ry="26"/></g>
+      <path d="M0 300V252L180 216 340 260 520 224 700 264 900 220 1080 260 1260 228 1440 260V300Z" fill="#FFFFFF"/>
+    </svg>
+    <div class="wrap">
+      <div class="mascotte vivante" data-scenario="hero" role="img" aria-label="Korachoupi, la mascotte de KORA"><img src="korachoupi.webp" alt="" width="174" height="360"></div>
+      <span class="puce" data-enter style="--d:.05s">GPUteam5 · GPU Challenge 2026</span>
+      <h1 data-enter style="--d:.12s"><span class="souligne">Vérifie<svg viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 9 C 38 2, 74 13, 112 6 S 176 3, 197 8" fill="none" stroke="#0052FE" stroke-width="5" stroke-linecap="round"/></svg></span> avant de payer.</h1>
+      <p class="sous" data-enter style="--d:.22s">KORA lit un SMS, un message WhatsApp ou une capture d'écran, en français ou en fon. Il dit si c'est une arnaque Mobile Money, explique pourquoi et donne le bon réflexe.</p>
+      <div class="actions" data-enter style="--d:.3s">
+        <a class="bt plein" href="https://kora-0-01.vercel.app"><svg class="i"><use href="#i-globe"/></svg>Essayer dans le navigateur</a>
+        <a class="bt contour" href="#telecharger">Télécharger l'appli</a>
+      </div>
+      <p class="note" data-enter style="--d:.38s"><svg class="i"><use href="#i-lock"/></svg>L'analyse se fait dans ton téléphone.</p>
+    </div>
+  </section>
+
+  <section id="chiffres">
+    <div class="wrap">
+      <div class="tete"><h2>Un petit modèle, une grande protection.</h2></div>
+      <div class="arene" id="arene">
+        <div class="harpe" aria-hidden="true"><i style="height:34%"></i><i style="height:52%"></i><i style="height:70%"></i><i style="height:46%"></i><i style="height:88%"></i><i style="height:60%"></i><i style="height:40%"></i><i style="height:76%"></i><i style="height:54%"></i><i style="height:92%"></i><i style="height:64%"></i><i style="height:44%"></i><i style="height:72%"></i><i style="height:38%"></i></div>
+        <div class="mascotte centre vivante" data-scenario="arene" role="img" aria-label="Korachoupi, la mascotte de KORA"><img src="korachoupi.webp" alt="" width="174" height="360"></div>
+        <div class="tuile a t1" data-e="surpris"><span class="ic"><svg class="i"><use href="#i-cube"/></svg></span><div><b><span data-n="964">964</span> Ko</b><small>le modèle, dans ton téléphone</small></div></div>
+        <div class="tuile b t2" data-e="content"><span class="ic"><svg class="i"><use href="#i-shield"/></svg></span><div><b><span data-n="5">5</span> types</b><small>de messages reconnus</small></div></div>
+        <div class="tuile c t3" data-e="joyeux"><span class="ic"><svg class="i"><use href="#i-lang"/></svg></span><div><b><span data-n="2">2</span> langues</b><small>le français et le fon</small></div></div>
+        <div class="tuile d t4" data-e="amoureux"><span class="ic"><svg class="i"><use href="#i-screens"/></svg></span><div><b><span data-n="3">3</span> écrans</b><small>web, Android, Windows</small></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="demo" id="demo">
+    <div class="wrap">
+      <div>
+        <div class="tete"><h2>Colle un message, KORA répond.</h2><p>Voici l'appli, avec trois vrais messages passés dans KORA. Le verdict arrive en moins d'une seconde.</p></div>
+        <div class="onglets" role="tablist" aria-label="Messages d'exemple">
+          <button class="onglet" role="tab" aria-selected="true" data-i="0"><b>Un faux agent MTN</b><span>Il réclame le code reçu par SMS. KORA le classe en demande de code secret et dit de raccrocher.</span></button>
+          <button class="onglet" role="tab" aria-selected="false" data-i="1"><b>Un prêt rapide</b><span>Un crédit sans garantie qui demande des frais d'avance. KORA y voit une fausse offre de crédit.</span></button>
+          <button class="onglet" role="tab" aria-selected="false" data-i="2"><b>Un vrai SMS de dépôt</b><span>KORA ne crie pas à l'arnaque : le message ressemble à un message normal.</span></button>
+        </div>
+      </div>
+      <div class="tel">
+        <div class="ecran">
+          <img class="actif" src="img/app-agent.webp" alt="Écran de KORA : le message du faux agent MTN, classé « Arnaque probable », avec la demande de code secret et le conseil." width="600" height="997">
+          <img src="img/app-pret.webp" alt="Écran de KORA : le message du prêt rapide, classé « Arnaque probable », faux gain ou fausse offre de crédit." width="600" height="997" loading="lazy">
+          <img src="img/app-vrai.webp" alt="Écran de KORA : un vrai SMS de dépôt, classé « Pas de signe d'arnaque »." width="600" height="997" loading="lazy">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="gestes">
+    <div class="wrap">
+      <div class="tete"><h2>Trois gestes, et tu sais.</h2><p>Pas de compte à créer, pas de formulaire.</p></div>
+      <div class="gestes">
+        <article class="geste"><div class="vis" aria-hidden="true"><svg class="i"><use href="#i-clip"/></svg></div><h3>Montre le message</h3><p>Colle le texte, envoie une capture, ou touche la bulle KORA qui flotte par-dessus WhatsApp.</p></article>
+        <article class="geste"><div class="vis" aria-hidden="true"><svg class="i"><use href="#i-search"/></svg></div><h3>KORA lit et explique</h3><p>Il lit l'écran dans ton appareil, range le message parmi cinq types et donne ses raisons en mots simples.</p></article>
+        <article class="geste"><div class="vis" aria-hidden="true"><svg class="i"><use href="#i-shield"/></svg></div><h3>Tu fais le bon réflexe</h3><p>Ne rien envoyer, ne pas cliquer, appeler le service client officiel, prévenir un proche : KORA te dit quoi faire.</p></article>
+      </div>
+      <div class="canaux" aria-label="Ce que KORA vérifie">
+        <span class="canal"><svg class="i"><use href="#i-sms"/></svg>SMS</span><span class="canal"><svg class="i"><use href="#i-chat"/></svg>WhatsApp</span><span class="canal"><svg class="i"><use href="#i-cam"/></svg>Capture d'écran</span><span class="canal"><svg class="i"><use href="#i-clip"/></svg>Texte collé</span><span class="canal"><svg class="i"><use href="#i-call"/></svg>Appel en haut-parleur</span><span class="canal"><svg class="i"><use href="#i-lang"/></svg>Français</span><span class="canal"><svg class="i"><use href="#i-mic"/></svg>Fon</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="fonctions" id="fonctions">
+    <div class="wrap">
+      <div class="tete"><h2>Pensé pour ceux qui reçoivent ces messages.</h2></div>
+      <div class="grille">
+        <article class="carte"><span class="ic"><svg class="i"><use href="#i-bulle"/></svg></span><h3>La bulle KORA</h3><p>La mascotte flotte par-dessus tes autres applis. Touche-la dans WhatsApp : elle capture l'écran et KORA dit si c'est une arnaque. Android et Windows.</p></article>
+        <article class="carte"><span class="ic"><svg class="i"><use href="#i-call"/></svg></span><h3>Suivre un appel</h3><p>Mets l'appel en haut-parleur : KORA écoute, te pose trois questions et donne son verdict à voix haute. Android.</p></article>
+        <article class="carte"><span class="ic"><svg class="i"><use href="#i-lang"/></svg></span><h3>Français et fon</h3><p>KORA lit les messages en fon, te répond dans ta langue et lit ses réponses à voix haute.</p></article>
+        <article class="carte"><span class="ic"><svg class="i"><use href="#i-lock"/></svg></span><h3>Chez toi</h3><p>Le modèle ne pèse que 964 Ko et tourne dans l'appareil. Un message en français ne le quitte jamais.</p></article>
+        <article class="carte"><span class="ic"><svg class="i"><use href="#i-search"/></svg></span><h3>Des raisons vérifiables</h3><p>La décision vient du modèle, les raisons viennent de règles écrites à la main. Tu vois pourquoi.</p></article>
+        <article class="carte"><span class="ic"><svg class="i"><use href="#i-signal"/></svg></span><h3>Même sans internet</h3><p>L'analyse et les conseils de base marchent hors connexion.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="regles" id="reflexes">
+    <div class="wrap">
+      <p class="enonce" id="enonce">Ne donne jamais ton code. Vérifie toujours auprès du service client officiel.</p>
+      <div class="reflexes">
+        <p>Un vrai prêt se signe en agence, sans frais envoyés par Mobile Money.</p>
+        <p>Si tu n'as joué à rien, tu n'as rien gagné.</p>
+        <p>Un proche te demande de l'argent sur WhatsApp ? Appelle-le avant d'envoyer.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="equipe" id="equipe">
+    <div class="wrap">
+      <div class="tete"><h2>L'équipe GPUteam5.</h2><p>GPUteam5 participe au GPU Challenge 2026 (Epitech Bénin, UDU Technologies, Alliance Fintech UEMOA) avec le cas d'usage n°7 : la détection des arnaques financières numériques.</p></div>
+      <div class="gens">
+        <div class="membre"><div class="photo"><img src="img/dossa.webp" alt="" width="520" height="520" loading="lazy"></div><h3>Merveille DOSSA</h3><p>Comptabilité, gestion et finance</p></div>
+        <div class="membre"><div class="photo"><img src="img/azavehi.webp" alt="" width="520" height="520" loading="lazy"></div><h3>Laureine AZAVEHI</h3><p>Administration des finances</p></div>
+        <div class="membre"><div class="photo"><img src="img/couao-zotti.webp" alt="" width="520" height="520" loading="lazy"></div><h3>Augustino COUAO-ZOTTI</h3><p>Ingénierie logicielle</p></div>
+        <div class="membre"><div class="photo"><img src="img/satignon.webp" alt="" width="520" height="520" loading="lazy"></div><h3>Fresnel SATIGNON</h3><p>Ingénierie logicielle</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="appel" id="telecharger">
+    <div class="wrap">
+      <div>
+        <h2>Ton premier message vérifié est à un clic.</h2>
+        <p>Sans compte, sans formulaire. Choisis l'écran qui te convient.</p>
+        <div class="actions">
+          <a class="bt plein" href="https://kora-0-01.vercel.app"><svg class="i"><use href="#i-globe"/></svg>Navigateur</a>
+          <a class="bt filet" href="https://github.com/123Asoumi/kora-financial-model/releases/latest"><svg class="i"><use href="#i-phone"/></svg>Android</a>
+          <a class="bt filet" href="https://github.com/123Asoumi/kora-financial-model/releases/latest"><svg class="i"><use href="#i-pc"/></svg>Windows</a>
+        </div>
+      </div>
+      <div class="scene">
+        <div class="harpe" aria-hidden="true"><i style="height:40%"></i><i style="height:62%"></i><i style="height:80%"></i><i style="height:52%"></i><i style="height:96%"></i><i style="height:66%"></i><i style="height:46%"></i><i style="height:82%"></i><i style="height:58%"></i><i style="height:74%"></i></div>
+        <div class="mascotte vivante" data-scenario="fin" role="img" aria-label="Korachoupi, la mascotte de KORA"><img src="korachoupi.webp" alt="" width="174" height="360"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq" id="faq">
+    <div class="wrap">
+      <div><div class="tete" style="margin-bottom:var(--s6)"><h2>Questions fréquentes.</h2><p>Une autre question ? Le plus simple est de coller un message dans KORA.</p></div><a class="bt plein" href="https://kora-0-01.vercel.app"><svg class="i"><use href="#i-globe"/></svg>Essayer KORA</a></div>
+      <div class="liste">
+        <details><summary>Mes messages sont-ils envoyés quelque part ?</summary><p>Non. L'analyse d'un message en français se fait dans ton appareil et il ne le quitte pas. Seuls le fon (traduction, voix) et les questions libres à l'assistant passent par un service en ligne.</p></details>
+        <details><summary>KORA peut-il se tromper ?</summary><p>Oui, aucun outil n'est parfait. C'est pour cela que KORA explique ses raisons et rappelle deux règles simples : ne jamais donner ton code et vérifier auprès du service client officiel. En cas de doute, ne paie pas.</p></details>
+        <details><summary>Ça marche sans internet ?</summary><p>Oui pour l'analyse des messages en français et pour les conseils de base. Le fon et l'assistant ont besoin d'une connexion.</p></details>
+        <details><summary>Que fait la bulle exactement ?</summary><p>Elle flotte au-dessus des autres applis. Quand tu la touches, elle capture ton écran et KORA lit le message affiché. Elle ne regarde l'écran que quand tu la touches, et la capture reste sur ton appareil.</p></details>
+        <details><summary>Pourquoi Android ou Windows m'avertissent à l'installation ?</summary><p>L'application Android n'est pas sur le Play Store : Android te demande de confirmer l'installation. L'installateur Windows n'est pas encore signé : Windows affiche « Windows a protégé votre PC ». Clique sur « Informations complémentaires », puis « Exécuter quand même ».</p></details>
+        <details><summary>D'où viennent les données de KORA ?</summary><p>De messages inspirés d'arnaques réelles au Bénin, et de vrais messages publics (arnaques et vrais SMS d'opérateurs) du jeu de données stop-arnaque-237.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="haut">
+      <div>
+        <a class="logo" href="#haut" aria-label="GPUteam5, accueil"><img src="gputeam5-blanc.png" alt="GPUteam5" width="258" height="34"></a>
+        <p>KORA est le projet de GPUteam5 pour le GPU Challenge 2026 : un bouclier contre les arnaques Mobile Money.</p>
+      </div>
+      <div class="cols">
+        <a class="lien" href="#demo">Démo</a><a class="lien" href="#fonctions">Fonctions</a><a class="lien" href="#equipe">Équipe</a><a class="lien" href="#telecharger">Télécharger</a>
+        <a class="lien" href="https://github.com/123Asoumi/kora-financial-model">Code source</a><a class="lien" href="https://github.com/123Asoumi/kora-financial-model/blob/main/CHANGELOG.md">Journal des versions</a>
+      </div>
+    </div>
+    <div class="bas"><span>© 2026 GPUteam5. GPU Challenge 2026 · Epitech Bénin × UDU Technologies × Alliance Fintech UEMOA.</span></div>
+  </div>
+</footer>
+
+<script>
+  // en-tête : un filet apparaît dès qu'on défile
+  const nav = document.getElementById("nav");
+  const filet = () => nav.classList.toggle("fil", scrollY > 8);
+  addEventListener("scroll", filet, { passive: true }); filet();
+  // menu du téléphone
+  const burger = document.getElementById("burger"), menu = document.getElementById("menu");
+  burger.addEventListener("click", () => { const o = menu.classList.toggle("ouvert"); burger.setAttribute("aria-expanded", String(o)); });
+  menu.addEventListener("click", (e) => { if (e.target.closest("a")) { menu.classList.remove("ouvert"); burger.setAttribute("aria-expanded", "false"); } });
+
+  // démonstration : trois vrais écrans de l'appli, au choix
+  const imgs = [...document.querySelectorAll(".tel img")], onglets = [...document.querySelectorAll(".onglet")];
+  onglets.forEach((o) => o.addEventListener("click", () => {
+    const i = +o.dataset.i;
+    onglets.forEach((x) => x.setAttribute("aria-selected", String(x === o)));
+    imgs.forEach((im, j) => im.classList.toggle("actif", j === i));
+  }));
+
+  const calme = matchMedia("(prefers-reduced-motion: reduce)").matches || (navigator.connection && navigator.connection.saveData);
+  const PI = Math.PI;
+
+  // la règle d'or s'allume mot à mot quand on arrive dessus
+  const enonce = document.getElementById("enonce"), texte = enonce.textContent.trim();
+  const BLEUS = new Set(["jamais", "toujours"]);
+  enonce.setAttribute("aria-label", texte);
+  enonce.innerHTML = texte.split(" ").map((m) => `<span class="mot${BLEUS.has(m.replace(/[.,]/g, "")) ? " bleu" : ""}" aria-hidden="true">${m}</span>`).join(" ");
+  const mots = [...enonce.querySelectorAll(".mot")];
+  function allumer() {
+    const r = enonce.getBoundingClientRect(), p = Math.min(1, Math.max(0, (innerHeight * .85 - r.top) / (innerHeight * .5)));
+    mots.forEach((m, i) => m.classList.toggle("on", i < Math.round(p * mots.length)));
+  }
+  if (calme) mots.forEach((m) => m.classList.add("on"));
+  else { addEventListener("scroll", allumer, { passive: true }); addEventListener("resize", allumer); allumer(); }
+
+  // la mascotte 3D : montée seulement quand elle est à l'écran, puis pilotée par message (humeur, note, tour sur elle-même, « ? »). Elle suit aussi le curseur.
+  const tuileVive = (i) => document.querySelectorAll("#arene .tuile").forEach((t, j) => t.classList.toggle("vif", j === i));
+  const SCENARIOS = {
+    hero: [[{ emotion: "content" }, 4200], [{ emotion: "joyeux", gratter: true }, 2600], [{ emotion: "content" }, 4200], [{ emotion: "surpris", interroge: true }, 2400], [{ emotion: "content", interroge: false }, 3000]],
+    fin: [[{ emotion: "joyeux", gratter: true }, 3200], [{ emotion: "content" }, 2200], [{ emotion: "surpris" }, 1500]],
+    arene: [ // elle passe d'une tuile à l'autre : étonnée par le poids, contente des types, se retourne l'air malin pour les langues, amoureuse des écrans
+      [{ emotion: "surpris" }, 2800, () => tuileVive(0)],
+      [{ emotion: "content", gratter: true }, 2800, () => tuileVive(1)],
+      [{ emotion: "joyeux", tourne: PI }, 1700, () => tuileVive(2)],
+      [{ emotion: "surpris", tourne: 0 }, 2200, () => tuileVive(2)],
+      [{ emotion: "amoureux", gratter: true }, 2800, () => tuileVive(3)],
+    ],
+  };
+  function dire(el, msg, memo = true) {
+    if (memo) el._dernier = Object.assign(el._dernier || {}, msg);
+    if (typeof msg.tourne === "number") { el._spin = msg.tourne !== 0; el._angle = msg.tourne; }
+    const f = el.querySelector("iframe");
+    if (f && el.classList.contains("pret")) try { f.contentWindow.postMessage({ kora: msg }, "*"); } catch (_) {}
+  }
+  function jouer(el, nom, i = 0) {
+    clearTimeout(el._minuteur);
+    const sc = SCENARIOS[nom]; if (!sc) return;
+    el._etape = i % sc.length;
+    const [msg, duree, action] = sc[el._etape];
+    if (!el._pause) { dire(el, msg); if (action) action(); }
+    el._minuteur = setTimeout(() => jouer(el, nom, el._etape + 1), duree);
+  }
+  function monter(el) {
+    if (calme || el.querySelector("iframe")) return;
+    const f = document.createElement("iframe");
+    f.title = "Korachoupi, la mascotte de KORA"; f.setAttribute("aria-hidden", "true"); f.tabIndex = -1; f.setAttribute("allowtransparency", "true");
+    f.src = "mascotte/korachoupi.html?embed&fond=transparent";
+    el.append(f);
+  }
+  function demonter(el) {
+    clearTimeout(el._minuteur); el.classList.remove("pret"); el._pause = false; el._spin = false;
+    const f = el.querySelector("iframe"); if (f) f.remove();
+  }
+  addEventListener("message", (e) => {
+    if (!e.data || e.data.korachoupi !== "pret") return;
+    for (const el of document.querySelectorAll(".vivante")) {
+      const f = el.querySelector("iframe");
+      if (f && f.contentWindow === e.source && !el.classList.contains("pret")) {
+        el.classList.add("pret");
+        if (el._dernier) dire(el, el._dernier, false);
+        jouer(el, el.dataset.scenario);
+      }
+    }
+  });
+  if ("IntersectionObserver" in window && !calme) {
+    const vu = new IntersectionObserver((lignes) => { for (const l of lignes) l.isIntersecting ? monter(l.target) : demonter(l.target); }, { rootMargin: "160px" });
+    document.querySelectorAll(".vivante").forEach((el) => vu.observe(el));
+  }
+  // elle suit le curseur (sauf pendant son tour sur elle-même)
+  const ptr = { x: 0, actif: false };
+  addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { ptr.x = e.clientX; ptr.actif = true; } }, { passive: true });
+  let derniereMaj = 0;
+  function suivre(t) {
+    requestAnimationFrame(suivre);
+    if (!ptr.actif || t - derniereMaj < 60) return;
+    derniereMaj = t;
+    for (const el of document.querySelectorAll(".vivante.pret")) {
+      if (el._spin) continue;
+      const r = el.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue;
+      const dx = (ptr.x - (r.left + r.width / 2)) / Math.max(320, innerWidth * .45);
+      const a = Math.max(-1, Math.min(1, dx)) * .5;
+      if (Math.abs(a - (el._angle || 0)) > .04) dire(el, { tourne: a }, false);
+    }
+  }
+  if (!calme) requestAnimationFrame(suivre);
+  // survoler un bouton du héros la rend joyeuse ; survoler une tuile la fait réagir à ce chiffre
+  const mascHero = document.querySelector('.vivante[data-scenario="hero"]'), mascArene = document.querySelector('.vivante[data-scenario="arene"]');
+  document.querySelectorAll(".hero .bt").forEach((b) => {
+    b.addEventListener("pointerenter", () => { mascHero._pause = true; dire(mascHero, { emotion: "joyeux", gratter: true }); });
+    b.addEventListener("pointerleave", () => { mascHero._pause = false; dire(mascHero, { emotion: "content" }); });
+  });
+  document.querySelectorAll("#arene .tuile").forEach((t, i) => {
+    t.addEventListener("pointerenter", (e) => { if (e.pointerType !== "mouse") return; mascArene._pause = true; mascArene._spin = false; tuileVive(i); dire(mascArene, { emotion: t.dataset.e, tourne: 0, gratter: i % 2 === 1 }); });
+    t.addEventListener("pointerleave", (e) => { if (e.pointerType !== "mouse") return; mascArene._pause = false; tuileVive(-1); });
+  });
+  // les chiffres se comptent quand ils arrivent à l'écran
+  if ("IntersectionObserver" in window && !calme) {
+    const comptes = new IntersectionObserver((lignes) => { for (const l of lignes) if (l.isIntersecting) { comptes.unobserve(l.target); compter(l.target); } }, { threshold: .5 });
+    document.querySelectorAll("[data-n]").forEach((el) => comptes.observe(el));
+  }
+  function compter(el) {
+    const n = +el.dataset.n, t0 = performance.now();
+    const pas = (t) => { const k = Math.min(1, (t - t0) / 1200); el.textContent = Math.round(n * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(pas); };
+    requestAnimationFrame(pas);
+  }
+</script>
+</body>
+</html>
