@@ -9,7 +9,7 @@
 <link rel="icon" href="icone.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
   /* ============================================================
      RÉGLAGES — change ici les couleurs et les polices du site.
@@ -26,17 +26,20 @@
     --ok: #12805C;  --ok-pale: #E3F4EC;     /* vrai message */
     --alerte: #C2410C; --alerte-pale: #FDECE3; /* arnaque */
     --nuit: #14130F;          /* sections sombres */
-    --titre: "Fraunces", Georgia, serif;
+    --titre: "Space Grotesk", "Arial Narrow", system-ui, sans-serif;
     --texte: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
     --rayon: 16px;
     --wrap: 1180px;
+    /* Fond de l'accueil : remplace par url("ton-image.jpg") center / cover */
+    --fond-accueil: linear-gradient(180deg, #9CC7EE 0%, #C9E0F5 45%, #FBFAF7 100%);
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  html { scroll-behavior: smooth; scroll-padding-top: 96px; }
   body { margin: 0; background: var(--fond); color: var(--encre); font: 400 16px/1.6 var(--texte); -webkit-font-smoothing: antialiased; }
   img { max-width: 100%; display: block; }
   a { color: inherit; }
-  h1, h2, h3 { margin: 0; font-family: var(--titre); font-weight: 500; letter-spacing: -.02em; line-height: 1.08; }
+  h1, h2, h3 { margin: 0; font-family: var(--titre); font-weight: 600; letter-spacing: -.035em; line-height: 1.04; }
+  h1 { font-weight: 700; letter-spacing: -.045em; }
   h1 { font-size: clamp(44px, 6.4vw, 84px); }
   h2 { font-size: clamp(34px, 4.4vw, 56px); }
   h3 { font-size: 22px; line-height: 1.2; }
@@ -70,25 +73,41 @@
   .badge .pt { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
   /* 1. En-tête */
-  .bandeau { background: var(--nuit); color: #fff; font-size: 13px; }
-  .bandeau .wrap { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 40px; }
-  .bascule { display: inline-flex; background: rgba(255,255,255,.12); border-radius: 999px; padding: 3px; }
-  .bascule button { border: 0; background: transparent; color: #fff; font: 600 12px var(--texte); padding: 4px 12px; border-radius: 999px; cursor: pointer; }
-  .bascule button[aria-pressed="true"] { background: #fff; color: var(--encre); }
-  header { position: sticky; top: 0; z-index: 20; background: rgba(251,250,247,.86); backdrop-filter: blur(12px); border-bottom: 1px solid var(--ligne); }
-  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 68px; }
-  .logo { font-family: var(--titre); font-size: 24px; font-weight: 600; text-decoration: none; letter-spacing: -.02em; }
-  .logo span { color: var(--accent); }
-  nav { display: flex; gap: 28px; }
-  nav a { text-decoration: none; font-weight: 500; font-size: 15px; color: var(--gris); }
-  nav a:hover { color: var(--encre); }
+  header { position: fixed; top: 0; left: 0; right: 0; z-index: 30; transition: background .25s, box-shadow .25s; }
+  header.defile { background: rgba(251,250,247,.92); backdrop-filter: blur(12px); box-shadow: 0 1px 0 var(--ligne); }
+  header .wrap { width: min(1440px, calc(100% - 48px)); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; min-height: 88px; }
+  .gauche { display: flex; align-items: center; gap: 20px; }
+  .logo { display: block; text-decoration: none; flex: none; }
+  .logo img { height: 26px; width: auto; }
+  .bascule { display: inline-flex; align-items: center; gap: 4px; }
+  .bascule button { border: 1px solid transparent; background: transparent; color: var(--encre); font: 500 16px var(--texte); padding: 6px 18px; border-radius: 999px; cursor: pointer; }
+  .bascule button[aria-pressed="true"] { border-color: var(--encre); }
+  nav { display: flex; align-items: center; gap: 40px; }
+  nav a, nav .deroule > button { text-decoration: none; font: 500 16px var(--texte); color: var(--encre); background: none; border: 0; cursor: pointer; padding: 8px 0; display: inline-flex; align-items: center; gap: 6px; }
+  nav a:hover, nav .deroule > button:hover { opacity: .7; }
+  .deroule { position: relative; }
+  .deroule svg { width: 14px; height: 14px; transition: transform .2s; }
+  .deroule[data-ouvert] svg { transform: rotate(180deg); }
+  .deroule .menu { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); min-width: 220px; background: var(--carte); border: 1px solid var(--ligne); border-radius: 14px; padding: 8px; display: none; box-shadow: 0 20px 40px -24px rgba(20,19,15,.4); }
+  .deroule[data-ouvert] .menu { display: grid; }
+  .deroule .menu a { padding: 10px 12px; border-radius: 10px; font-size: 15px; }
+  .deroule .menu a:hover { background: var(--fond-2); opacity: 1; }
+  header .droite { justify-self: end; }
+  .bt.ligne { background: transparent; border-color: var(--encre); color: var(--encre); font-weight: 500; font-size: 16px; padding: 0 30px; }
+  .bt.ligne:hover { background: var(--encre); color: #fff; }
 
   /* 2. Accueil */
-  .hero { padding: 96px 0 72px; text-align: center; }
+  .hero { padding: 176px 0 72px; text-align: center; background: var(--fond-accueil); }
   .hero .wrap { display: grid; justify-items: center; gap: 24px; }
   .hero h1 { max-width: 13em; }
-  .hero h1 em { font-style: italic; color: var(--accent); }
-  .hero .sous { color: var(--gris); font-size: 19px; max-width: 36em; }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero h1 sup { font-size: .45em; vertical-align: .9em; letter-spacing: 0; }
+  .hero .sous { color: #33322D; font-size: 19px; max-width: 36em; }
+  .hero .actions { justify-content: center; }
+  .hero .bt.contour { border-color: rgba(20,19,15,.35); background: rgba(255,255,255,.45); }
+  .hero .bt.contour:hover { background: #fff; }
+  .burger { display: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--encre); background: transparent; cursor: pointer; place-items: center; }
+  .burger svg { width: 20px; height: 20px; }
   .confiance { margin-top: 56px; display: grid; gap: 18px; justify-items: center; }
   .confiance small { color: var(--gris); font-size: 13px; }
   .noms { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 36px; font-family: var(--titre); font-size: 20px; color: #9A958A; }
@@ -177,7 +196,7 @@
   .offre.vedette li::before { color: #8FB0FF; }
   .offre .bt { margin-top: auto; }
   .offre .etiquette { position: absolute; top: 20px; right: 20px; }
-  .groupe[hidden] { display: none; }
+  html[data-public="entreprise"] .p, html:not([data-public="entreprise"]) .e { display: none !important; }
   .mention { margin-top: 20px; color: var(--gris); font-size: 14px; text-align: center; }
 
   /* 9. Règles d'or + chiffres */
@@ -260,7 +279,12 @@
 
   /* Écrans moyens et petits */
   @media (max-width: 980px) {
-    nav { display: none; }
+    header .wrap { grid-template-columns: 1fr auto auto; }
+    .burger { display: grid; }
+    nav { display: none; position: absolute; top: 100%; left: 16px; right: 16px; flex-direction: column; align-items: stretch; gap: 0; background: var(--carte); border: 1px solid var(--ligne); border-radius: 16px; padding: 8px; box-shadow: 0 20px 40px -24px rgba(20,19,15,.4); }
+    header[data-menu] nav { display: flex; }
+    nav > a, nav .deroule > button { padding: 12px; width: 100%; justify-content: space-between; }
+    .deroule .menu { position: static; transform: none; box-shadow: none; border: 0; padding: 0 0 0 12px; }
     .stats, .tuiles, .chiffres { grid-template-columns: 1fr 1fr; }
     .chiffres div:nth-child(3) { border-left: 0; }
     .tableau-bas, .parcours-haut, .recharge, .securite, .faq .wrap, .appli { grid-template-columns: 1fr; }
@@ -273,33 +297,47 @@
     .hero .rangee-images { grid-template-columns: 1fr; }
     .hero .rangee-images .image:not(:nth-child(2)) { display: none; }
     .colonnes, .points, .moyens, .tuiles { grid-template-columns: 1fr; }
-    header .bt { display: none; }
+    header .droite { display: none; }
+    header .wrap { gap: 8px; width: calc(100% - 32px); }
+    .logo img { height: 14px; }
+    .gauche { gap: 8px; }
+    .bascule button { font-size: 13px; padding: 4px 9px; }
+    .burger { width: 40px; height: 40px; }
   }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .bt { transition: none; } }
 </style>
 </head>
 <body>
 
-<!-- 1. Bandeau Particulier / Entreprise + en-tête -->
-<div class="bandeau">
+<!-- 1. En-tête : logo, bascule Particulier / Entreprise, menu, bouton -->
+<header id="entete">
   <div class="wrap">
-    <span>Vous êtes :</span>
-    <div class="bascule" role="group" aria-label="Type de client">
-      <button type="button" aria-pressed="true" data-public="particulier">Particulier</button>
-      <button type="button" aria-pressed="false" data-public="entreprise">Entreprise</button>
+    <div class="gauche">
+      <a class="logo" href="#haut" aria-label="GPUteam5, accueil"><img src="gputeam5.png" alt="GPUteam5" width="198" height="26"></a>
+      <div class="bascule" role="group" aria-label="Vous êtes">
+        <button type="button" aria-pressed="true" data-public="particulier">Particulier</button>
+        <button type="button" aria-pressed="false" data-public="entreprise">Entreprise</button>
+      </div>
     </div>
-  </div>
-</div>
-<header>
-  <div class="wrap">
-    <a class="logo" href="#haut">GPUteam<span>5</span></a>
-    <nav aria-label="Navigation principale">
+    <button class="burger" id="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu-principal"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
+    <nav aria-label="Navigation principale" id="menu-principal">
       <a href="#fonctionnement">Fonctionnement</a>
-      <a href="#canaux">Canaux</a>
+      <div class="deroule" id="deroule">
+        <button type="button" aria-expanded="false" aria-controls="menu-pourqui">Pour qui <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+        <div class="menu" id="menu-pourqui">
+          <a href="#forfaits" data-aller="particulier">Particuliers</a>
+          <a href="#forfaits" data-aller="entreprise">Agents Mobile Money</a>
+          <a href="#forfaits" data-aller="entreprise">IMF et banques</a>
+          <a href="#forfaits" data-aller="entreprise">Tontines et associations</a>
+        </div>
+      </div>
       <a href="#forfaits">Forfaits</a>
       <a href="#faq">Questions</a>
     </nav>
-    <a class="bt plein" href="https://kora-0-01.vercel.app">Essayer KORA</a>
+    <div class="droite">
+      <a class="bt ligne p" href="https://kora-0-01.vercel.app">Essayer KORA</a>
+      <a class="bt ligne e" href="#contact">Nous contacter</a>
+    </div>
   </div>
 </header>
 
@@ -308,12 +346,18 @@
 <!-- 2. Accueil -->
 <section class="hero">
   <div class="wrap">
-    <span class="badge accent"><span class="pt"></span>Nouveau : les forfaits KORA</span>
+    <span class="badge accent p"><span class="pt"></span>Nouveau : les forfaits KORA</span>
+    <span class="badge accent e"><span class="pt"></span>Nouveau : KORA pour les entreprises</span>
     <h1>Le 1<sup>er</sup> <em>opérateur</em> de l'IA en Afrique.</h1>
-    <p class="sous">KORA, notre première IA, lit un SMS, un message WhatsApp ou une capture d'écran, en français ou en fon. Il dit si c'est une arnaque Mobile Money, explique pourquoi et donne le bon réflexe.</p>
-    <div class="actions">
+    <p class="sous e">Offrez KORA à vos clients, à vos agents ou à vos membres : notre première IA leur dit si un SMS, un message WhatsApp ou une capture d'écran est une arnaque Mobile Money, en français ou en fon.</p>
+    <p class="sous p">KORA, notre première IA, lit un SMS, un message WhatsApp ou une capture d'écran, en français ou en fon. Il dit si c'est une arnaque Mobile Money, explique pourquoi et donne le bon réflexe.</p>
+    <div class="actions p">
       <a class="bt accent" href="https://kora-0-01.vercel.app">Essayer KORA gratuitement</a>
       <a class="bt contour" href="#forfaits">Voir les forfaits</a>
+    </div>
+    <div class="actions e">
+      <a class="bt accent" href="#contact">Nous contacter</a>
+      <a class="bt contour" href="#forfaits">Voir les offres entreprises</a>
     </div>
     <div class="confiance">
       <small>Présenté au GPU Challenge 2026 avec</small>
@@ -331,8 +375,10 @@
   <div class="wrap">
     <div class="tete">
       <span class="surtitre">Ton bilan</span>
-      <h2>Vois en un coup d'œil ce que KORA a fait pour toi.</h2>
-      <p>Chaque message analysé, chaque arnaque évitée et les crédits qu'il te reste, au même endroit.</p>
+      <h2 class="p">Vois en un coup d'œil ce que KORA a fait pour toi.</h2>
+      <p class="p">Chaque message analysé, chaque arnaque évitée et les crédits qu'il te reste, au même endroit.</p>
+      <h2 class="e">Suivez les arnaques qui visent vos clients.</h2>
+      <p class="e">Un bilan clair des messages analysés et des arnaques évitées, sans jamais voir les messages eux-mêmes.</p>
     </div>
     <div class="carte tableau">
       <div class="barre-haut"><b>Bilan KORA</b>
@@ -398,8 +444,8 @@
   </div>
 </section>
 
-<!-- 5. Recharge par Mobile Money -->
-<section class="alt">
+<!-- 5. Recharge par Mobile Money (particuliers) -->
+<section class="alt p">
   <div class="wrap">
     <div class="tete">
       <span class="surtitre">Recharge</span>
@@ -484,8 +530,10 @@
   <div class="wrap">
     <div class="tete centre">
       <span class="surtitre">Forfaits</span>
-      <h2>Un mois offert. Ensuite, tu choisis.</h2>
-      <p>Prix de lancement, susceptibles d'évoluer.</p>
+      <h2 class="p">Un mois offert. Ensuite, tu choisis.</h2>
+      <h2 class="e">Une offre adaptée à votre structure.</h2>
+      <p class="p">Prix de lancement, susceptibles d'évoluer.</p>
+      <p class="e">Un devis selon le nombre de personnes à protéger et la durée du contrat.</p>
     </div>
     <div class="image grande-image">Image</div>
     <div style="text-align:center">
@@ -493,9 +541,9 @@
         <button type="button" aria-pressed="true" data-public="particulier">Particuliers</button>
         <button type="button" aria-pressed="false" data-public="entreprise">Entreprises</button>
       </div>
-      <span class="badge accent" style="margin-left:8px;vertical-align:super">1 mois offert</span>
+      <span class="badge accent p" style="margin-left:8px;vertical-align:super">1 mois offert</span><span class="badge accent e" style="margin-left:8px;vertical-align:super">Sur devis</span>
     </div>
-    <div class="offres groupe" data-groupe="particulier">
+    <div class="offres p">
       <article class="carte offre">
         <h3>Essai</h3>
         <div class="prix">0 F <small>/ 1 mois</small></div>
@@ -519,7 +567,7 @@
         <a class="bt contour" href="#faq">Bientôt par Mobile Money</a>
       </article>
     </div>
-    <div class="offres groupe" data-groupe="entreprise" hidden>
+    <div class="offres e">
       <article class="carte offre">
         <h3>Agents Mobile Money</h3>
         <div class="prix">Sur devis</div>
@@ -542,7 +590,7 @@
         <a class="bt contour" href="#contact">Nous contacter</a>
       </article>
     </div>
-    <p class="mention">Recharges de vérifications à la demande : 100, 250 ou 500 F.</p>
+    <p class="mention p">Recharges de vérifications à la demande : 100, 250 ou 500 F.</p>
   </div>
 </section>
 
@@ -584,9 +632,11 @@
       <p class="note-faq">L'équipe GPUteam5 répond par e-mail.</p>
     </div>
     <div>
-      <details open><summary>Combien coûte KORA ?</summary><p>Le premier mois est offert, une seule fois par personne. Ensuite, deux pass : 3 000 F pour 3 mois, ou 10 000 F pour 1 an (2 mois offerts). Des recharges de 100 à 500 F ajoutent des vérifications à la demande.</p></details>
-      <details><summary>Comment je paie ?</summary><p>Par Mobile Money, directement dans l'appli. Le paiement arrive bientôt : en attendant, profite du mois d'essai.</p></details>
-      <details><summary>Que se passe-t-il à la fin de mon pass ?</summary><p>Il s'arrête tout seul, comme un forfait internet : rien n'est prélevé sans ton accord. KORA te prévient quelques jours avant, avec le bilan de ce qu'il a bloqué.</p></details>
+      <details open class="e"><summary>Comment se passe une offre entreprise ?</summary><p>On définit ensemble le nombre de personnes à protéger (clients, agents ou membres) et la durée. Vous recevez ensuite un devis.</p></details>
+      <details class="e"><summary>Voyez-vous les messages de nos clients ?</summary><p>Non. L'analyse d'un message en français se fait dans le téléphone de la personne. Vous ne recevez que des statistiques globales et anonymes.</p></details>
+      <details open class="p"><summary>Combien coûte KORA ?</summary><p>Le premier mois est offert, une seule fois par personne. Ensuite, deux pass : 3 000 F pour 3 mois, ou 10 000 F pour 1 an (2 mois offerts). Des recharges de 100 à 500 F ajoutent des vérifications à la demande.</p></details>
+      <details class="p"><summary>Comment je paie ?</summary><p>Par Mobile Money, directement dans l'appli. Le paiement arrive bientôt : en attendant, profite du mois d'essai.</p></details>
+      <details class="p"><summary>Que se passe-t-il à la fin de mon pass ?</summary><p>Il s'arrête tout seul, comme un forfait internet : rien n'est prélevé sans ton accord. KORA te prévient quelques jours avant, avec le bilan de ce qu'il a bloqué.</p></details>
       <details><summary>Mes messages sont-ils envoyés quelque part ?</summary><p>Non. L'analyse d'un message en français se fait dans ton appareil et il ne le quitte pas. Seuls le fon (traduction, voix) et les questions libres à l'assistant passent par un service en ligne.</p></details>
       <details><summary>KORA peut-il se tromper ?</summary><p>Oui, aucun outil n'est parfait. C'est pour cela que KORA explique ses raisons et rappelle deux règles : ne jamais donner ton code et vérifier auprès du service client officiel. En cas de doute, ne paie pas.</p></details>
       <div class="actions" style="margin-top:24px"><a class="bt contour" href="#contact">Nous contacter</a></div>
@@ -597,11 +647,17 @@
 <!-- 11. Appel final -->
 <section class="final">
   <div class="wrap">
-    <h2>Commence ton mois gratuit.</h2>
-    <p>Sans compte, sans formulaire. Colle ton premier message et vois ce que KORA en dit.</p>
-    <div class="actions">
+    <h2 class="p">Commence ton mois gratuit.</h2>
+    <p class="p">Sans compte, sans formulaire. Colle ton premier message et vois ce que KORA en dit.</p>
+    <h2 class="e">Protégeons vos clients ensemble.</h2>
+    <p class="e">Écrivez-nous : on prépare une offre adaptée à votre structure.</p>
+    <div class="actions p">
       <a class="bt blanc" href="https://kora-0-01.vercel.app">Essayer KORA</a>
       <a class="bt contour" style="color:#fff;border-color:rgba(255,255,255,.3)" href="#forfaits">Voir les forfaits</a>
+    </div>
+    <div class="actions e">
+      <a class="bt blanc" href="#contact">Nous contacter</a>
+      <a class="bt contour" style="color:#fff;border-color:rgba(255,255,255,.3)" href="#forfaits">Voir les offres</a>
     </div>
   </div>
   <div class="bande">
@@ -645,7 +701,7 @@
   <div class="wrap">
     <div class="haut">
       <div>
-        <a class="logo" href="#haut">GPUteam<span>5</span></a>
+        <a class="logo" href="#haut" aria-label="GPUteam5, accueil"><img src="gputeam5-blanc.png" alt="GPUteam5" width="228" height="30" style="height:30px"></a>
         <p style="margin-top:14px;max-width:22em">Le 1<sup>er</sup> opérateur de l'IA en Afrique. Notre première IA : KORA, contre les arnaques Mobile Money.</p>
       </div>
       <div><h4>Produit</h4><ul><li><a href="#fonctionnement">Fonctionnement</a></li><li><a href="#canaux">Canaux</a></li><li><a href="#forfaits">Forfaits</a></li></ul></div>
@@ -659,13 +715,44 @@
 </footer>
 
 <script>
-  // Bascule Particulier / Entreprise (bandeau du haut et section Forfaits)
+  const entete = document.getElementById('entete');
+
+  // Bascule Particulier / Entreprise : change le contenu de toute la page
+  const racine = document.documentElement;
   const boutonsPublic = document.querySelectorAll('[data-public]');
   function choisirPublic(p) {
+    racine.dataset.public = p;
     boutonsPublic.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.public === p)));
-    document.querySelectorAll('.groupe').forEach(g => { g.hidden = g.dataset.groupe !== p; });
+    try { localStorage.setItem('kora-public', p); } catch (e) {}
   }
   boutonsPublic.forEach(b => b.addEventListener('click', () => choisirPublic(b.dataset.public)));
+  try { const p = localStorage.getItem('kora-public'); if (p === 'entreprise' || p === 'particulier') choisirPublic(p); } catch (e) {}
+
+  // Menu déroulant « Pour qui »
+  const deroule = document.getElementById('deroule');
+  const btDeroule = deroule.querySelector('button');
+  function fermerMenu() { deroule.removeAttribute('data-ouvert'); btDeroule.setAttribute('aria-expanded', 'false'); }
+  btDeroule.addEventListener('click', e => {
+    e.stopPropagation();
+    const ouvert = deroule.toggleAttribute('data-ouvert');
+    btDeroule.setAttribute('aria-expanded', String(ouvert));
+  });
+  document.addEventListener('click', e => { fermerMenu(); if (!e.target.closest('#menu-principal')) { entete.removeAttribute('data-menu'); burger.setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerMenu(); });
+  deroule.querySelectorAll('[data-aller]').forEach(a => a.addEventListener('click', () => { choisirPublic(a.dataset.aller); fermerMenu(); }));
+
+  // Menu sur téléphone
+  const burger = document.getElementById('burger');
+  burger.addEventListener('click', e => {
+    e.stopPropagation();
+    const ouvert = entete.toggleAttribute('data-menu');
+    burger.setAttribute('aria-expanded', String(ouvert));
+  });
+  document.querySelectorAll('#menu-principal > a, #menu-principal .menu a').forEach(a => a.addEventListener('click', () => { entete.removeAttribute('data-menu'); burger.setAttribute('aria-expanded', 'false'); }));
+
+  // En-tête transparent sur l'accueil, fond clair au défilement
+  const majEntete = () => entete.classList.toggle('defile', window.scrollY > 20);
+  window.addEventListener('scroll', majEntete, { passive: true }); majEntete();
 
   // Choix du moyen de paiement
   const moyens = document.querySelectorAll('.moyen');
