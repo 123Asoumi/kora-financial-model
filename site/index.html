@@ -139,6 +139,29 @@
   .canal .i { font-size: 18px; color: var(--bleu); }
 
   /* ---------- fonctions ---------- */
+
+  .forfaits .grille { align-items: stretch; }
+  .offre { background: #fff; border: 1px solid var(--ligne); border-radius: var(--rayon); padding: var(--s6) var(--s5); display: flex; flex-direction: column; gap: var(--s4); position: relative; transition: transform .2s, box-shadow .2s; }
+  .offre:hover { transform: translateY(-2px); box-shadow: 0 18px 30px -22px rgba(11, 15, 26, .5); }
+  .offre .bt { margin-top: auto; }
+  .offre .nom { font-family: var(--titre); font-weight: 600; font-size: 20px; letter-spacing: -.02em; }
+  .offre .prix { font-family: var(--titre); font-weight: 700; font-size: clamp(40px, 4vw, 56px); letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .offre .prix small { font-size: 18px; font-weight: 600; letter-spacing: 0; margin-left: var(--s1); }
+  .offre .duree { color: var(--muted); font-size: 16px; }
+  .offre ul { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s2); font-size: 16px; }
+  .offre li { display: flex; gap: var(--s2); align-items: baseline; }
+  .offre li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bleu); transform: translateY(-2px); }
+  .offre.vedette { background: var(--nuit); color: #fff; border-color: var(--nuit); }
+  .offre.vedette .duree { color: #C9D0E0; }
+  .offre.vedette li::before { background: #FF8A2B; }
+  .offre .pastille { position: absolute; top: calc(-1 * var(--s3)); left: var(--s5); background: var(--bleu); color: #fff; font: 600 13px var(--texte); padding: var(--s1) var(--s3); border-radius: 999px; }
+  .recharges { margin-top: var(--s6); background: var(--bleu-pale); border: 1px solid var(--bleu-ligne); border-radius: var(--rayon); padding: var(--s5); display: grid; grid-template-columns: 1fr auto; gap: var(--s5); align-items: center; }
+  .recharges h3 { font-size: 22px; letter-spacing: -.02em; }
+  .recharges p { color: var(--muted); font-size: 16px; margin-top: var(--s1); }
+  .recharges .puces { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .recharges .puces span { background: #fff; border: 1px solid var(--bleu-ligne); border-radius: 999px; padding: var(--s2) var(--s4); font-weight: 600; font-size: 15px; white-space: nowrap; }
+  .forfaits .mention { margin-top: var(--s5); color: var(--muted); font-size: 15px; display: flex; gap: var(--s2); align-items: center; }
+  @media (max-width: 720px) { .recharges { grid-template-columns: 1fr; } }
   .fonctions { background: var(--gris); }
   .grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s5); }
   .carte { background: #fff; border: 1px solid var(--ligne); border-radius: var(--rayon); padding: var(--s5); display: grid; gap: var(--s2); align-content: start; transition: transform .2s, box-shadow .2s; }
@@ -248,12 +271,12 @@
   <div class="wrap">
     <a class="logo" href="#haut" aria-label="GPUteam5, accueil"><img src="gputeam5.png" alt="GPUteam5" width="200" height="26"></a>
     <nav class="liens" aria-label="Navigation principale">
-      <a class="lien" href="#demo">Démo</a><a class="lien" href="#fonctions">Fonctions</a><a class="lien" href="#equipe">Équipe</a><a class="lien" href="#telecharger">Télécharger</a><a class="lien" href="#faq">Questions</a>
+      <a class="lien" href="#demo">Démo</a><a class="lien" href="#fonctions">Fonctions</a><a class="lien" href="#forfaits">Forfaits</a><a class="lien" href="#equipe">Équipe</a><a class="lien" href="#telecharger">Télécharger</a><a class="lien" href="#faq">Questions</a>
     </nav>
     <a class="bt plein" href="https://kora-0-01.vercel.app">Essayer KORA</a>
     <button class="burger" id="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu"><svg class="i"><use href="#i-menu"/></svg></button>
   </div>
-  <div class="menu" id="menu"><a href="#demo">Démo</a><a href="#fonctions">Fonctions</a><a href="#equipe">Équipe</a><a href="#telecharger">Télécharger</a><a href="#faq">Questions</a></div>
+  <div class="menu" id="menu"><a href="#demo">Démo</a><a href="#fonctions">Fonctions</a><a href="#forfaits">Forfaits</a><a href="#equipe">Équipe</a><a href="#telecharger">Télécharger</a><a href="#faq">Questions</a></div>
 </header>
 
 <main id="haut">
@@ -339,6 +362,41 @@
     </div>
   </section>
 
+  <section class="forfaits" id="forfaits">
+    <div class="wrap">
+      <div class="tete"><h2>KORA se recharge comme ton forfait.</h2><p>Un mois offert pour commencer. Ensuite, tu choisis ton pass et tu paies par Mobile Money. Pas d'abonnement caché : le pass s'arrête tout seul à la fin.</p></div>
+      <div class="grille">
+        <article class="offre">
+          <span class="nom">Essai</span>
+          <span class="prix">0<small>F</small></span>
+          <span class="duree">1 mois, une seule fois par personne</span>
+          <ul><li>Protection active pendant 1 mois</li><li>Alertes sur les SMS et numéros suspects</li><li>Bilan de ce que KORA a bloqué</li></ul>
+          <a class="bt contour" href="https://kora-0-01.vercel.app">Commencer gratuitement</a>
+        </article>
+        <article class="offre vedette">
+          <span class="pastille">2 mois offerts</span>
+          <span class="nom">Pass 1 an</span>
+          <span class="prix">10 000<small>F</small></span>
+          <span class="duree">12 mois, au lieu de 12 000 F</span>
+          <ul><li>Protection toujours active, toute l'année</li><li>Mises à jour contre les nouvelles arnaques</li><li>Vérifications à la demande incluses</li></ul>
+          <a class="bt plein" href="#faq">Bientôt par Mobile Money</a>
+        </article>
+        <article class="offre">
+          <span class="nom">Pass 3 mois</span>
+          <span class="prix">3 000<small>F</small></span>
+          <span class="duree">3 mois, moins de 35 F par jour</span>
+          <ul><li>Protection toujours active</li><li>Mises à jour contre les nouvelles arnaques</li><li>Vérifications à la demande incluses</li></ul>
+          <a class="bt contour" href="#faq">Bientôt par Mobile Money</a>
+        </article>
+      </div>
+      <div class="recharges">
+        <div><h3>Besoin de plus de vérifications ? Recharge.</h3><p>Vérifier un numéro, analyser une capture, tester un lien : ajoute des crédits quand tu veux, comme une recharge de data. La protection, elle, ne s'arrête jamais en cours de pass.</p></div>
+        <div class="puces"><span>100 F</span><span>250 F</span><span>500 F</span></div>
+      </div>
+      <p class="mention"><svg class="i"><use href="#i-shield"/></svg>Prix de lancement, susceptibles d'évoluer. Le paiement Mobile Money arrive bientôt.</p>
+    </div>
+  </section>
+
   <section class="regles" id="reflexes">
     <div class="wrap">
       <p class="enonce" id="enonce">Ne donne jamais ton code. Vérifie toujours auprès du service client officiel.</p>
@@ -384,6 +442,10 @@
     <div class="wrap">
       <div><div class="tete" style="margin-bottom:var(--s6)"><h2>Questions fréquentes.</h2><p>Une autre question ? Le plus simple est de coller un message dans KORA.</p></div><a class="bt plein" href="https://kora-0-01.vercel.app"><svg class="i"><use href="#i-globe"/></svg>Essayer KORA</a></div>
       <div class="liste">
+        <details><summary>Combien coûte KORA ?</summary><p>Le premier mois est offert, une seule fois par personne. Ensuite, deux pass : 3 000 F pour 3 mois, ou 10 000 F pour 1 an (2 mois offerts). Des recharges de 100 à 500 F ajoutent des vérifications à la demande. Ce sont des prix de lancement.</p></details>
+        <details><summary>Comment je paie ?</summary><p>Par Mobile Money, directement dans l'appli. Le paiement arrive bientôt : en attendant, profite du mois d'essai.</p></details>
+        <details><summary>Que se passe-t-il à la fin de mon pass ?</summary><p>Il s'arrête tout seul, comme un forfait internet : rien n'est prélevé sans ton accord. KORA te prévient quelques jours avant, avec le bilan de ce qu'il a bloqué, et tu choisis si tu recharges.</p></details>
+        <details><summary>Que deviennent mes crédits non utilisés ?</summary><p>Ils restent valables jusqu'à la fin de ton pass, puis expirent. La date est affichée au moment de l'achat.</p></details>
         <details><summary>Mes messages sont-ils envoyés quelque part ?</summary><p>Non. L'analyse d'un message en français se fait dans ton appareil et il ne le quitte pas. Seuls le fon (traduction, voix) et les questions libres à l'assistant passent par un service en ligne.</p></details>
         <details><summary>KORA peut-il se tromper ?</summary><p>Oui, aucun outil n'est parfait. C'est pour cela que KORA explique ses raisons et rappelle deux règles simples : ne jamais donner ton code et vérifier auprès du service client officiel. En cas de doute, ne paie pas.</p></details>
         <details><summary>Ça marche sans internet ?</summary><p>Oui pour l'analyse des messages en français et pour les conseils de base. Le fon et l'assistant ont besoin d'une connexion.</p></details>
@@ -403,7 +465,7 @@
         <p>KORA est le projet de GPUteam5 pour le GPU Challenge 2026 : un bouclier contre les arnaques Mobile Money.</p>
       </div>
       <div class="cols">
-        <a class="lien" href="#demo">Démo</a><a class="lien" href="#fonctions">Fonctions</a><a class="lien" href="#equipe">Équipe</a><a class="lien" href="#telecharger">Télécharger</a>
+        <a class="lien" href="#demo">Démo</a><a class="lien" href="#fonctions">Fonctions</a><a class="lien" href="#forfaits">Forfaits</a><a class="lien" href="#equipe">Équipe</a><a class="lien" href="#telecharger">Télécharger</a>
         <a class="lien" href="https://github.com/123Asoumi/kora-financial-model">Code source</a><a class="lien" href="https://github.com/123Asoumi/kora-financial-model/blob/main/CHANGELOG.md">Journal des versions</a>
       </div>
     </div>
