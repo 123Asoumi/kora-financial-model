@@ -75,6 +75,7 @@
   .hero .mascotte iframe { pointer-events: none; }
   .puce { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: var(--s2); background: #fff; border: 1px solid var(--bleu-ligne); border-radius: 999px; padding: var(--s2) var(--s4); font-size: 14px; font-weight: 500; color: var(--ink-2); }
   .puce::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--bleu); }
+  .hero h1 sup { font-size: .45em; vertical-align: .9em; letter-spacing: 0; }
   .hero h1 { position: relative; z-index: 1; max-width: 8.8em; margin: var(--s5) auto 0; font-size: clamp(52px, 8.4vw, 116px); letter-spacing: -.05em; line-height: .96; }
   .souligne { position: relative; display: inline-block; }
   .souligne svg { position: absolute; left: -2%; bottom: -.1em; width: 104%; height: .18em; overflow: visible; }
@@ -290,8 +291,8 @@
     <div class="wrap">
       <div class="mascotte vivante" data-scenario="hero" role="img" aria-label="Korachoupi, la mascotte de KORA"><img src="korachoupi.webp" alt="" width="174" height="360"></div>
       <span class="puce" data-enter style="--d:.05s">GPUteam5 · GPU Challenge 2026</span>
-      <h1 data-enter style="--d:.12s"><span class="souligne">Vérifie<svg viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 9 C 38 2, 74 13, 112 6 S 176 3, 197 8" fill="none" stroke="#0052FE" stroke-width="5" stroke-linecap="round"/></svg></span> avant de payer.</h1>
-      <p class="sous" data-enter style="--d:.22s">KORA lit un SMS, un message WhatsApp ou une capture d'écran, en français ou en fon. Il dit si c'est une arnaque Mobile Money, explique pourquoi et donne le bon réflexe.</p>
+      <h1 data-enter style="--d:.12s">1<sup>er</sup> <span class="souligne">opérateur<svg viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 9 C 38 2, 74 13, 112 6 S 176 3, 197 8" fill="none" stroke="#0052FE" stroke-width="5" stroke-linecap="round"/></svg></span> de l'IA en Afrique.</h1>
+      <p class="sous" data-enter style="--d:.22s">KORA, notre première IA, lit un SMS, un message WhatsApp ou une capture d'écran, en français ou en fon. Il dit si c'est une arnaque Mobile Money, explique pourquoi et donne le bon réflexe.</p>
       <div class="actions" data-enter style="--d:.3s">
         <a class="bt plein" href="https://kora-0-01.vercel.app"><svg class="i"><use href="#i-globe"/></svg>Essayer dans le navigateur</a>
         <a class="bt contour" href="#telecharger">Télécharger l'appli</a>
