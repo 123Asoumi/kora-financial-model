@@ -226,6 +226,38 @@
   footer a { text-decoration: none; } footer a:hover { color: #fff; }
   footer .bas { margin-top: 64px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,.12); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
+
+  /* Ajouts de disposition */
+  .bande { margin-top: 56px; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 24px 8px; }
+  .bande .image { flex: 0 0 clamp(200px, 22vw, 280px); min-height: 300px; scroll-snap-align: center; }
+  .onglets { display: inline-flex; gap: 4px; background: var(--fond-2); border-radius: 999px; padding: 4px; }
+  .onglets button { border: 0; background: transparent; font: 600 13px var(--texte); padding: 6px 14px; border-radius: 999px; cursor: pointer; color: var(--gris); }
+  .onglets button[aria-pressed="true"] { background: var(--carte); color: var(--encre); box-shadow: 0 1px 3px rgba(20,19,15,.12); }
+  .tableau .barre-haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .tableau .barre-haut b { font-family: var(--titre); font-size: 20px; font-weight: 500; }
+  .mini { min-height: 32px; padding: 0 12px; font-size: 12px; }
+  .etapes { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px; margin-bottom: 32px; counter-reset: e; }
+  .etape { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; padding-bottom: 14px; border-bottom: 2px solid var(--ligne); }
+  .etape.fait { border-color: var(--accent); }
+  .etape::before { counter-increment: e; content: counter(e); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--fond-2); font-size: 13px; }
+  .etape.fait::before { background: var(--accent); color: #fff; }
+  .grande-image { min-height: 320px; margin-bottom: 40px; }
+  .cote { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+  .cote .image { min-height: 100%; }
+  .liste-num { display: grid; gap: 0; border-top: 1px solid var(--ligne); }
+  .liste-num .item { display: grid; grid-template-columns: 56px 1fr; gap: 16px; padding: 22px 0; border-bottom: 1px solid var(--ligne); }
+  .liste-num .num { font-family: var(--titre); font-size: 22px; color: var(--accent); }
+  .liste-num p { color: var(--gris); font-size: 15px; margin-top: 6px; }
+  .temoin { max-width: 760px; margin: 0 auto; padding: 40px; text-align: center; display: grid; gap: 24px; justify-items: center; }
+  .temoin .qui { display: grid; gap: 2px; font-size: 15px; } .temoin .qui small { color: var(--gris); }
+  .note-faq { color: var(--gris); font-size: 14px; }
+  .scene-tel { position: relative; padding: 40px 0; }
+  .bulle-tel { position: absolute; padding: 14px 16px; width: 210px; font-size: 13px; display: grid; gap: 4px; box-shadow: 0 20px 40px -24px rgba(20,19,15,.4); z-index: 2; }
+  .bulle-tel b { font-size: 14px; }
+  .bulle-tel.g { left: 0; bottom: 70px; } .bulle-tel.d { right: 0; top: 330px; }
+  @media (max-width: 980px) { .etapes { grid-template-columns: repeat(2, minmax(0,1fr)); } .cote { grid-template-columns: 1fr; } .cote .image { min-height: 220px; } }
+  @media (max-width: 600px) { .bulle-tel { position: static; width: auto; margin: 12px 0; } .scene-tel { padding: 0; } .temoin { padding: 28px 20px; } }
+
   /* Écrans moyens et petits */
   @media (max-width: 980px) {
     nav { display: none; }
@@ -288,10 +320,9 @@
       <div class="noms"><span>Epitech Bénin</span><span>UDU Technologies</span><span>Alliance Fintech UEMOA</span></div>
     </div>
   </div>
-  <div class="wrap rangee-images">
-    <div class="image">Image 1</div>
-    <div class="image">Image 2 (principale)</div>
-    <div class="image">Image 3</div>
+  <div class="bande" aria-label="Images">
+    <div class="image">Image 1</div><div class="image">Image 2</div><div class="image">Image 3</div>
+    <div class="image">Image 4</div><div class="image">Image 5</div><div class="image">Image 6</div>
   </div>
 </section>
 
@@ -304,6 +335,9 @@
       <p>Chaque message analysé, chaque arnaque évitée et les crédits qu'il te reste, au même endroit.</p>
     </div>
     <div class="carte tableau">
+      <div class="barre-haut"><b>Bilan KORA</b>
+        <div class="onglets" role="group" aria-label="Période"><button type="button" aria-pressed="false">7 jours</button><button type="button" aria-pressed="true">30 jours</button><button type="button" aria-pressed="false">3 mois</button></div>
+      </div>
       <div class="stats">
         <div class="stat"><small>Messages analysés</small><b>48</b></div>
         <div class="stat"><small>Arnaques détectées</small><b>6</b></div>
@@ -321,10 +355,11 @@
           </div>
         </div>
         <div class="liste-recente">
-          <div class="entete">Derniers messages</div>
-          <div class="ligne-msg"><div>« Votre prêt est validé, envoyez les frais… »<small>SMS · il y a 2 h</small></div><span class="badge alerte">Arnaque</span></div>
-          <div class="ligne-msg"><div>« Félicitations, vous avez gagné… »<small>WhatsApp · hier</small></div><span class="badge alerte">Arnaque</span></div>
-          <div class="ligne-msg"><div>« Votre recharge de 1 000 F a réussi »<small>SMS · hier</small></div><span class="badge ok">Fiable</span></div>
+          <div class="entete">À traiter</div>
+          <div class="ligne-msg"><div>« Votre prêt est validé, envoyez les frais… »<small>SMS · il y a 2 h · <span style="color:var(--alerte)">Arnaque</span></small></div><a class="bt plein mini" href="#">Signaler</a></div>
+          <div class="ligne-msg"><div>« Félicitations, vous avez gagné… »<small>WhatsApp · hier · <span style="color:var(--alerte)">Arnaque</span></small></div><a class="bt plein mini" href="#">Signaler</a></div>
+          <div class="ligne-msg"><div>Numéro +229 •• •• •• 14<small>Appel · hier · Suspect</small></div><a class="bt contour mini" href="#">Bloquer</a></div>
+          <div class="ligne-msg"><div>Pass 1 an<small>Expire dans 12 jours</small></div><a class="bt contour mini" href="#forfaits">Recharger</a></div>
         </div>
       </div>
     </div>
@@ -335,13 +370,13 @@
 <!-- 4. Parcours d'un message -->
 <section>
   <div class="wrap">
-    <div class="parcours-haut">
-      <div class="tete" style="margin-bottom:0">
-        <span class="surtitre">Le parcours d'un message</span>
-        <h2>Du message reçu au bon réflexe, en moins d'une seconde.</h2>
-      </div>
-      <div class="image">Image ou illustration</div>
+    <div class="tete">
+      <span class="surtitre">Le parcours d'un message</span>
+      <h2>Du message reçu au bon réflexe, en moins d'une seconde.</h2>
+      <p>Chaque message suit les mêmes quatre étapes, dans ton téléphone.</p>
     </div>
+    <div class="etapes"><div class="etape fait">Reçu</div><div class="etape fait">Analysé</div><div class="etape fait">Verdict</div><div class="etape">Bon réflexe</div></div>
+    <div class="image grande-image">Image ou illustration</div>
     <div class="colonnes">
       <div class="colonne">
         <div class="titre-col">Reçu <span>1</span></div>
@@ -371,25 +406,26 @@
       <h2>Recharge KORA comme ton forfait.</h2>
       <p>Choisis ton pass, paie par Mobile Money, c'est actif tout de suite. Pas d'abonnement caché : le pass s'arrête tout seul à la fin.</p>
     </div>
-    <div class="recharge">
-      <div class="carte achat">
-        <div class="entete"><b>Ton pass</b><span class="badge">Paiement bientôt disponible</span></div>
-        <div class="lignes">
-          <div><span>Pass 1 an</span><span>12 000 F</span></div>
-          <div><span>2 mois offerts</span><span>− 2 000 F</span></div>
-          <div class="total"><span>Total</span><span>10 000 F</span></div>
-        </div>
-        <div class="moyens" role="group" aria-label="Moyen de paiement">
-          <button type="button" class="moyen" aria-pressed="true">MTN MoMo</button>
-          <button type="button" class="moyen" aria-pressed="false">Moov Money</button>
-          <button type="button" class="moyen" aria-pressed="false">Celtiis Cash</button>
-        </div>
-        <a class="bt plein" href="#forfaits">Recharger</a>
+    <div class="carte achat" style="max-width:720px;margin:0 auto 24px">
+      <div class="entete"><b>Ton pass</b><span class="badge">Paiement bientôt disponible</span></div>
+      <div class="moyens" role="group" aria-label="Moyen de paiement">
+        <button type="button" class="moyen" aria-pressed="true">MTN MoMo</button>
+        <button type="button" class="moyen" aria-pressed="false">Moov Money</button>
+        <button type="button" class="moyen" aria-pressed="false">Celtiis Cash</button>
       </div>
+      <div class="lignes">
+        <div><span>Pass 1 an</span><span>12 000 F</span></div>
+        <div><span>2 mois offerts</span><span>− 2 000 F</span></div>
+        <div class="total"><span>Total</span><span>10 000 F</span></div>
+      </div>
+      <a class="bt plein" href="#forfaits">Recharger</a>
+    </div>
+    <div class="cote">
       <div class="notifs">
         <div class="carte notif"><span class="rond">✓</span><div><b>Recharge reçue</b><small>10 000 F par Mobile Money</small></div></div>
         <div class="carte notif"><span class="rond">✓</span><div><b>Pass 1 an activé</b><small>Ta protection est active pour 12 mois</small></div></div>
       </div>
+      <div class="image">Image</div>
     </div>
   </div>
 </section>
@@ -402,6 +438,7 @@
       <h2>Là où les arnaques arrivent.</h2>
       <p>KORA lit les messages par tous les chemins qu'utilisent les arnaqueurs.</p>
     </div>
+    <div class="image grande-image">Image mosaïque</div>
     <div class="tuiles">
       <div class="carte tuile"><div class="haut"><span class="ic">S</span><span class="badge ok"><span class="pt"></span>Disponible</span></div><div><h3>SMS</h3><p>Colle le texte reçu.</p></div></div>
       <div class="carte tuile"><div class="haut"><span class="ic">W</span><span class="badge ok"><span class="pt"></span>Disponible</span></div><div><h3>WhatsApp</h3><p>La bulle KORA lit l'écran.</p></div></div>
@@ -422,19 +459,21 @@
       <span class="surtitre">Vie privée</span>
       <h2>Tes messages restent chez toi.</h2>
     </div>
+    <div class="image grande-image">Image</div>
     <div class="securite">
-      <div class="points">
-        <div class="carte point"><span class="num">01</span><h3>Dans ton téléphone</h3><p>Un message en français est analysé dans l'appareil et ne le quitte jamais.</p></div>
-        <div class="carte point"><span class="num">02</span><h3>Un modèle léger</h3><p>964 Ko seulement : il tient dans n'importe quel téléphone.</p></div>
-        <div class="carte point"><span class="num">03</span><h3>Des raisons claires</h3><p>La décision vient du modèle, les raisons viennent de règles écrites à la main.</p></div>
-        <div class="carte point"><span class="num">04</span><h3>Même sans internet</h3><p>L'analyse et les conseils de base marchent hors connexion.</p></div>
+      <div class="liste-num">
+        <div class="item"><span class="num">01</span><div><h3>Dans ton téléphone</h3><p>Un message en français est analysé dans l'appareil et ne le quitte jamais.</p></div></div>
+        <div class="item"><span class="num">02</span><div><h3>Un modèle léger</h3><p>964 Ko seulement : il tient dans n'importe quel téléphone.</p></div></div>
+        <div class="item"><span class="num">03</span><div><h3>Des raisons claires</h3><p>La décision vient du modèle, les raisons viennent de règles écrites à la main.</p></div></div>
+        <div class="item"><span class="num">04</span><div><h3>Même sans internet</h3><p>L'analyse et les conseils de base marchent hors connexion.</p></div></div>
       </div>
       <div class="carte journal">
-        <div class="entete">Ce qui s'est passé <span class="badge">Exemple</span></div>
+        <div class="entete">Ce qui s'est passé <span class="badge ok"><span class="pt"></span>Protection active</span></div>
         <div class="l"><time>09:12</time><span>Message analysé dans le téléphone</span></div>
         <div class="l"><time>09:12</time><span>Aucune donnée envoyée sur internet</span></div>
         <div class="l"><time>09:12</time><span>Verdict : arnaque au faux prêt</span></div>
         <div class="l"><time>09:13</time><span>Conseil affiché : ne rien envoyer</span></div>
+        <small style="color:var(--gris);margin-top:8px">Exemple</small>
       </div>
     </div>
   </div>
@@ -448,11 +487,13 @@
       <h2>Un mois offert. Ensuite, tu choisis.</h2>
       <p>Prix de lancement, susceptibles d'évoluer.</p>
     </div>
+    <div class="image grande-image">Image</div>
     <div style="text-align:center">
       <div class="bascule-prix" role="group" aria-label="Type de client">
         <button type="button" aria-pressed="true" data-public="particulier">Particuliers</button>
         <button type="button" aria-pressed="false" data-public="entreprise">Entreprises</button>
       </div>
+      <span class="badge accent" style="margin-left:8px;vertical-align:super">1 mois offert</span>
     </div>
     <div class="offres groupe" data-groupe="particulier">
       <article class="carte offre">
@@ -508,9 +549,16 @@
 <!-- 9. Règles d'or + chiffres -->
 <section class="alt">
   <div class="wrap">
+    <div class="tete centre">
+      <span class="surtitre">Les règles d'or</span>
+      <h2>Ce que KORA répète à tout le monde.</h2>
+    </div>
+    <div class="image grande-image">Image</div>
     <div class="citation">
-      <span class="surtitre">Les règles d'or de KORA</span>
-      <blockquote id="regle">Ne donne jamais ton code. Vérifie toujours auprès du service client officiel.</blockquote>
+      <div class="carte temoin">
+        <blockquote id="regle">Ne donne jamais ton code. Vérifie toujours auprès du service client officiel.</blockquote>
+        <div class="qui"><b>KORA</b><small id="compteur-role">Règle d'or n° 1</small></div>
+      </div>
       <div class="ctrl">
         <button type="button" id="prec" aria-label="Règle précédente">←</button>
         <span id="compteur">1 / 4</span>
@@ -533,7 +581,7 @@
       <span class="surtitre">Questions</span>
       <h2>Questions fréquentes.</h2>
       <p>Une autre question ? Écris-nous.</p>
-      <div class="actions"><a class="bt contour" href="#contact">Nous contacter</a></div>
+      <p class="note-faq">L'équipe GPUteam5 répond par e-mail.</p>
     </div>
     <div>
       <details open><summary>Combien coûte KORA ?</summary><p>Le premier mois est offert, une seule fois par personne. Ensuite, deux pass : 3 000 F pour 3 mois, ou 10 000 F pour 1 an (2 mois offerts). Des recharges de 100 à 500 F ajoutent des vérifications à la demande.</p></details>
@@ -541,6 +589,7 @@
       <details><summary>Que se passe-t-il à la fin de mon pass ?</summary><p>Il s'arrête tout seul, comme un forfait internet : rien n'est prélevé sans ton accord. KORA te prévient quelques jours avant, avec le bilan de ce qu'il a bloqué.</p></details>
       <details><summary>Mes messages sont-ils envoyés quelque part ?</summary><p>Non. L'analyse d'un message en français se fait dans ton appareil et il ne le quitte pas. Seuls le fon (traduction, voix) et les questions libres à l'assistant passent par un service en ligne.</p></details>
       <details><summary>KORA peut-il se tromper ?</summary><p>Oui, aucun outil n'est parfait. C'est pour cela que KORA explique ses raisons et rappelle deux règles : ne jamais donner ton code et vérifier auprès du service client officiel. En cas de doute, ne paie pas.</p></details>
+      <div class="actions" style="margin-top:24px"><a class="bt contour" href="#contact">Nous contacter</a></div>
     </div>
   </div>
 </section>
@@ -554,6 +603,10 @@
       <a class="bt blanc" href="https://kora-0-01.vercel.app">Essayer KORA</a>
       <a class="bt contour" style="color:#fff;border-color:rgba(255,255,255,.3)" href="#forfaits">Voir les forfaits</a>
     </div>
+  </div>
+  <div class="bande">
+    <div class="image">Image 1</div><div class="image">Image 2</div><div class="image">Image 3</div>
+    <div class="image">Image 4</div><div class="image">Image 5</div><div class="image">Image 6</div>
   </div>
 </section>
 
@@ -572,12 +625,15 @@
         <a class="bt contour" href="https://kora-0-01.vercel.app">Navigateur</a>
       </div>
     </div>
-    <div class="telephone" aria-hidden="true">
-      <div class="ecran">
-        <div class="heure">09:12</div>
-        <div class="alerte-tel"><b>KORA <small>maintenant</small></b><span>Arnaque probable : faux prêt. N'envoie aucun frais.</span></div>
-        <div class="alerte-tel"><b>KORA <small>hier</small></b><span>Message fiable : recharge de 1 000 F réussie.</span></div>
+    <div class="scene-tel">
+      <div class="carte bulle-tel g"><b>Arnaque détectée</b><span style="color:var(--gris)">Faux prêt : n'envoie aucun frais.</span></div>
+      <div class="telephone" aria-hidden="true">
+        <div class="ecran">
+          <div class="heure">09:12</div>
+          <div class="alerte-tel"><b>KORA <small>maintenant</small></b><span>Arnaque probable : faux prêt. N'envoie aucun frais.</span></div>
+        </div>
       </div>
+      <div class="carte bulle-tel d"><b>Message fiable</b><span style="color:var(--gris)">Recharge de 1 000 F réussie.</span></div>
     </div>
   </div>
 </section>
@@ -591,13 +647,12 @@
       <div>
         <a class="logo" href="#haut">GPUteam<span>5</span></a>
         <p style="margin-top:14px;max-width:22em">Le 1<sup>er</sup> opérateur de l'IA en Afrique. Notre première IA : KORA, contre les arnaques Mobile Money.</p>
-        <!-- À REMPLIR : votre adresse e-mail de contact -->
-        <p style="margin-top:14px"><a href="mailto:contact@exemple.com">contact@exemple.com</a></p>
       </div>
       <div><h4>Produit</h4><ul><li><a href="#fonctionnement">Fonctionnement</a></li><li><a href="#canaux">Canaux</a></li><li><a href="#forfaits">Forfaits</a></li></ul></div>
       <div><h4>Pour qui</h4><ul><li><a href="#forfaits">Particuliers</a></li><li><a href="#forfaits">Agents Mobile Money</a></li><li><a href="#forfaits">IMF et banques</a></li></ul></div>
       <div><h4>Équipe</h4><ul><li><a href="https://kora-site-pearl.vercel.app/#equipe">GPUteam5</a></li><li><a href="https://github.com/123Asoumi/kora-financial-model">Code source</a></li></ul></div>
-      <div><h4>Aide</h4><ul><li><a href="#faq">Questions</a></li><li><a href="https://kora-0-01.vercel.app">Essayer KORA</a></li></ul></div>
+      <!-- À REMPLIR : votre adresse e-mail de contact -->
+      <div><h4>Plus</h4><ul><li><a href="#faq">Questions</a></li><li><a href="https://kora-0-01.vercel.app">Essayer KORA</a></li><li><a href="mailto:contact@exemple.com">contact@exemple.com</a></li></ul></div>
     </div>
     <div class="bas"><span>© 2026 GPUteam5</span><span>Fait au Bénin</span></div>
   </div>
@@ -616,6 +671,10 @@
   const moyens = document.querySelectorAll('.moyen');
   moyens.forEach(m => m.addEventListener('click', () => moyens.forEach(x => x.setAttribute('aria-pressed', String(x === m)))));
 
+  // Onglets de période du bilan
+  const onglets = document.querySelectorAll('.onglets button');
+  onglets.forEach(o => o.addEventListener('click', () => onglets.forEach(x => x.setAttribute('aria-pressed', String(x === o)))));
+
   // Règles d'or
   const regles = [
     "Ne donne jamais ton code. Vérifie toujours auprès du service client officiel.",
@@ -625,7 +684,7 @@
   ];
   let i = 0;
   const regle = document.getElementById('regle'), compteur = document.getElementById('compteur');
-  function montrer(n) { i = (n + regles.length) % regles.length; regle.textContent = regles[i]; compteur.textContent = (i + 1) + ' / ' + regles.length; }
+  function montrer(n) { i = (n + regles.length) % regles.length; regle.textContent = regles[i]; compteur.textContent = (i + 1) + ' / ' + regles.length; document.getElementById('compteur-role').textContent = "Règle d'or n° " + (i + 1); }
   document.getElementById('prec').addEventListener('click', () => montrer(i - 1));
   document.getElementById('suiv').addEventListener('click', () => montrer(i + 1));
 </script>
