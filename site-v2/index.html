@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GPUteam5 · KORA, le 1er opérateur de l'IA en Afrique</title>
+<meta name="description" content="KORA lit un SMS, un message WhatsApp ou une capture d'écran, en français ou en fon, et dit si c'est une arnaque Mobile Money. Un mois offert, puis des pass rechargeables par Mobile Money.">
+<link rel="icon" href="icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
+<style>
+  /* ============================================================
+     RÉGLAGES — change ici les couleurs et les polices du site.
+     ============================================================ */
+  :root {
+    --fond: #FBFAF7;          /* fond de la page */
+    --fond-2: #F2F0EA;        /* fond des sections alternées */
+    --carte: #FFFFFF;         /* fond des cartes */
+    --encre: #14130F;         /* texte principal */
+    --gris: #6B6860;          /* texte secondaire */
+    --ligne: #E4E1D8;         /* bordures */
+    --accent: #0052FE;        /* couleur de marque (boutons, liens) */
+    --accent-pale: #E8EFFF;
+    --ok: #12805C;  --ok-pale: #E3F4EC;     /* vrai message */
+    --alerte: #C2410C; --alerte-pale: #FDECE3; /* arnaque */
+    --nuit: #14130F;          /* sections sombres */
+    --titre: "Fraunces", Georgia, serif;
+    --texte: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --rayon: 16px;
+    --wrap: 1180px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--fond); color: var(--encre); font: 400 16px/1.6 var(--texte); -webkit-font-smoothing: antialiased; }
+  img { max-width: 100%; display: block; }
+  a { color: inherit; }
+  h1, h2, h3 { margin: 0; font-family: var(--titre); font-weight: 500; letter-spacing: -.02em; line-height: 1.08; }
+  h1 { font-size: clamp(44px, 6.4vw, 84px); }
+  h2 { font-size: clamp(34px, 4.4vw, 56px); }
+  h3 { font-size: 22px; line-height: 1.2; }
+  p { margin: 0; }
+  .wrap { width: min(var(--wrap), calc(100% - 48px)); margin: 0 auto; }
+  section { padding: 112px 0; }
+  .alt { background: var(--fond-2); }
+  .tete { max-width: 720px; display: grid; gap: 16px; margin-bottom: 56px; }
+  .tete.centre { margin-left: auto; margin-right: auto; text-align: center; justify-items: center; }
+  .tete p { color: var(--gris); font-size: 18px; }
+  .surtitre { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+
+  /* Boutons */
+  .bt { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px; border: 1px solid transparent; font: 600 15px var(--texte); text-decoration: none; cursor: pointer; transition: transform .15s, background .15s; }
+  .bt:hover { transform: translateY(-1px); }
+  .bt.plein { background: var(--encre); color: #fff; }
+  .bt.accent { background: var(--accent); color: #fff; }
+  .bt.contour { background: transparent; border-color: var(--ligne); color: var(--encre); }
+  .bt.contour:hover { background: var(--carte); }
+  .bt.blanc { background: #fff; color: var(--encre); }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+  /* Emplacements d'images : remplace chaque <div class="image"> par une <img>. */
+  .image { background: linear-gradient(135deg, #E9E5DA, #D9D3C4); border-radius: var(--rayon); display: grid; place-items: center; color: #8E887A; font-size: 13px; font-weight: 500; min-height: 160px; text-align: center; padding: 12px; }
+
+  .carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--fond-2); color: var(--gris); white-space: nowrap; }
+  .badge.ok { background: var(--ok-pale); color: var(--ok); }
+  .badge.alerte { background: var(--alerte-pale); color: var(--alerte); }
+  .badge.accent { background: var(--accent-pale); color: var(--accent); }
+  .badge .pt { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  /* 1. En-tête */
+  .bandeau { background: var(--nuit); color: #fff; font-size: 13px; }
+  .bandeau .wrap { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 40px; }
+  .bascule { display: inline-flex; background: rgba(255,255,255,.12); border-radius: 999px; padding: 3px; }
+  .bascule button { border: 0; background: transparent; color: #fff; font: 600 12px var(--texte); padding: 4px 12px; border-radius: 999px; cursor: pointer; }
+  .bascule button[aria-pressed="true"] { background: #fff; color: var(--encre); }
+  header { position: sticky; top: 0; z-index: 20; background: rgba(251,250,247,.86); backdrop-filter: blur(12px); border-bottom: 1px solid var(--ligne); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 68px; }
+  .logo { font-family: var(--titre); font-size: 24px; font-weight: 600; text-decoration: none; letter-spacing: -.02em; }
+  .logo span { color: var(--accent); }
+  nav { display: flex; gap: 28px; }
+  nav a { text-decoration: none; font-weight: 500; font-size: 15px; color: var(--gris); }
+  nav a:hover { color: var(--encre); }
+
+  /* 2. Accueil */
+  .hero { padding: 96px 0 72px; text-align: center; }
+  .hero .wrap { display: grid; justify-items: center; gap: 24px; }
+  .hero h1 { max-width: 13em; }
+  .hero h1 em { font-style: italic; color: var(--accent); }
+  .hero .sous { color: var(--gris); font-size: 19px; max-width: 36em; }
+  .confiance { margin-top: 56px; display: grid; gap: 18px; justify-items: center; }
+  .confiance small { color: var(--gris); font-size: 13px; }
+  .noms { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 36px; font-family: var(--titre); font-size: 20px; color: #9A958A; }
+  .hero .rangee-images { margin-top: 56px; display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 16px; justify-items: stretch; }
+  .rangee-images .image { min-height: 280px; }
+
+  /* 3. Tableau de bord */
+  .tableau { padding: 24px; display: grid; gap: 20px; box-shadow: 0 30px 60px -40px rgba(20,19,15,.35); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .stat { border: 1px solid var(--ligne); border-radius: 12px; padding: 16px; display: grid; gap: 6px; }
+  .stat small { color: var(--gris); font-size: 13px; }
+  .stat b { font-family: var(--titre); font-size: 32px; font-weight: 500; letter-spacing: -.02em; }
+  .tableau-bas { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; }
+  .graph { border: 1px solid var(--ligne); border-radius: 12px; padding: 16px; display: grid; gap: 12px; }
+  .graph .entete { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 14px; }
+  .barres { display: flex; align-items: flex-end; gap: 10px; height: 180px; }
+  .barres div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; height: 100%; }
+  .barres i { width: 100%; border-radius: 6px 6px 2px 2px; background: var(--accent-pale); display: block; }
+  .barres i.fort { background: var(--accent); }
+  .barres span { font-size: 11px; color: var(--gris); }
+  .liste-recente { border: 1px solid var(--ligne); border-radius: 12px; padding: 16px; display: grid; gap: 4px; align-content: start; }
+  .liste-recente .entete { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+  .ligne-msg { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--ligne); font-size: 14px; }
+  .ligne-msg small { display: block; color: var(--gris); font-size: 12px; }
+  .exemple { margin-top: 12px; color: var(--gris); font-size: 13px; text-align: center; }
+
+  /* 4. Parcours d'un message */
+  .parcours-haut { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: end; margin-bottom: 48px; }
+  .parcours-haut .image { min-height: 240px; }
+  .colonnes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .colonne { background: var(--fond-2); border-radius: var(--rayon); padding: 14px; display: grid; gap: 10px; align-content: start; }
+  .alt .colonne { background: var(--fond); }
+  .colonne .titre-col { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 14px; padding: 4px 4px 6px; }
+  .colonne .titre-col span { color: var(--gris); font-weight: 500; }
+  .ticket { background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; padding: 12px; display: grid; gap: 8px; font-size: 13px; }
+  .ticket p { color: var(--gris); }
+  .ticket .haut { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-weight: 600; color: var(--encre); }
+
+  /* 5. Recharge */
+  .recharge { display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; align-items: center; }
+  .achat { padding: 28px; display: grid; gap: 18px; box-shadow: 0 30px 60px -40px rgba(20,19,15,.35); }
+  .achat .entete { display: flex; justify-content: space-between; align-items: center; }
+  .achat .entete b { font-family: var(--titre); font-size: 22px; font-weight: 500; }
+  .lignes { display: grid; gap: 10px; font-size: 15px; }
+  .lignes div { display: flex; justify-content: space-between; }
+  .lignes .total { border-top: 1px solid var(--ligne); padding-top: 10px; font-weight: 700; }
+  .moyens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .moyen { border: 1px solid var(--ligne); border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 600; text-align: center; cursor: pointer; background: var(--carte); }
+  .moyen[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .notifs { display: grid; gap: 16px; }
+  .notif { padding: 18px; display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; box-shadow: 0 20px 40px -30px rgba(20,19,15,.35); }
+  .notif .rond { width: 40px; height: 40px; border-radius: 50%; background: var(--ok-pale); color: var(--ok); display: grid; place-items: center; font-weight: 700; }
+  .notif small { color: var(--gris); display: block; font-size: 13px; }
+
+  /* 6. Canaux */
+  .tuiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .tuile { padding: 22px; display: grid; gap: 28px; }
+  .tuile .haut { display: flex; justify-content: space-between; align-items: center; }
+  .tuile .ic { width: 44px; height: 44px; border-radius: 12px; background: var(--fond-2); display: grid; place-items: center; font-weight: 700; font-family: var(--titre); }
+  .tuile p { color: var(--gris); font-size: 14px; margin-top: 4px; }
+
+  /* 7. Confiance et vie privée */
+  .securite { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+  .points { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .point { padding: 22px; display: grid; gap: 10px; }
+  .point .num { font-family: var(--titre); font-size: 15px; color: var(--accent); }
+  .point p { color: var(--gris); font-size: 15px; }
+  .journal { padding: 22px; display: grid; gap: 4px; font-size: 14px; }
+  .journal .entete { font-weight: 600; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .journal .l { display: grid; grid-template-columns: 70px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--ligne); }
+  .journal .l time { color: var(--gris); font-variant-numeric: tabular-nums; }
+
+  /* 8. Forfaits */
+  .bascule-prix { display: inline-flex; background: var(--carte); border: 1px solid var(--ligne); border-radius: 999px; padding: 4px; margin-bottom: 40px; }
+  .bascule-prix button { border: 0; background: transparent; font: 600 14px var(--texte); padding: 8px 18px; border-radius: 999px; cursor: pointer; color: var(--gris); }
+  .bascule-prix button[aria-pressed="true"] { background: var(--encre); color: #fff; }
+  .offres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: stretch; }
+  .offre { padding: 28px; display: flex; flex-direction: column; gap: 16px; position: relative; }
+  .offre.vedette { background: var(--nuit); color: #fff; border-color: var(--nuit); }
+  .offre .prix { font-family: var(--titre); font-size: 48px; font-weight: 500; letter-spacing: -.03em; line-height: 1; }
+  .offre .prix small { font-family: var(--texte); font-size: 15px; font-weight: 500; color: var(--gris); letter-spacing: 0; }
+  .offre.vedette .prix small, .offre.vedette .desc { color: #B9B5AA; }
+  .offre .desc { color: var(--gris); font-size: 15px; }
+  .offre ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 15px; }
+  .offre li::before { content: "✓"; color: var(--accent); font-weight: 700; margin-right: 10px; }
+  .offre.vedette li::before { color: #8FB0FF; }
+  .offre .bt { margin-top: auto; }
+  .offre .etiquette { position: absolute; top: 20px; right: 20px; }
+  .groupe[hidden] { display: none; }
+  .mention { margin-top: 20px; color: var(--gris); font-size: 14px; text-align: center; }
+
+  /* 9. Règles d'or + chiffres */
+  .citation { text-align: center; display: grid; gap: 28px; justify-items: center; }
+  .citation blockquote { margin: 0; font-family: var(--titre); font-size: clamp(28px, 3.6vw, 44px); line-height: 1.2; max-width: 22em; letter-spacing: -.01em; }
+  .citation .ctrl { display: flex; gap: 10px; align-items: center; }
+  .citation .ctrl button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--ligne); background: var(--carte); cursor: pointer; font-size: 18px; }
+  .citation .ctrl span { color: var(--gris); font-size: 14px; min-width: 48px; }
+  .chiffres { margin-top: 72px; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--ligne); }
+  .chiffres div { padding: 28px 20px 0; display: grid; gap: 6px; border-left: 1px solid var(--ligne); }
+  .chiffres div:first-child { border-left: 0; }
+  .chiffres b { font-family: var(--titre); font-size: 44px; font-weight: 500; letter-spacing: -.03em; line-height: 1; }
+  .chiffres small { color: var(--gris); font-size: 14px; }
+
+  /* 10. FAQ */
+  .faq .wrap { display: grid; grid-template-columns: 1fr 1.5fr; gap: 64px; align-items: start; }
+  details { border-bottom: 1px solid var(--ligne); }
+  details:first-of-type { border-top: 1px solid var(--ligne); }
+  summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 20px; padding: 22px 0; font-weight: 600; font-size: 17px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; font-size: 22px; font-weight: 400; color: var(--gris); transition: transform .2s; }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { color: var(--gris); padding-bottom: 22px; max-width: 40em; }
+
+  /* 11. Appel final */
+  .final { background: var(--nuit); color: #fff; text-align: center; }
+  .final .wrap { display: grid; gap: 24px; justify-items: center; }
+  .final p { color: #B9B5AA; font-size: 18px; max-width: 32em; }
+
+  /* 12. Appli mobile */
+  .appli { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  .appli .tete { margin-bottom: 28px; }
+  .telephone { width: 280px; height: 560px; margin: 0 auto; border-radius: 40px; background: var(--nuit); padding: 12px; box-shadow: 0 40px 80px -40px rgba(20,19,15,.5); }
+  .ecran { height: 100%; border-radius: 30px; background: linear-gradient(180deg, #DCE6FF, #F4F1EA); padding: 48px 14px 14px; display: grid; align-content: start; gap: 12px; }
+  .ecran .heure { text-align: center; font-family: var(--titre); font-size: 56px; color: var(--encre); line-height: 1; margin-bottom: 18px; }
+  .alerte-tel { background: rgba(255,255,255,.92); border-radius: 18px; padding: 12px 14px; font-size: 13px; display: grid; gap: 4px; }
+  .alerte-tel b { display: flex; justify-content: space-between; font-size: 13px; }
+  .alerte-tel b small { color: var(--gris); font-weight: 500; }
+
+  /* 13. Pied de page */
+  footer { background: var(--nuit); color: #B9B5AA; padding: 80px 0 32px; font-size: 14px; }
+  footer .haut { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); gap: 32px; }
+  footer .logo { color: #fff; }
+  footer h4 { color: #fff; margin: 0 0 14px; font-size: 14px; font-weight: 600; }
+  footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  footer a { text-decoration: none; } footer a:hover { color: #fff; }
+  footer .bas { margin-top: 64px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,.12); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+  /* Écrans moyens et petits */
+  @media (max-width: 980px) {
+    nav { display: none; }
+    .stats, .tuiles, .chiffres { grid-template-columns: 1fr 1fr; }
+    .chiffres div:nth-child(3) { border-left: 0; }
+    .tableau-bas, .parcours-haut, .recharge, .securite, .faq .wrap, .appli { grid-template-columns: 1fr; }
+    .colonnes { grid-template-columns: 1fr 1fr; }
+    .offres { grid-template-columns: 1fr; }
+    footer .haut { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 600px) {
+    section { padding: 80px 0; }
+    .hero .rangee-images { grid-template-columns: 1fr; }
+    .hero .rangee-images .image:not(:nth-child(2)) { display: none; }
+    .colonnes, .points, .moyens, .tuiles { grid-template-columns: 1fr; }
+    header .bt { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .bt { transition: none; } }
+</style>
+</head>
+<body>
+
+<!-- 1. Bandeau Particulier / Entreprise + en-tête -->
+<div class="bandeau">
+  <div class="wrap">
+    <span>Vous êtes :</span>
+    <div class="bascule" role="group" aria-label="Type de client">
+      <button type="button" aria-pressed="true" data-public="particulier">Particulier</button>
+      <button type="button" aria-pressed="false" data-public="entreprise">Entreprise</button>
+    </div>
+  </div>
+</div>
+<header>
+  <div class="wrap">
+    <a class="logo" href="#haut">GPUteam<span>5</span></a>
+    <nav aria-label="Navigation principale">
+      <a href="#fonctionnement">Fonctionnement</a>
+      <a href="#canaux">Canaux</a>
+      <a href="#forfaits">Forfaits</a>
+      <a href="#faq">Questions</a>
+    </nav>
+    <a class="bt plein" href="https://kora-0-01.vercel.app">Essayer KORA</a>
+  </div>
+</header>
+
+<main id="haut">
+
+<!-- 2. Accueil -->
+<section class="hero">
+  <div class="wrap">
+    <span class="badge accent"><span class="pt"></span>Nouveau : les forfaits KORA</span>
+    <h1>Le 1<sup>er</sup> <em>opérateur</em> de l'IA en Afrique.</h1>
+    <p class="sous">KORA, notre première IA, lit un SMS, un message WhatsApp ou une capture d'écran, en français ou en fon. Il dit si c'est une arnaque Mobile Money, explique pourquoi et donne le bon réflexe.</p>
+    <div class="actions">
+      <a class="bt accent" href="https://kora-0-01.vercel.app">Essayer KORA gratuitement</a>
+      <a class="bt contour" href="#forfaits">Voir les forfaits</a>
+    </div>
+    <div class="confiance">
+      <small>Présenté au GPU Challenge 2026 avec</small>
+      <div class="noms"><span>Epitech Bénin</span><span>UDU Technologies</span><span>Alliance Fintech UEMOA</span></div>
+    </div>
+  </div>
+  <div class="wrap rangee-images">
+    <div class="image">Image 1</div>
+    <div class="image">Image 2 (principale)</div>
+    <div class="image">Image 3</div>
+  </div>
+</section>
+
+<!-- 3. Tableau de bord -->
+<section class="alt" id="fonctionnement">
+  <div class="wrap">
+    <div class="tete">
+      <span class="surtitre">Ton bilan</span>
+      <h2>Vois en un coup d'œil ce que KORA a fait pour toi.</h2>
+      <p>Chaque message analysé, chaque arnaque évitée et les crédits qu'il te reste, au même endroit.</p>
+    </div>
+    <div class="carte tableau">
+      <div class="stats">
+        <div class="stat"><small>Messages analysés</small><b>48</b></div>
+        <div class="stat"><small>Arnaques détectées</small><b>6</b></div>
+        <div class="stat"><small>Numéros signalés</small><b>3</b></div>
+        <div class="stat"><small>Crédits restants</small><b>120</b></div>
+      </div>
+      <div class="tableau-bas">
+        <div class="graph">
+          <div class="entete">Messages analysés par semaine <span class="badge">4 dernières semaines</span></div>
+          <div class="barres" aria-hidden="true">
+            <div><i style="height:40%"></i><span>S1</span></div>
+            <div><i style="height:65%"></i><span>S2</span></div>
+            <div><i style="height:52%"></i><span>S3</span></div>
+            <div><i class="fort" style="height:88%"></i><span>S4</span></div>
+          </div>
+        </div>
+        <div class="liste-recente">
+          <div class="entete">Derniers messages</div>
+          <div class="ligne-msg"><div>« Votre prêt est validé, envoyez les frais… »<small>SMS · il y a 2 h</small></div><span class="badge alerte">Arnaque</span></div>
+          <div class="ligne-msg"><div>« Félicitations, vous avez gagné… »<small>WhatsApp · hier</small></div><span class="badge alerte">Arnaque</span></div>
+          <div class="ligne-msg"><div>« Votre recharge de 1 000 F a réussi »<small>SMS · hier</small></div><span class="badge ok">Fiable</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="exemple">Aperçu de l'interface avec des données d'exemple.</p>
+  </div>
+</section>
+
+<!-- 4. Parcours d'un message -->
+<section>
+  <div class="wrap">
+    <div class="parcours-haut">
+      <div class="tete" style="margin-bottom:0">
+        <span class="surtitre">Le parcours d'un message</span>
+        <h2>Du message reçu au bon réflexe, en moins d'une seconde.</h2>
+      </div>
+      <div class="image">Image ou illustration</div>
+    </div>
+    <div class="colonnes">
+      <div class="colonne">
+        <div class="titre-col">Reçu <span>1</span></div>
+        <div class="ticket"><div class="haut">SMS</div><p>« Votre prêt de 150 000 F est validé. Envoyez 5 000 F de frais de dossier. »</p></div>
+      </div>
+      <div class="colonne">
+        <div class="titre-col">Analysé <span>2</span></div>
+        <div class="ticket"><div class="haut">Dans ton téléphone <span class="badge">964 Ko</span></div><p>KORA range le message parmi cinq types et cherche les signaux d'alerte.</p></div>
+      </div>
+      <div class="colonne">
+        <div class="titre-col">Verdict <span>3</span></div>
+        <div class="ticket"><div class="haut">Faux prêt <span class="badge alerte">Arnaque</span></div><p>Un vrai prêt se signe en agence, sans frais envoyés par Mobile Money.</p></div>
+      </div>
+      <div class="colonne">
+        <div class="titre-col">Bon réflexe <span>4</span></div>
+        <div class="ticket"><div class="haut">À faire</div><p>N'envoie rien. Appelle le service client officiel. Préviens un proche.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Recharge par Mobile Money -->
+<section class="alt">
+  <div class="wrap">
+    <div class="tete">
+      <span class="surtitre">Recharge</span>
+      <h2>Recharge KORA comme ton forfait.</h2>
+      <p>Choisis ton pass, paie par Mobile Money, c'est actif tout de suite. Pas d'abonnement caché : le pass s'arrête tout seul à la fin.</p>
+    </div>
+    <div class="recharge">
+      <div class="carte achat">
+        <div class="entete"><b>Ton pass</b><span class="badge">Paiement bientôt disponible</span></div>
+        <div class="lignes">
+          <div><span>Pass 1 an</span><span>12 000 F</span></div>
+          <div><span>2 mois offerts</span><span>− 2 000 F</span></div>
+          <div class="total"><span>Total</span><span>10 000 F</span></div>
+        </div>
+        <div class="moyens" role="group" aria-label="Moyen de paiement">
+          <button type="button" class="moyen" aria-pressed="true">MTN MoMo</button>
+          <button type="button" class="moyen" aria-pressed="false">Moov Money</button>
+          <button type="button" class="moyen" aria-pressed="false">Celtiis Cash</button>
+        </div>
+        <a class="bt plein" href="#forfaits">Recharger</a>
+      </div>
+      <div class="notifs">
+        <div class="carte notif"><span class="rond">✓</span><div><b>Recharge reçue</b><small>10 000 F par Mobile Money</small></div></div>
+        <div class="carte notif"><span class="rond">✓</span><div><b>Pass 1 an activé</b><small>Ta protection est active pour 12 mois</small></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. Canaux -->
+<section id="canaux">
+  <div class="wrap">
+    <div class="tete">
+      <span class="surtitre">Canaux</span>
+      <h2>Là où les arnaques arrivent.</h2>
+      <p>KORA lit les messages par tous les chemins qu'utilisent les arnaqueurs.</p>
+    </div>
+    <div class="tuiles">
+      <div class="carte tuile"><div class="haut"><span class="ic">S</span><span class="badge ok"><span class="pt"></span>Disponible</span></div><div><h3>SMS</h3><p>Colle le texte reçu.</p></div></div>
+      <div class="carte tuile"><div class="haut"><span class="ic">W</span><span class="badge ok"><span class="pt"></span>Disponible</span></div><div><h3>WhatsApp</h3><p>La bulle KORA lit l'écran.</p></div></div>
+      <div class="carte tuile"><div class="haut"><span class="ic">C</span><span class="badge ok"><span class="pt"></span>Disponible</span></div><div><h3>Capture d'écran</h3><p>Envoie une image.</p></div></div>
+      <div class="carte tuile"><div class="haut"><span class="ic">A</span><span class="badge ok"><span class="pt"></span>Disponible</span></div><div><h3>Appel</h3><p>En haut-parleur, sur Android.</p></div></div>
+      <div class="carte tuile"><div class="haut"><span class="ic">Fr</span><span class="badge ok"><span class="pt"></span>Disponible</span></div><div><h3>Français</h3><p>Analyse dans le téléphone.</p></div></div>
+      <div class="carte tuile"><div class="haut"><span class="ic">Fo</span><span class="badge ok"><span class="pt"></span>Disponible</span></div><div><h3>Fon</h3><p>Lecture et réponse à voix haute.</p></div></div>
+      <div class="carte tuile"><div class="haut"><span class="ic">An</span><span class="badge ok"><span class="pt"></span>Disponible</span></div><div><h3>Android et Windows</h3><p>Et dans le navigateur.</p></div></div>
+      <div class="carte tuile"><div class="haut"><span class="ic">M</span><span class="badge"><span class="pt"></span>Bientôt</span></div><div><h3>Mobile Money</h3><p>Paiement des pass.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Confiance et vie privée -->
+<section class="alt">
+  <div class="wrap">
+    <div class="tete">
+      <span class="surtitre">Vie privée</span>
+      <h2>Tes messages restent chez toi.</h2>
+    </div>
+    <div class="securite">
+      <div class="points">
+        <div class="carte point"><span class="num">01</span><h3>Dans ton téléphone</h3><p>Un message en français est analysé dans l'appareil et ne le quitte jamais.</p></div>
+        <div class="carte point"><span class="num">02</span><h3>Un modèle léger</h3><p>964 Ko seulement : il tient dans n'importe quel téléphone.</p></div>
+        <div class="carte point"><span class="num">03</span><h3>Des raisons claires</h3><p>La décision vient du modèle, les raisons viennent de règles écrites à la main.</p></div>
+        <div class="carte point"><span class="num">04</span><h3>Même sans internet</h3><p>L'analyse et les conseils de base marchent hors connexion.</p></div>
+      </div>
+      <div class="carte journal">
+        <div class="entete">Ce qui s'est passé <span class="badge">Exemple</span></div>
+        <div class="l"><time>09:12</time><span>Message analysé dans le téléphone</span></div>
+        <div class="l"><time>09:12</time><span>Aucune donnée envoyée sur internet</span></div>
+        <div class="l"><time>09:12</time><span>Verdict : arnaque au faux prêt</span></div>
+        <div class="l"><time>09:13</time><span>Conseil affiché : ne rien envoyer</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Forfaits -->
+<section id="forfaits">
+  <div class="wrap">
+    <div class="tete centre">
+      <span class="surtitre">Forfaits</span>
+      <h2>Un mois offert. Ensuite, tu choisis.</h2>
+      <p>Prix de lancement, susceptibles d'évoluer.</p>
+    </div>
+    <div style="text-align:center">
+      <div class="bascule-prix" role="group" aria-label="Type de client">
+        <button type="button" aria-pressed="true" data-public="particulier">Particuliers</button>
+        <button type="button" aria-pressed="false" data-public="entreprise">Entreprises</button>
+      </div>
+    </div>
+    <div class="offres groupe" data-groupe="particulier">
+      <article class="carte offre">
+        <h3>Essai</h3>
+        <div class="prix">0 F <small>/ 1 mois</small></div>
+        <p class="desc">Une seule fois par personne.</p>
+        <ul><li>Protection active pendant 1 mois</li><li>Alertes sur les SMS et numéros suspects</li><li>Bilan de ce que KORA a bloqué</li></ul>
+        <a class="bt contour" href="https://kora-0-01.vercel.app">Commencer gratuitement</a>
+      </article>
+      <article class="carte offre vedette">
+        <span class="badge accent etiquette">2 mois offerts</span>
+        <h3>Pass 1 an</h3>
+        <div class="prix">10 000 F <small>/ 12 mois</small></div>
+        <p class="desc">Au lieu de 12 000 F.</p>
+        <ul><li>Protection toujours active</li><li>Mises à jour contre les nouvelles arnaques</li><li>Vérifications à la demande incluses</li></ul>
+        <a class="bt blanc" href="#faq">Bientôt par Mobile Money</a>
+      </article>
+      <article class="carte offre">
+        <h3>Pass 3 mois</h3>
+        <div class="prix">3 000 F <small>/ 3 mois</small></div>
+        <p class="desc">Moins de 35 F par jour.</p>
+        <ul><li>Protection toujours active</li><li>Mises à jour contre les nouvelles arnaques</li><li>Vérifications à la demande incluses</li></ul>
+        <a class="bt contour" href="#faq">Bientôt par Mobile Money</a>
+      </article>
+    </div>
+    <div class="offres groupe" data-groupe="entreprise" hidden>
+      <article class="carte offre">
+        <h3>Agents Mobile Money</h3>
+        <div class="prix">Sur devis</div>
+        <p class="desc">Pour les points de vente et les agents.</p>
+        <ul><li>Vérification rapide avant chaque transaction</li><li>Plusieurs téléphones sur un même compte</li><li>Alertes sur les arnaques du moment</li></ul>
+        <a class="bt contour" href="#contact">Nous contacter</a>
+      </article>
+      <article class="carte offre vedette">
+        <h3>IMF et banques</h3>
+        <div class="prix">Sur devis</div>
+        <p class="desc">Offrez KORA à vos clients.</p>
+        <ul><li>KORA à vos couleurs</li><li>Contrat annuel</li><li>Statistiques globales et anonymes</li></ul>
+        <a class="bt blanc" href="#contact">Nous contacter</a>
+      </article>
+      <article class="carte offre">
+        <h3>Tontines et associations</h3>
+        <div class="prix">Sur devis</div>
+        <p class="desc">Protégez tous vos membres.</p>
+        <ul><li>Un pass pour chaque membre</li><li>Prix de groupe</li><li>Accompagnement au démarrage</li></ul>
+        <a class="bt contour" href="#contact">Nous contacter</a>
+      </article>
+    </div>
+    <p class="mention">Recharges de vérifications à la demande : 100, 250 ou 500 F.</p>
+  </div>
+</section>
+
+<!-- 9. Règles d'or + chiffres -->
+<section class="alt">
+  <div class="wrap">
+    <div class="citation">
+      <span class="surtitre">Les règles d'or de KORA</span>
+      <blockquote id="regle">Ne donne jamais ton code. Vérifie toujours auprès du service client officiel.</blockquote>
+      <div class="ctrl">
+        <button type="button" id="prec" aria-label="Règle précédente">←</button>
+        <span id="compteur">1 / 4</span>
+        <button type="button" id="suiv" aria-label="Règle suivante">→</button>
+      </div>
+    </div>
+    <div class="chiffres">
+      <div><b>964 Ko</b><small>le modèle, dans ton téléphone</small></div>
+      <div><b>5</b><small>types de messages reconnus</small></div>
+      <div><b>2</b><small>langues : français et fon</small></div>
+      <div><b>3</b><small>écrans : web, Android, Windows</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10. FAQ -->
+<section class="faq" id="faq">
+  <div class="wrap">
+    <div class="tete" style="margin-bottom:0">
+      <span class="surtitre">Questions</span>
+      <h2>Questions fréquentes.</h2>
+      <p>Une autre question ? Écris-nous.</p>
+      <div class="actions"><a class="bt contour" href="#contact">Nous contacter</a></div>
+    </div>
+    <div>
+      <details open><summary>Combien coûte KORA ?</summary><p>Le premier mois est offert, une seule fois par personne. Ensuite, deux pass : 3 000 F pour 3 mois, ou 10 000 F pour 1 an (2 mois offerts). Des recharges de 100 à 500 F ajoutent des vérifications à la demande.</p></details>
+      <details><summary>Comment je paie ?</summary><p>Par Mobile Money, directement dans l'appli. Le paiement arrive bientôt : en attendant, profite du mois d'essai.</p></details>
+      <details><summary>Que se passe-t-il à la fin de mon pass ?</summary><p>Il s'arrête tout seul, comme un forfait internet : rien n'est prélevé sans ton accord. KORA te prévient quelques jours avant, avec le bilan de ce qu'il a bloqué.</p></details>
+      <details><summary>Mes messages sont-ils envoyés quelque part ?</summary><p>Non. L'analyse d'un message en français se fait dans ton appareil et il ne le quitte pas. Seuls le fon (traduction, voix) et les questions libres à l'assistant passent par un service en ligne.</p></details>
+      <details><summary>KORA peut-il se tromper ?</summary><p>Oui, aucun outil n'est parfait. C'est pour cela que KORA explique ses raisons et rappelle deux règles : ne jamais donner ton code et vérifier auprès du service client officiel. En cas de doute, ne paie pas.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- 11. Appel final -->
+<section class="final">
+  <div class="wrap">
+    <h2>Commence ton mois gratuit.</h2>
+    <p>Sans compte, sans formulaire. Colle ton premier message et vois ce que KORA en dit.</p>
+    <div class="actions">
+      <a class="bt blanc" href="https://kora-0-01.vercel.app">Essayer KORA</a>
+      <a class="bt contour" style="color:#fff;border-color:rgba(255,255,255,.3)" href="#forfaits">Voir les forfaits</a>
+    </div>
+  </div>
+</section>
+
+<!-- 12. Appli mobile -->
+<section>
+  <div class="wrap appli">
+    <div>
+      <div class="tete">
+        <span class="surtitre">L'appli</span>
+        <h2>KORA dans ta poche.</h2>
+        <p>Une alerte dès qu'un message suspect arrive, même sans internet.</p>
+      </div>
+      <div class="actions">
+        <a class="bt plein" href="https://github.com/123Asoumi/kora-financial-model/releases/latest">Android</a>
+        <a class="bt contour" href="https://github.com/123Asoumi/kora-financial-model/releases/latest">Windows</a>
+        <a class="bt contour" href="https://kora-0-01.vercel.app">Navigateur</a>
+      </div>
+    </div>
+    <div class="telephone" aria-hidden="true">
+      <div class="ecran">
+        <div class="heure">09:12</div>
+        <div class="alerte-tel"><b>KORA <small>maintenant</small></b><span>Arnaque probable : faux prêt. N'envoie aucun frais.</span></div>
+        <div class="alerte-tel"><b>KORA <small>hier</small></b><span>Message fiable : recharge de 1 000 F réussie.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- 13. Pied de page -->
+<footer id="contact">
+  <div class="wrap">
+    <div class="haut">
+      <div>
+        <a class="logo" href="#haut">GPUteam<span>5</span></a>
+        <p style="margin-top:14px;max-width:22em">Le 1<sup>er</sup> opérateur de l'IA en Afrique. Notre première IA : KORA, contre les arnaques Mobile Money.</p>
+        <!-- À REMPLIR : votre adresse e-mail de contact -->
+        <p style="margin-top:14px"><a href="mailto:contact@exemple.com">contact@exemple.com</a></p>
+      </div>
+      <div><h4>Produit</h4><ul><li><a href="#fonctionnement">Fonctionnement</a></li><li><a href="#canaux">Canaux</a></li><li><a href="#forfaits">Forfaits</a></li></ul></div>
+      <div><h4>Pour qui</h4><ul><li><a href="#forfaits">Particuliers</a></li><li><a href="#forfaits">Agents Mobile Money</a></li><li><a href="#forfaits">IMF et banques</a></li></ul></div>
+      <div><h4>Équipe</h4><ul><li><a href="https://kora-site-pearl.vercel.app/#equipe">GPUteam5</a></li><li><a href="https://github.com/123Asoumi/kora-financial-model">Code source</a></li></ul></div>
+      <div><h4>Aide</h4><ul><li><a href="#faq">Questions</a></li><li><a href="https://kora-0-01.vercel.app">Essayer KORA</a></li></ul></div>
+    </div>
+    <div class="bas"><span>© 2026 GPUteam5</span><span>Fait au Bénin</span></div>
+  </div>
+</footer>
+
+<script>
+  // Bascule Particulier / Entreprise (bandeau du haut et section Forfaits)
+  const boutonsPublic = document.querySelectorAll('[data-public]');
+  function choisirPublic(p) {
+    boutonsPublic.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.public === p)));
+    document.querySelectorAll('.groupe').forEach(g => { g.hidden = g.dataset.groupe !== p; });
+  }
+  boutonsPublic.forEach(b => b.addEventListener('click', () => choisirPublic(b.dataset.public)));
+
+  // Choix du moyen de paiement
+  const moyens = document.querySelectorAll('.moyen');
+  moyens.forEach(m => m.addEventListener('click', () => moyens.forEach(x => x.setAttribute('aria-pressed', String(x === m)))));
+
+  // Règles d'or
+  const regles = [
+    "Ne donne jamais ton code. Vérifie toujours auprès du service client officiel.",
+    "Un vrai prêt se signe en agence, sans frais envoyés par Mobile Money.",
+    "Si tu n'as joué à rien, tu n'as rien gagné.",
+    "Un proche te demande de l'argent sur WhatsApp ? Appelle-le avant d'envoyer."
+  ];
+  let i = 0;
+  const regle = document.getElementById('regle'), compteur = document.getElementById('compteur');
+  function montrer(n) { i = (n + regles.length) % regles.length; regle.textContent = regles[i]; compteur.textContent = (i + 1) + ' / ' + regles.length; }
+  document.getElementById('prec').addEventListener('click', () => montrer(i - 1));
+  document.getElementById('suiv').addEventListener('click', () => montrer(i + 1));
+</script>
+</body>
+</html>
