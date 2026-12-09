@@ -51,7 +51,7 @@ Message en fon  → traduction en français (Space) ─────────�
 - **5 catégories** : message normal, demande de code secret (faux agent), faux dépôt et renvoi d'argent, faux gain et **fausse offre de crédit**, faux blocage de compte et lien piégé.
 - **Explications vérifiables** : la décision vient du modèle ; les raisons affichées viennent de règles transparentes (`kora_lib.SIGNAUX`). Elles n'inventent jamais de raison.
 - **Deux tailles de modèle** :
-  - **KORA-lite** : n-grammes de caractères et régression logistique, 964 Ko, **tourne hors ligne dans le téléphone**. C'est le modèle de l'application ;
+  - **KORA-lite** : n-grammes de caractères et régression logistique, 472 Ko (10 000 n-grammes gardés), **tourne hors ligne dans le téléphone**, mis à jour chaque semaine en Wi-Fi sans changer d'appli (empreinte SHA-256 vérifiée, retour automatique à l'ancien modèle en cas de problème). C'est le modèle de l'application ;
   - **KORA AfroXLMR** : `Davlan/afro-xlmr-large-76L` affiné sur GPU (connaît le fon et le français), dans les notebooks.
 - **KORA parle et écoute** (depuis la 1.0.4) :
   - **Voix** : bouton haut-parleur sous chaque réponse, et réglage « KORA parle ». En français, c'est la voix du téléphone ; en fon, celle du service en ligne (`facebook/mms-tts-fon`). La bouche de Korachoupi bouge pendant qu'il parle.
@@ -73,14 +73,16 @@ Message en fon  → traduction en français (Space) ─────────�
 
 | Seuil de risque | Arnaques détectées | Fausses alertes |
 |---|---|---|
-| ≥ 50 % (« suspect ») | **89,7 %** | 6,1 % |
-| ≥ 70 % (« arnaque probable ») | **71,3 %** | **1,1 %** |
+| ≥ 50 % (« suspect ») | **90,8 %** | 6,1 % |
+| ≥ 70 % (« arnaque probable ») | **72,4 %** | **1,7 %** |
 
-AUC arnaque / normal : **0,964** (français seul : 0,944 ; anglais seul : 0,934).
+AUC arnaque / normal : **0,965** (français seul : 0,944 ; anglais seul : 0,939).
 
-Sur les messages synthétiques : 98,5 % détectées pour 12,8 % de fausses alertes au seuil 50 %, 86,6 % pour 3,2 % au seuil 70 % ; AUC 0,988.
+Sur les messages synthétiques : 98,0 % détectées pour 18,8 % de fausses alertes au seuil 50 %, 87,3 % pour 4,0 % au seuil 70 % ; AUC 0,983.
 
-**Sur les vrais messages, KORA-lite repère 3 fois plus d'arnaques que les règles seules (89,7 % contre 31,0 %) avec 3,5 fois moins de fausses alertes (6,1 % contre 21,7 %).** Détails : `resultats/kora_lite_validation_croisee.json`.
+Ces chiffres sont ceux du modèle livré (1.0.15), élagué à 10 000 n-grammes et arrondi à 3 décimales. Avant l'élagage (18 262 n-grammes, 965 Ko) : sur les vrais messages, 89,7 % / 6,1 % au seuil 50 %, 71,3 % / 1,1 % au seuil 70 %, AUC 0,964 ; sur les synthétiques, 12,8 % de fausses alertes au seuil 50 % et AUC 0,988. L'élagage améliore un peu les vrais messages mais augmente les fausses alertes sur les messages synthétiques (voir CHANGELOG 1.0.15).
+
+**Sur les vrais messages, KORA-lite repère 3 fois plus d'arnaques que les règles seules (90,8 % contre 31,0 %) avec 3,5 fois moins de fausses alertes (6,1 % contre 21,7 %).** Détails : `resultats/kora_lite_validation_croisee.json`.
 
 ### Quelles données font progresser KORA ?
 

@@ -52,11 +52,16 @@ function verifier(ok, quoi) {
 await page.goto(`${ORIGINE}/index.html`)
 await page.evaluate(() => localStorage.setItem("kora-onb", "1")) // l'accueil a déjà été vu
 await page.evaluate(async () => { const r = await navigator.serviceWorker.ready; return r.active?.state })
-await page.waitForFunction(async () => (await caches.keys()).some((k) => k.startsWith("kora-")))
-await page.waitForFunction(async () => {
-    const c = await caches.open((await caches.keys()).find((k) => k.startsWith("kora-")))
-    return !!(await c.match("vendor/tesseract/lang/fra.traineddata"))
-}, null, { timeout: 30000 }).catch(() => {})
+// (waitForFunction n'attend pas les fonctions async : on interroge le cache depuis ici)
+let enCache = false
+for (let i = 0; i < 60 && !enCache; i++) {
+    enCache = await page.evaluate(async () => {
+        const nom = (await caches.keys()).find((k) => /^kora-\d/.test(k))
+        return !!nom && !!(await (await caches.open(nom)).match("vendor/tesseract/lang/fra.traineddata"))
+    })
+    if (!enCache) await new Promise((ok) => setTimeout(ok, 500))
+}
+verifier(enCache, "première visite : l'appli et Tesseract sont mis en cache")
 
 /** Pose une question à KORA et renvoie sa réponse (le texte des nouveaux messages de KORA). */
 async function demander(question) {

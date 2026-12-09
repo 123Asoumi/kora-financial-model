@@ -1,6 +1,6 @@
 import { BULLES_VERDICT, creerBulles } from "./bulles.js"
-import { Kora } from "./kora-engine.js"
-import { SPACE_FON, ASSISTANT_EN_LIGNE } from "./config.js"
+import { SPACE_FON, ASSISTANT_EN_LIGNE, MODELE_EN_LIGNE } from "./config.js"
+import { chargerModele, verifierMiseAJour, stockageNavigateur } from "./maj-modele.js"
 import { estAppli, estAndroid, estBureau, etatBulle, demarrerBulle, arreterBulle, ecouterAppli, chercherMiseAJour, installerMiseAJour, etatAppel } from "./natif.js"
 import { creerVoix } from "./voix.js"
 import { chercherFiche } from "./reponses.js"
@@ -132,10 +132,21 @@ let progres = 0
 const barre = $("barre")
 const minuteur = setInterval(() => { progres += (92 - progres) * 0.09; barre.style.width = `${progres}%` }, 90)
 
-const pret = fetch("kora_lite.json")
-    .then((r) => { if (!r.ok) throw new Error(); return r.json() })
-    .then((m) => (kora = new Kora(m)))
-    .catch(() => null)
+// Le modèle : celui téléchargé par la dernière mise à jour s'il est sain, sinon le précédent,
+// sinon celui livré avec l'appli (maj-modele.js). Puis, en tâche de fond, au plus une fois par semaine
+// et en Wi-Fi : un modèle plus récent, vérifié par son empreinte SHA-256, pour le démarrage suivant.
+let stockageModele = null
+try { if (globalThis.caches && globalThis.isSecureContext) stockageModele = stockageNavigateur() } catch (_) {}
+const pret = chargerModele({ stockage: stockageModele, journal: (t) => console.warn("KORA :", t) })
+    .then(({ kora: k, modele, origine }) => {
+        kora = k
+        const info = $("modele-info")
+        if (info) info.textContent = `Modèle d'analyse ${modele.version} du ${modele.date}, ${origine === "appli" ? "livré avec l'appli" : "mis à jour par internet"}.`
+        if (stockageModele) setTimeout(() => verifierMiseAJour({ adresse: MODELE_EN_LIGNE, versionUtilisee: modele.version,
+            categories: modele.categories, stockage: stockageModele }).then((e) => console.info("KORA : mise à jour du modèle :", e)), 8000)
+        return kora
+    })
+    .catch((e) => { console.error("KORA : modèle", e); return null })
 fetch("fon.json").then((r) => r.json()).then((j) => {
     for (const [fr, fon] of Object.entries(j.phrases || {})) if (fon && fon.trim()) fonHumain[fr] = fon.trim()
 }).catch(() => {})

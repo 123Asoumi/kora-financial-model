@@ -5,6 +5,16 @@ Entraîne KORA-lite et l'exporte pour l'application web (web/kora_lite.json).
     python lite/entrainer_kora_lite.py    # données : data/kora_fr.csv + data/externes/stop_arnaque_237.csv
     python lite/entrainer_kora_lite.py data/kora_fr.csv data/kora_fon_brouillon.csv   # autres fichiers
 
+Vrais messages du Bénin : tout fichier data/vrais_messages*.csv (même format que
+data/vrais_messages_MODELE.csv, qui est ignoré) est ajouté automatiquement, comme vrais messages.
+Les messages en fon écrit (langue = fon) y ont leur place : les n-grammes de caractères marchent
+pour toutes les langues, KORA-lite apprend alors à les reconnaître directement, sans traduction.
+
+Taille : on garde les NGRAMMES_GARDES n-grammes les plus utiles (plus fort poids absolu), on
+réentraîne sur ce vocabulaire, et on arrondit à DECIMALES décimales. Élagage et arrondi sont faits
+aussi dans chaque pli de la validation croisée : les métriques sont celles du modèle livré.
+Mesures (lot 3) : 18 262 n-grammes à 4 décimales = 965 Ko ; 10 000 à 3 décimales = 471 Ko.
+
 Les vrais messages comptent POIDS_VRAIS_MESSAGES fois plus que les messages synthétiques : ils sont
 peu nombreux (267 contre 5 342) mais ressemblent à ce que les gens reçoivent vraiment.
 
@@ -15,6 +25,7 @@ peu nombreux (267 contre 5 342) mais ressemblent à ce que les gens reçoivent v
   2. comparaison avec la référence simple (les règles seules) ;
   3. entraînement final sur toutes les données et export JSON (lu par web/kora-engine.js).
 """
+import glob
 import json
 import os
 import sys
@@ -34,13 +45,26 @@ import kora_lib  # noqa: E402
 from kora_lib import CATEGORIES, normaliser  # noqa: E402
 
 POIDS_VRAIS_MESSAGES = 5  # choisi par lite/comparer_sources.py
+NGRAMMES_GARDES = 10000   # choisi au lot 3 : sous 500 Ko, AUC des vrais messages ≥ 0,964 (voir CHANGELOG 1.0.15)
+DECIMALES = 3
 SEUILS_TESTES = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
 
 VRAIS = os.path.join(RACINE, "data", "externes", "stop_arnaque_237.csv")
-fichiers = sys.argv[1:] or [os.path.join(RACINE, "data", "kora_fr.csv")] + ([VRAIS] if os.path.exists(VRAIS) else [])
+BENIN = sorted(f for f in glob.glob(os.path.join(RACINE, "data", "vrais_messages*.csv")) if not f.endswith("_MODELE.csv"))
+fichiers = sys.argv[1:] or [os.path.join(RACINE, "data", "kora_fr.csv")] + ([VRAIS] if os.path.exists(VRAIS) else []) + BENIN
 if not sys.argv[1:] and not os.path.exists(VRAIS):
     print("⚠️  data/externes/stop_arnaque_237.csv absent : lance d'abord python data/externes/preparer.py")
-df = pd.concat([pd.read_csv(f) for f in fichiers], ignore_index=True)
+
+
+def lire(f):
+    d = pd.read_csv(f)
+    if f in BENIN:  # vrais messages reçus au Bénin : un groupe par message, source « vrai_benin »
+        d["source"] = "vrai_benin"
+        d["modele_id"] = [f"benin:{os.path.basename(f)}:{i}" for i in range(len(d))]
+    return d
+
+
+df = pd.concat([lire(f) for f in fichiers], ignore_index=True)
 df = df.dropna(subset=["texte"]).reset_index(drop=True)
 if "modele_id" not in df:
     df["modele_id"] = df.index.astype(str)
@@ -57,15 +81,27 @@ print(f"{len(df)} messages ({int(df['vrai'].sum())} vrais) · {df['modele_id'].n
       f"{[os.path.relpath(os.path.abspath(f), RACINE) for f in fichiers]}")
 
 
-def nouveau_modele():
+def nouveau_modele(vocabulaire=None):
     return make_pipeline(
-        TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), min_df=2, sublinear_tf=True),
+        TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), min_df=2, sublinear_tf=True, vocabulary=vocabulaire),
         LogisticRegression(max_iter=4000, C=1, class_weight="balanced"),
     )
 
 
 def entrainer(d):
-    return nouveau_modele().fit(d["x"], d["y"], logisticregression__sample_weight=d["poids"].values)
+    """Entraîne, garde les NGRAMMES_GARDES n-grammes de plus fort poids, réentraîne, arrondit."""
+    complet = nouveau_modele().fit(d["x"], d["y"], logisticregression__sample_weight=d["poids"].values)
+    vec, clf = complet.named_steps["tfidfvectorizer"], complet.named_steps["logisticregression"]
+    if NGRAMMES_GARDES and len(vec.vocabulary_) > NGRAMMES_GARDES:
+        noms = vec.get_feature_names_out()
+        gardes = sorted(noms[np.argsort(-np.abs(clf.coef_).max(axis=0), kind="stable")[:NGRAMMES_GARDES]])
+        complet = nouveau_modele(gardes).fit(d["x"], d["y"], logisticregression__sample_weight=d["poids"].values)
+        vec, clf = complet.named_steps["tfidfvectorizer"], complet.named_steps["logisticregression"]
+    # le modèle évalué et livré est exactement celui du JSON : mêmes arrondis
+    vec.idf_ = np.round(vec.idf_, DECIMALES)
+    clf.coef_ = np.round(clf.coef_, DECIMALES)
+    clf.intercept_ = np.round(clf.intercept_, 5)
+    return complet
 
 
 def mesurer(masque, risque, P):
@@ -93,7 +129,10 @@ metriques = {"synthetiques": mesurer(synth, risque, P)}
 if df["vrai"].any():
     vrais = df["vrai"].values
     metriques["vrais_messages"] = mesurer(vrais, risque, P)
-    for langue in ("fr", "en"):
+    benin = (df["source"] == "vrai_benin").values
+    if benin.sum() >= 20 and len(set(df["y"].values[benin] != ID["legitime"])) == 2:
+        metriques["vrais_messages_benin"] = mesurer(benin, risque, P)
+    for langue in ("fr", "en", "fon"):
         k = vrais & (df["langue"] == langue).values
         if k.sum() >= 20 and len(set(df["y"].values[k] != ID["legitime"])) == 2:
             metriques[f"vrais_messages_{langue}"] = mesurer(k, risque, P)
@@ -133,12 +172,13 @@ modele = {
     "sublinear_tf": True,
     "seuils": seuils,
     "intercept": [round(float(b), 5) for b in clf.intercept_],
-    "features": {inv[i]: [round(float(vec.idf_[i]), 4)] + [round(float(w), 4) for w in clf.coef_[:, i]]
+    "features": {inv[i]: [round(float(vec.idf_[i]), DECIMALES)] + [round(float(w), DECIMALES) for w in clf.coef_[:, i]]
                  for i in range(len(inv))},
     "regles": {"signaux": [[n, rx, e] for n, rx, e in kora_lib.SIGNAUX], "noms": kora_lib.NOMS,
                "conseils": kora_lib.CONSEILS},
     "entrainement": {"messages": int(len(df)), "vrais_messages": int(df["vrai"].sum()),
                      "poids_vrais_messages": POIDS_VRAIS_MESSAGES, "donnees": donnees,
+                     "ngrammes_gardes": int(len(inv)), "decimales": DECIMALES,
                      "validation_croisee": metriques},
 }
 sortie_web = os.path.join(RACINE, "web", "kora_lite.json")
@@ -151,3 +191,6 @@ with open(os.path.join(RACINE, "resultats", "kora_lite_validation_croisee.json")
                **metriques, "reference_regles_seules": reference_regles, "seuils": seuils},
               f, ensure_ascii=False, indent=2)
 print(f"✅ {sortie_web} ({os.path.getsize(sortie_web) // 1024} Ko)")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from empreinte_modele import ecrire_manifeste  # noqa: E402
+print("✅ web/modele.json (manifeste des mises à jour) :", ecrire_manifeste()["sha256"][:16], "…")

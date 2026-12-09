@@ -41,3 +41,19 @@ def test_appli_windows():
 
 def test_journal_des_versions():
     assert f"## [{VERSION}]" in lire("CHANGELOG.md")
+
+
+def test_manifeste_du_modele():
+    """web/modele.json (mises à jour du modèle) doit décrire exactement web/kora_lite.json."""
+    import hashlib
+    with open(os.path.join(RACINE, "web", "kora_lite.json"), "rb") as f:
+        octets = f.read()
+    man = json.loads(lire("web", "modele.json"))
+    attendu = {"version": VERSION, "taille": len(octets), "sha256": hashlib.sha256(octets).hexdigest(), "format": 1}
+    assert {k: man.get(k) for k in attendu} == attendu, "lance : python lite/empreinte_modele.py"
+    assert "export const FORMAT_MODELE = 1" in lire("web", "maj-modele.js")
+
+
+def test_modele_sous_500_ko():
+    """Lot 3 : le modèle livré pèse moins de 500 Ko."""
+    assert os.path.getsize(os.path.join(RACINE, "web", "kora_lite.json")) < 500 * 1024
