@@ -56,7 +56,7 @@ Message en fon  → traduction en français (Space) ─────────�
 - **KORA parle et écoute** (depuis la 1.0.4) :
   - **Voix** : bouton haut-parleur sous chaque réponse, et réglage « KORA parle ». En français, c'est la voix du téléphone ; en fon, celle du service en ligne (`facebook/mms-tts-fon`). La bouche de Korachoupi bouge pendant qu'il parle.
   - **Micro** : en français, la dictée du téléphone ; en fon, un vocal transcrit par l'oreille fon du service (`Professor/mms-300m-fongbe`), puis traduit et analysé.
-  - **Suivre un appel** (depuis la 1.0.9, bulle ou menu de la mascotte) : KORA écoute un appel en haut-parleur et s'arrête à la fin de l'appel. Il le transcrit (`openai/whisper-small` en français, l'oreille fon en fon), pose trois questions de contexte (qui, quelle demande, une capture), puis dit son verdict à voix haute. Si le téléphone lui coupe le micro, il demande de raconter l'appel.
+  - **Suivre un appel** (depuis la 1.0.9, bulle ou menu de la mascotte) : KORA écoute un appel en haut-parleur et s'arrête à la fin de l'appel. En français, dans l'appli Android, **c'est le téléphone qui transcrit, sans serveur** : sa reconnaissance vocale (pack français hors ligne s'il est installé) écoute en continu et le texte s'affiche pendant l'appel (depuis la 1.0.15). Dans un navigateur, ou en fon, l'enregistrement est transcrit par le service en ligne (`openai/whisper-small` en français, l'oreille fon en fon). KORA pose trois questions de contexte (qui, quelle demande, une capture), puis dit son verdict à voix haute. Si le téléphone lui coupe le micro, il demande de raconter l'appel.
   - **Limite** : l'oreille fon se trompe sur un mot sur deux avec des voix de téléphone (mesure ci-dessous). Le texte reconnu et sa traduction s'affichent, pour qu'on voie ce que KORA a compris. L'entraînement sur J'aime Ma Langue (notebooks 3 à 5, GPU) doit l'améliorer.
 
 ## Résultats
@@ -121,7 +121,7 @@ Tous les chiffres KORA-lite et « règles seules » sont recalculés par `python
 - Les **vrais messages** viennent du **Cameroun** et sont peu nombreux (267, dont 81 en français et 22 messages normaux en français) : les chiffres en français ont une marge d'erreur importante. Il faut maintenant des **vrais messages du Bénin**, en français et en fon (`data/vrais_messages_MODELE.csv` donne le format).
 - Les règles d'explication (`kora_lib.SIGNAUX`) sont écrites pour le français : sur un message en anglais, le modèle détecte l'arnaque mais les raisons affichées peuvent manquer.
 - KORA analyse le **contenu** : un faux SMS identique au vrai ne se distingue que par l'**expéditeur**. Les questions sur l'expéditeur aident, mais une vraie vérification demande une intégration opérateur (pilote).
-- Le fon passe par une **traduction automatique** de qualité moyenne, sous licence non commerciale (démonstration). `web/fon.json` permet d'y substituer des traductions humaines.
+- Le fon passe par une **traduction automatique** de qualité moyenne, sous licence non commerciale (démonstration). `web/fon.json` permet d'y substituer des traductions humaines : une phrase traduite par une personne est dite en fon **même sans réseau ni serveur**. Les 89 phrases fixes (verdicts, raisons, conseils, questions, fiches de l'assistant) y sont listées, **aucune n'est encore traduite**. Pour les traducteurs : `node outils/phrases_fon.mjs` écrit `data/fon_a_traduire.csv` (à ouvrir dans un tableur, colonne « fon »), puis `node outils/phrases_fon.mjs --importer data/fon_a_traduire.csv` les reprend.
 - L'assistant de discussion est une IA générative : il peut se tromper. Il n'a pas la main sur le verdict.
 - KORA est une **aide à la vigilance**, pas une garantie.
 
@@ -148,7 +148,7 @@ Application Android : voir [ANDROID.md](ANDROID.md).
 Partie GPU : ouvrir les notebooks dans Google Colab (GPU T4), dans l'ordre 01 → 02 → 03 → 05 → 04.
 
 ## Licences des briques
-`afro-xlmr-large-76L` (MIT), `whisper-small` (MIT), `wav2vec2-xls-r-300m` (Apache 2.0), `Qwen3-4B-Instruct-2507` (Apache 2.0), J'aime Ma Langue (CC-BY-SA-4.0), stop-arnaque-237 (CC-BY-4.0), `mms-300m-fongbe`, NLLB-200 et `nllb-fongbe-french-translation` (CC-BY-NC, démonstration uniquement), Tesseract.js (Apache 2.0), three.js (MIT), Capacitor (MIT). Détails : `MODELES.md`.
+`afro-xlmr-large-76L` (MIT), `whisper-small` (MIT), `wav2vec2-xls-r-300m` (Apache 2.0), `Qwen3-4B-Instruct-2507` (Apache 2.0), J'aime Ma Langue (CC-BY-SA-4.0), stop-arnaque-237 (CC-BY-4.0), `mms-300m-fongbe`, `mms-tts-fon` (voix fon), NLLB-200 et `nllb-fongbe-french-translation` (CC-BY-NC, démonstration uniquement : **jamais dans une version vendue**, même dans le téléphone ; ils restent dans le service en ligne en attendant des modèles sous licence permissive ou entraînés par l'équipe), Tesseract.js (Apache 2.0), three.js (MIT), Capacitor (MIT). Détails : `MODELES.md`.
 
 ## Équipe
 Équipe KORA : 2 développeurs, 2 profils finance.

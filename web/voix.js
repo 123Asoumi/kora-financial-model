@@ -10,6 +10,7 @@
 // Pendant que KORA parle, Korachoupi bouge la bouche : { parle: true|false } et { niveau: 0..1 }
 // (le volume réel de la voix fon ; pour la voix française, la bouche bouge toute seule).
 import { VoixNative, estAppli, estBureau } from "./natif.js"
+import { ecouterAppelNatif } from "./appel-natif.js"
 
 const DELAI_VOIX_FON = 30000
 const DELAI_OREILLE_FON = 45000
@@ -307,6 +308,14 @@ export function creerVoix({ mascotte, service, serviceDispo = () => true }) {
         return { fin: fin.finally(() => clearTimeout(minuterie)), arreter: () => { if (rec.state === "recording") rec.stop() } }
     }
 
+    /** Suivre un appel en français sans serveur (appli Android) : la reconnaissance vocale du téléphone. */
+    const peutEcouterAppelFr = () => !!VoixNative
+    async function ecouterAppelFr(options) {
+        arreter()
+        if (!VoixNative) throw new Error("pas de reconnaissance vocale du téléphone")
+        return ecouterAppelNatif(VoixNative, options)
+    }
+
     /** Transcrit un appel : renvoie { texte, fr, duree }. Compter environ 2 fois plus vite que l'appel. */
     async function transcrireAppel(son, langue, duree) {
         const wav = await enWavTelephone(son)
@@ -314,7 +323,7 @@ export function creerVoix({ mascotte, service, serviceDispo = () => true }) {
         return { texte: String(r.data[0] || "").trim(), fr: String(r.data[1] || "").trim(), duree: Number(r.data[2]) || duree }
     }
 
-    return { enregistrerAppel, transcrireAppel, capacites, peutEnregistrer, parlerFr, parlerFon, arreter, ecouterFr, commencerEnregistrement, finirEnregistrement, arreterEcoute, comprendreFon, estAppli }
+    return { enregistrerAppel, transcrireAppel, peutEcouterAppelFr, ecouterAppelFr, capacites, peutEnregistrer, parlerFr, parlerFon, arreter, ecouterFr, commencerEnregistrement, finirEnregistrement, arreterEcoute, comprendreFon, estAppli }
 }
 
 /** Convertit un enregistrement (webm, ogg, mp4…) en WAV mono 16 kHz, lisible par le service sans ffmpeg. */

@@ -1,0 +1,37 @@
+"""
+Lot 5 : voix et oreille.
+- Suivre un appel en français sans serveur : le module (tests/appel_natif.mjs, faux plugin) et le
+  parcours complet dans une « appli Android » simulée, sans réseau (tests/appel_android.mjs, Playwright).
+- Réponses en fon sans serveur : web/fon.json contient toutes les phrases fixes de KORA, prêtes à être
+  traduites par des personnes (outils/phrases_fon.mjs --verifier).
+"""
+import os
+import shutil
+import subprocess
+
+import pytest
+
+RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def node(*args, playwright=False, timeout=300):
+    exe = shutil.which("node")
+    if not exe:
+        pytest.skip("Node.js absent")
+    if playwright and subprocess.run([exe, "-e", "require('playwright')"], capture_output=True, cwd=RACINE).returncode:
+        pytest.skip("Playwright absent (npm install -g playwright)")
+    r = subprocess.run([exe, *args], capture_output=True, text=True, cwd=RACINE, timeout=timeout)
+    print(r.stdout)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_appel_natif():
+    node(os.path.join("tests", "appel_natif.mjs"))
+
+
+def test_appel_android_sans_reseau():
+    node(os.path.join("tests", "appel_android.mjs"), playwright=True)
+
+
+def test_fon_json_complet():
+    node(os.path.join("outils", "phrases_fon.mjs"), "--verifier")

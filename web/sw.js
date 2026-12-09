@@ -2,7 +2,7 @@
 const CACHE = "kora-1.0.15" // la version de package.json : à changer à chaque nouvelle version
 const PARTAGE = "kora-partage"
 const MODELE = "kora-modele" // le modèle téléchargé par maj-modele.js : jamais effacé ici
-const LOCAL = ["./", "index.html", "app.js", "kora-engine.js", "phrases.js", "bulles.js", "config.js", "theme.css", "polices/noto-fon-400.woff2", "polices/noto-fon-700.woff2", "natif.js", "voix.js", "reponses.js", "maj-modele.js", "vendor/capacitor-core.js", "kora_lite.json", "fon.json", "mascotte/korachoupi.html", "mascotte/korachoupi-apercu.webp", "vendor/three/three-korachoupi.min.js", "manifest.webmanifest", "icone-192.png", "icone-512.png",
+const LOCAL = ["./", "index.html", "app.js", "kora-engine.js", "phrases.js", "bulles.js", "config.js", "theme.css", "polices/noto-fon-400.woff2", "polices/noto-fon-700.woff2", "natif.js", "voix.js", "reponses.js", "maj-modele.js", "appel-natif.js", "vendor/capacitor-core.js", "kora_lite.json", "fon.json", "mascotte/korachoupi.html", "mascotte/korachoupi-apercu.webp", "vendor/three/three-korachoupi.min.js", "manifest.webmanifest", "icone-192.png", "icone-512.png",
     // lecture des captures hors ligne : Tesseract, ses deux moteurs (avec et sans SIMD) et le français
     "vendor/tesseract/tesseract.esm.min.js", "vendor/tesseract/worker.min.js", "vendor/tesseract/tesseract-core-lstm.wasm.js",
     "vendor/tesseract/tesseract-core-simd-lstm.wasm.js", "vendor/tesseract/lang/fra.traineddata"]

@@ -1327,7 +1327,11 @@ async function suivreAppel() {
     voix.arreter()
     msgMoi("📞 Suivre un appel")
     const corps = msgKora()
-    if (!serviceDispo() || !voix.peutEnregistrer()) {
+    // en français, dans l'appli Android : la reconnaissance vocale du téléphone, sans serveur (lot 5) ;
+    // sinon (fon, navigateur) : l'enregistrement transcrit par le service en ligne
+    const enLigne = serviceDispo() && voix.peutEnregistrer()
+    let natif = !modeFon() && voix.peutEcouterAppelFr()
+    if (!natif && !enLigne) {
         dire(corps, "Je ne peux pas écouter d'appel ici. Raconte-moi ce que la personne t'a dit, je te dis si c'est une arnaque.", { traduire: false })
         appel = { etape: "recit", langue: "fr" }
         return
@@ -1339,6 +1343,7 @@ async function suivreAppel() {
       <li>Garde KORA ouvert pendant l'appel.</li>
       <li>À la fin de l'appel, je m'arrête tout seul et je te dis si c'est une arnaque.</li></ol>
       <div class="appel-direct"><span class="point" aria-hidden="true"></span><span class="chrono">0:00</span><i class="niveau" aria-hidden="true"><b></b></i></div>
+      <p class="appel-entendu" hidden></p>
       <p class="appel-aide" role="status"></p>
       <div class="actions"><button type="button" data-a="fin">L'appel est fini</button><button type="button" class="discret" data-a="annuler">Annuler</button></div>`
     corps.append(carte)
@@ -1346,9 +1351,21 @@ async function suivreAppel() {
     piloter({ emotion: "surpris", bulle: "" })
     etat("Écoute l'appel…")
     const jauge = carte.querySelector(".niveau b"), aide = carte.querySelector(".appel-aide")
+    const entendu = carte.querySelector(".appel-entendu")
+    const surNiveau = (n) => { jauge.style.width = `${Math.round(n * 100)}%` }
     let enreg
     try {
-        enreg = await voix.enregistrerAppel({ surNiveau: (n) => { jauge.style.width = `${Math.round(n * 100)}%` } })
+        if (natif) {
+            try {
+                enreg = await voix.ecouterAppelFr({ surNiveau, surTexte: (t) => { entendu.hidden = false; entendu.textContent = `« …${t.slice(-140)} »` } })
+            } catch (e) {
+                // reconnaissance du téléphone indisponible : le service en ligne, s'il est là
+                console.warn("KORA : écoute de l'appel par le téléphone impossible", e?.message || e)
+                if (!enLigne) throw e
+                natif = false
+            }
+        }
+        if (!natif) enreg = await voix.enregistrerAppel({ surNiveau })
     } catch (e) {
         carte.remove()
         dire(corps, `Je ne peux pas utiliser le micro : ${erreurMicro(e) || "il n'est pas disponible"}. Raconte-moi plutôt l'appel.`, { traduire: false })
@@ -1376,7 +1393,7 @@ async function suivreAppel() {
     }, 1000)
     carte.querySelector('[data-a="fin"]').addEventListener("click", () => enreg.arreter())
     carte.querySelector('[data-a="annuler"]').addEventListener("click", () => { annule = true; enreg.arreter() })
-    const { son, duree, niveauMax } = await enreg.fin
+    const { son, duree, niveauMax, texte: texteNatif = "", echec = "" } = await enreg.fin
     clearInterval(tic)
     carte.querySelector(".actions").remove()
     aide.textContent = ""
@@ -1384,6 +1401,14 @@ async function suivreAppel() {
     carte.querySelector(".appel-titre").textContent = annule ? "Écoute annulée" : `Appel écouté (${enMinutes(duree)})`
     if (annule) { appel = null; etat("Prêt à vérifier", "pret"); piloter({ emotion: "content", bulle: "" }); return }
     reponseVocale = true // le verdict sera dit à voix haute
+    if (natif) {
+        // déjà transcrit par le téléphone, pendant l'appel : aucun envoi, aucune attente
+        entendu.hidden = true
+        if (texteNatif.replace(/\W/g, "").length < 10) {
+            return demanderRecit(corps, echec ? `Je n'ai pas pu suivre l'appel : ${echec}.` : "Je n'ai pas compris ce qui s'est dit : le son était trop faible.")
+        }
+        return entenduAppel(corps, texteNatif, [texteNatif])
+    }
     if (duree < 4 || niveauMax < 0.02) return demanderRecit(corps, "Je n'ai presque rien entendu.")
 
     appel.etape = "transcription"
@@ -1399,12 +1424,15 @@ async function suivreAppel() {
         return demanderRecit(corps, `Je n'arrive pas à transcrire l'appel : ${panneService(e)}.`)
     }
     tape.remove(); ligne.remove()
-    const entendu = tr.fr || tr.texte
-    if (entendu.replace(/\W/g, "").length < 10) return demanderRecit(corps, "Je n'ai pas compris ce qui s'est dit : le son était trop faible.")
-    appel.texte = entendu
+    const texteFr = tr.fr || tr.texte
+    if (texteFr.replace(/\W/g, "").length < 10) return demanderRecit(corps, "Je n'ai pas compris ce qui s'est dit : le son était trop faible.")
+    return entenduAppel(corps, texteFr, appel.langue === "fon" ? [tr.texte, `Traduction : ${tr.fr}`] : [tr.texte])
+}
+function entenduAppel(corps, texteFr, lignes) {
+    appel.texte = texteFr
     const d = el("details", "transcription")
     d.innerHTML = `<summary>Ce que j'ai entendu</summary>`
-    for (const t of appel.langue === "fon" ? [tr.texte, `Traduction : ${tr.fr}`] : [tr.texte]) { const p = el("p"); p.textContent = t; d.append(p) }
+    for (const t of lignes) { const p = el("p"); p.textContent = t; d.append(p) }
     corps.append(d)
     defiler()
     return questionQui()
@@ -1628,6 +1656,7 @@ async function verifierMaj({ manuel = false } = {}) {
     if (!estAndroid) return
     const vu = Number(memoire("kora-maj-vu")) || 0
     if (!manuel && Date.now() - vu < 3 * 3600 * 1000) return // au plus toutes les 3 heures quand on est à jour
+    if (!manuel && navigator.onLine === false) return // sans réseau, inutile de chercher
     if (manuel) $("r-maj-etat").textContent = "Recherche…"
     try {
         const m = await chercherMiseAJour()
