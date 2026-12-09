@@ -308,6 +308,10 @@
     .bascule button { font-size: 13px; padding: 4px 9px; }
     .burger { width: 40px; height: 40px; }
   }
+  /* Effet points : grille de points qui ondule, puis s'allume et s'écarte sous le curseur */
+  .hero, .final { position: relative; overflow: hidden; }
+  .hero > :not(.grille-points), .final > :not(.grille-points) { position: relative; z-index: 1; }
+  .grille-points { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; -webkit-mask-image: radial-gradient(120% 90% at 50% 30%, #000 40%, transparent 100%); mask-image: radial-gradient(120% 90% at 50% 30%, #000 40%, transparent 100%); }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .bt { transition: none; } }
 </style>
 </head>
@@ -349,6 +353,7 @@
 
 <!-- 2. Accueil -->
 <section class="hero">
+  <canvas class="grille-points" data-points="#0052FE" aria-hidden="true"></canvas>
   <div class="wrap">
     <h1 class="p">L'IA se recharge comme ton <em>forfait</em>.</h1>
     <h1 class="e">Offrez l'IA à vos clients, comme un <em>forfait</em>.</h1>
@@ -649,6 +654,7 @@
 
 <!-- 11. Appel final -->
 <section class="final">
+  <canvas class="grille-points" data-points="#5B8CFF" aria-hidden="true"></canvas>
   <div class="wrap">
     <h2 class="p">Commence ton mois gratuit.</h2>
     <p class="p">Sans compte, sans formulaire. Colle ton premier message et vois ce que KORA en dit.</p>
@@ -777,6 +783,45 @@
   function montrer(n) { i = (n + regles.length) % regles.length; regle.textContent = regles[i]; compteur.textContent = (i + 1) + ' / ' + regles.length; document.getElementById('compteur-role').textContent = "Règle d'or n° " + (i + 1); }
   document.getElementById('prec').addEventListener('click', () => montrer(i - 1));
   document.getElementById('suiv').addEventListener('click', () => montrer(i + 1));
+  // Effet points : grille discrète qui ondule, puis grossit, s'éclaire et s'écarte autour du curseur ou du doigt
+  (() => {
+    const calme = matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData);
+    document.querySelectorAll('canvas[data-points]').forEach((cv) => {
+      const ctx = cv.getContext('2d'), zone = cv.parentElement, coul = cv.dataset.points;
+      const PAS = 26, R = 1.4, RAYON = 150, BASE = zone.classList.contains('final') ? .22 : .16;
+      let w = 0, h = 0, pts = [], souris = { x: -1e4, y: -1e4 }, force = 0, visible = false, boucle = 0;
+      const dessine = (t) => {
+        ctx.clearRect(0, 0, w, h); ctx.fillStyle = coul;
+        for (const p of pts) {
+          const vx = p.x - souris.x, vy = p.y - souris.y, d = Math.hypot(vx, vy);
+          const k = d < RAYON ? (1 - d / RAYON) ** 2 * force : 0;
+          const onde = calme ? 0 : Math.sin(t / 1400 + p.x / 140 + p.y / 180) * .5 + .5;
+          const cx = d ? (vx / d) * k * 14 : 0, cy = d ? (vy / d) * k * 14 : 0;
+          p.ox += (cx - p.ox) * .18; p.oy += (cy - p.oy) * .18;
+          ctx.globalAlpha = BASE + onde * .08 + k * .75;
+          ctx.beginPath(); ctx.arc(p.x + p.ox, p.y + p.oy, R + k * 2.2, 0, 2 * Math.PI); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      };
+      const taille = () => {
+        const dpr = Math.min(devicePixelRatio || 1, 2); w = zone.clientWidth; h = zone.clientHeight;
+        cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        pts = [];
+        const dx = (w % PAS) / 2 + PAS / 2, dy = (h % PAS) / 2 + PAS / 2;
+        for (let y = dy; y < h; y += PAS) for (let x = dx; x < w; x += PAS) pts.push({ x, y, ox: 0, oy: 0 });
+        dessine(performance.now());
+      };
+      const tourne = (t) => {
+        force += ((souris.x > -1e3 ? 1 : 0) - force) * .08;
+        dessine(t); boucle = visible && !calme ? requestAnimationFrame(tourne) : 0;
+      };
+      const lance = () => { if (!boucle && visible && !calme) boucle = requestAnimationFrame(tourne); };
+      zone.addEventListener('pointermove', (e) => { const r = zone.getBoundingClientRect(); souris = { x: e.clientX - r.left, y: e.clientY - r.top }; lance(); }, { passive: true });
+      zone.addEventListener('pointerleave', () => { souris = { x: -1e4, y: -1e4 }; });
+      new IntersectionObserver(([e]) => { visible = e.isIntersecting; lance(); }).observe(zone);
+      new ResizeObserver(taille).observe(zone);
+    });
+  })();
 </script>
 </body>
 </html>
