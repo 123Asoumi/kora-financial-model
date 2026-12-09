@@ -269,6 +269,9 @@
   /* sur l'accueil, Korachoupi est dans la carte d'accroche : la barre prend toute la largeur.
      En pleine discussion, il se pose à gauche de la barre. */
   .app:not(.actif) .compo { padding-left: 12px; }
+  .hors-ligne { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--texte-doux); text-align: center; }
+  .hors-ligne[hidden] { display: none; }
+  .hors-ligne i { width: 7px; height: 7px; border-radius: 50%; background: var(--discret); flex: none; }
   .barre-chat {
     display: flex; align-items: flex-end; gap: 4px; background: var(--brun); border-radius: 28px; padding: 6px;
     box-shadow: inset 0 0 0 1px var(--ligne), 0 -12px 32px rgba(27, 35, 39, .08);
@@ -592,6 +595,7 @@
       <button type="button" class="ton" data-ton="&#x30C;" aria-label="Ton montant sur la lettre précédente" title="Ton montant">ǎ</button>
       <button type="button" data-car="Ɛ">Ɛ</button><button type="button" data-car="Ɔ">Ɔ</button><button type="button" data-car="Ɖ">Ɖ</button>
     </div>
+    <p class="hors-ligne" id="hors-ligne" role="status" hidden><i aria-hidden="true"></i>Hors ligne : la vérification marche. Fon et assistant disponibles avec internet.</p>
     <form class="barre-chat" id="formulaire">
       <button type="button" class="icone-btn" id="joindre" aria-label="Envoyer une capture d'écran" title="Envoyer une capture d'écran">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.8"/><path d="m21 15-4.5-4.5L6 21"/></svg>
@@ -742,7 +746,7 @@
       <button class="secondaire" id="installer" type="button" hidden>Installer l'appli</button>
       <a class="secondaire" id="telecharger" href="https://github.com/123Asoumi/kora-financial-model/releases/latest" target="_blank" rel="noopener">Télécharger l'appli Android</a>
     </div>
-    <p class="aide" id="version">KORA-lite version 1.0.14</p>
+    <p class="aide" id="version">KORA-lite version 1.0.15</p>
   </section>
 </div>
 

@@ -221,9 +221,31 @@ function avecDelai(promesse, ms) {
     const delai = new Promise((_, non) => { minuterie = setTimeout(() => non(new Error("délai dépassé")), ms) })
     return Promise.race([promesse, delai]).finally(() => clearTimeout(minuterie))
 }
+/* ================= mode hors ligne =================
+   L'essentiel (verdict, raisons, conseil, lecture des captures, réponses écrites à la main) tourne
+   dans le téléphone. Le service en ligne (fon automatique, voix fon, assistant libre) n'est qu'un plus :
+   il est indisponible s'il est désactivé (SPACE_FON vide), sans réseau, ou s'il vient de ne pas répondre. */
+const PAUSE_APRES_PANNE = 120000
+let dernierePanne = 0
+const serviceDispo = () => !!SPACE_FON && navigator.onLine !== false && Date.now() - dernierePanne > PAUSE_APRES_PANNE
+let minuterieHorsLigne = 0
+function majHorsLigne() {
+    const ligne = $("hors-ligne")
+    if (!ligne) return
+    ligne.hidden = serviceDispo()
+    clearTimeout(minuterieHorsLigne)
+    // après une panne du service, on réessaiera : la ligne disparaît d'elle-même
+    if (SPACE_FON && navigator.onLine !== false && !ligne.hidden) minuterieHorsLigne = setTimeout(majHorsLigne, dernierePanne + PAUSE_APRES_PANNE - Date.now() + 50)
+}
+function panneDuService() { dernierePanne = Date.now(); majHorsLigne() }
+addEventListener("online", () => { dernierePanne = 0; majHorsLigne() })
+addEventListener("offline", majHorsLigne)
+majHorsLigne()
+
 async function appelerService(route, donnees, ms) {
     try {
         if (!SPACE_FON) throw new Error("fon désactivé")
+        if (navigator.onLine === false) throw new Error("hors ligne") // inutile d'attendre un délai : pas de réseau
         if (!clientFon) {
             const { Client } = await import(GRADIO)
             clientFon = await Client.connect(SPACE_FON)
@@ -231,19 +253,22 @@ async function appelerService(route, donnees, ms) {
         return await avecDelai(clientFon.predict(route, donnees), ms)
     } catch (e) {
         clientFon = null // au prochain essai, on se reconnecte
-        dernierePanne = Date.now()
+        if (!/fon désactivé/.test(String(e?.message || e))) panneDuService()
         throw e
     }
 }
-let dernierePanne = 0
 /** Traduit en fon les phrases d'une réponse, sans jamais retarder le verdict : au plus 8 s,
  *  et pas du tout si le service vient d'échouer (la réponse s'affiche alors en français). */
 async function enFonSiPossible(phrases) {
-    if (Date.now() - dernierePanne < 120000) return
-    try { await avecDelai(enFon(phrases), 8000) } catch (_) { dernierePanne = Date.now() }
+    if (!serviceDispo()) {
+        // sans le service : seulement les traductions humaines (fon.json), jamais d'attente
+        if (phrases.some((p) => p && !fonDe(p))) return
+    }
+    try { await avecDelai(enFon(phrases), 8000) } catch (_) { panneDuService() }
 }
 async function serviceFon() { // gardé pour le préchauffage : se connecter sans attendre une réponse
     if (!SPACE_FON) throw new Error("fon désactivé")
+    if (navigator.onLine === false) throw new Error("hors ligne")
     if (!clientFon) { const { Client } = await import(GRADIO); clientFon = await Client.connect(SPACE_FON) }
     return clientFon
 }
@@ -251,6 +276,7 @@ async function serviceFon() { // gardé pour le préchauffage : se connecter san
 function panneService(e) {
     const m = String(e?.message || e)
     if (/quota|runs limit|exceeded|too many/i.test(m)) return "le service en ligne de KORA est saturé (trop de demandes aujourd'hui)"
+    if (/hors ligne/i.test(m)) return "tu es hors ligne"
     if (/délai/i.test(m)) return "le service en ligne de KORA met trop de temps à répondre"
     return "le service en ligne de KORA ne répond pas pour le moment"
 }
@@ -294,10 +320,11 @@ async function converser(fr) {
     const tape = reflechir(corps)
     piloter({ emotion: "surpris", bulle: "Je réfléchis…" })
     etat("Réfléchit…")
-    const patience = setTimeout(() => dire(corps, "Je réfléchis… La première fois, ça peut prendre jusqu'à une minute.", { classe: "doux", traduire: false }), 7000)
+    const enLigne = serviceDispo()
+    const patience = enLigne ? setTimeout(() => dire(corps, "Je réfléchis… La première fois, ça peut prendre jusqu'à une minute.", { classe: "doux", traduire: false }), 7000) : 0
     let reponse = ""
     // l'assistant en ligne (GPU gratuit) peut être saturé : après un refus, on ne le réessaie pas avant 10 min
-    if (Date.now() - assistantEnPanne > 600000) {
+    if (enLigne && Date.now() - assistantEnPanne > 600000) {
         try {
             reponse = await demanderAssistant(fr)
         } catch (e) {
@@ -547,7 +574,7 @@ function carteVerdict(corps, r, { maj = false } = {}) {
       ${r.raisons.length ? `<h3>Pourquoi</h3><ul>${r.raisons.map((x) => `<li>${echapper(x)}</li>`).join("")}</ul>` : ""}
       ${r.indices.length ? `<h3>Qui l'envoie</h3><ul class="indices">${r.indices.map((x) => `<li><span aria-hidden="true">${x.sens === "danger" ? "⚠️" : "✅"}</span><span>${echapper(x.texte)}</span></li>`).join("")}</ul>` : ""}
       <div class="actions">
-        ${SPACE_FON && !modeFon() ? `<button type="button" data-a="fon">Voir en fon</button>` : ""}
+        ${serviceDispo() && !modeFon() ? `<button type="button" data-a="fon">Voir en fon</button>` : ""}
         ${r.niveau === "sur" ? "" : `<button type="button" class="discret" data-a="partager">Prévenir un proche</button>`}
       </div>
       <details class="curieux"><summary>Comment KORA a décidé</summary>
@@ -727,7 +754,7 @@ async function reAnalyser() {
 /* ================= questions de suivi ================= */
 function suite(corps) {
     const liste = [...PUCES_SUITE]
-    if (SPACE_FON && !modeFon()) liste.push(["En fon", "fon"])
+    if (serviceDispo() && !modeFon()) liste.push(["En fon", "fon"])
     puces(corps, liste, (v, affiche) => { msgMoi(affiche); repondreIntention(v) })
 }
 function lireIntention(t) {
@@ -827,7 +854,7 @@ async function envoyer(brut, { vocal = false, fr: frVocal = null } = {}) {
     // 1. réponse à une question de KORA
     if (attente && dernier) {
         // une vraie question passe avant tout : « … sur WhatsApp, il peut encore me nuire ? » n'est pas une réponse
-        if (SPACE_FON && fr.length > 20 && estQuestion(fr)) { moi(); return converser(fr) }
+        if (fr.length > 20 && estQuestion(fr)) { moi(); return converser(fr) } // en ligne ou non : converser a ses réponses locales
         if (attente.type === "expediteur") {
             const choix = deviner(t)
             if (choix) { moi(); return choisirExpediteur(choix, fr) }
@@ -843,7 +870,7 @@ async function envoyer(brut, { vocal = false, fr: frVocal = null } = {}) {
     // 2. question de suivi sur le dernier message
     if (dernier && fr.length < 70) {
         const intention = lireIntention(t)
-        const libre = SPACE_FON && fr.length > 25 && (intention === "pourquoi" || intention === "faire")
+        const libre = serviceDispo() && fr.length > 25 && (intention === "pourquoi" || intention === "faire")
         if (intention && !libre) { attente = null; moi(); return repondreIntention(intention) }
     }
     // 3. salutation
@@ -899,10 +926,8 @@ async function discuter(fr) {
         piloter({ emotion: "joyeux", bulle: "" })
         return
     }
-    if (SPACE_FON) return converser(fr)
-    const r = "Je peux surtout vérifier des messages. Envoie-moi une capture, ou touche « Vérifier un message » puis colle le texte."
-    const corps = await nouveauTour([r])
-    dire(corps, r)
+    // l'assistant en ligne s'il répond, sinon les réponses écrites à la main (reponses.js), dans le téléphone
+    return converser(fr)
 }
 
 function ajusterSaisie() {
@@ -1106,7 +1131,7 @@ async function recevoirPartage() {
 
 /* ================= la voix de KORA ================= */
 const IC_HP = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>`
-const voix = creerVoix({ mascotte: envoyerMascotte, service: appelerService })
+const voix = creerVoix({ mascotte: envoyerMascotte, service: appelerService, serviceDispo })
 let reponseVocale = false // le dernier message a été dicté : KORA répond à voix haute
 let boutonLecture = null
 voix.capacites.then((c) => {
@@ -1141,12 +1166,13 @@ async function lireMessages(msgs, bouton = null) {
     bouton?.classList.add("en-cours")
     try {
         // en mode fon, KORA parle fon (voix du service en ligne) ; s'il ne peut pas, il parle français
-        if (modeFon() && SPACE_FON && fon.length) {
+        if (modeFon() && serviceDispo() && fon.length) {
             try { await voix.parlerFon(fon.join(". ")); return } catch (e) { toast("Voix fon indisponible : je lis en français") }
         }
         await voix.parlerFr(fr.join(" "))
     } catch (e) {
-        toast("La lecture à voix haute n'est pas disponible ici")
+        // pas de voix dans le téléphone et pas de voix en ligne : le texte reste affiché, rien ne bloque
+        if (bouton) toast(serviceDispo() ? "La lecture à voix haute n'est pas disponible ici" : "Pas de voix sur ce téléphone sans internet : lis le texte affiché")
     } finally {
         if (boutonLecture === bouton) { bouton?.classList.remove("en-cours"); boutonLecture = null }
     }
@@ -1194,7 +1220,7 @@ $("micro").addEventListener("click", async () => {
     await pret
     if (!kora) return
     voix.arreter()
-    if (modeFon() && SPACE_FON && voix.peutEnregistrer()) return dicterFon()
+    if (modeFon() && serviceDispo() && voix.peutEnregistrer()) return dicterFon()
     if (!(await voix.capacites).dictee) { toast(SPACE_FON ? "Dictée en français indisponible ici : passe en fon pour parler, ou écris." : "Dictée indisponible ici : écris ton message."); return }
     dicterFr()
 })
@@ -1286,7 +1312,7 @@ async function suivreAppel() {
     voix.arreter()
     msgMoi("📞 Suivre un appel")
     const corps = msgKora()
-    if (!SPACE_FON || !voix.peutEnregistrer()) {
+    if (!serviceDispo() || !voix.peutEnregistrer()) {
         dire(corps, "Je ne peux pas écouter d'appel ici. Raconte-moi ce que la personne t'a dit, je te dis si c'est une arnaque.", { traduire: false })
         appel = { etape: "recit", langue: "fr" }
         return

@@ -15,7 +15,7 @@ const DELAI_VOIX_FON = 30000
 const DELAI_OREILLE_FON = 45000
 const DUREE_MAX = 20000 // un enregistrement fon s'arrête tout seul après 20 s
 
-export function creerVoix({ mascotte, service }) {
+export function creerVoix({ mascotte, service, serviceDispo = () => true }) {
     let jeton = 0 // chaque nouvelle parole annule la précédente
     let audio = null
     let contexte = null
@@ -98,18 +98,25 @@ export function creerVoix({ mascotte, service }) {
             } catch (e) {
                 console.warn("KORA : voix du téléphone indisponible, voix du service en ligne", e?.message || e)
                 if (moi !== jeton) return
-                return parlerService("/parler_fr", "texte", texte, moi)
+                return secoursFr(texte, moi)
             }
         }
         const v = await voixNavigateur()
         if (moi !== jeton) return
-        if (!v) return parlerService("/parler_fr", "texte", texte, moi)
+        if (!v) return secoursFr(texte, moi)
         try {
             await parlerNavigateur(texte, v, moi)
         } catch (e) {
             console.warn("KORA : voix du navigateur en panne, voix du service en ligne", e?.message || e)
-            if (moi === jeton) return parlerService("/parler_fr", "texte", texte, moi)
+            if (moi === jeton) return secoursFr(texte, moi)
         }
+    }
+
+    /** La voix française de secours du service en ligne : facultative. Sans service (hors ligne,
+     *  service désactivé ou en panne), KORA n'attend rien : le texte reste affiché à l'écran. */
+    async function secoursFr(texte, moi) {
+        if (!serviceDispo()) throw new Error("pas de voix française sur ce téléphone (le texte reste affiché)")
+        return parlerService("/parler_fr", "texte", texte, moi)
     }
 
     async function parlerNavigateur(texte, v, moi) {

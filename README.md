@@ -25,7 +25,7 @@ KORA vérifie un **SMS**, un **message WhatsApp** ou une **capture d'écran** (e
 | Prototype GPU | `notebooks/` : 5 notebooks Colab (données, cerveau AfroXLMR, reconnaissance vocale fon, démo vocale, entraînement de la reconnaissance vocale fon sur J'aime Ma Langue) |
 | Résultats et comparaison avec une référence | `resultats/` et ci-dessous |
 | Reproductibilité | `python data/externes/preparer.py` puis `python lite/entrainer_kora_lite.py` recalculent les métriques et le modèle de l'application en moins d'une minute sur CPU |
-| Tests | `python -m pytest tests/` vérifie que l'application donne exactement les mêmes résultats que Python, et que la version est la même partout |
+| Tests | `python -m pytest tests/` vérifie que l'application donne exactement les mêmes résultats que Python, que la version est la même partout, et qu'en mode avion elle donne toujours verdict, raisons et conseil (`tests/mode_avion.mjs`, Playwright) |
 
 ## L'application (`web/`)
 
@@ -34,6 +34,7 @@ KORA vérifie un **SMS**, un **message WhatsApp** ou une **capture d'écran** (e
 - **Captures d'écran** : lecture du texte dans le téléphone (Tesseract.js), y compris via « Partager → KORA » depuis une autre appli.
 - **Fon écrit** : si l'utilisateur écrit en fon, le message est traduit en français pour l'analyse, puis KORA répond en fon (service `space/`). Traductions humaines possibles dans `web/fon.json`.
 - **Assistant** : on peut poser des questions libres (« j'ai déjà payé, je fais quoi ? »). L'assistant (Qwen3, open source) explique le verdict de KORA-lite, il ne le remplace jamais.
+- **100 % téléphone, même en mode avion** : verdict, raisons, conseil, lecture des captures et réponses aux questions courantes tournent dans le téléphone, sans réseau ni serveur. Sans internet (ou si le service en ligne ne répond pas), une ligne discrète l'indique : « Fon et assistant disponibles avec internet ». Laisser `SPACE_FON` vide dans `web/config.js` donne ce même mode sans aucun appel au serveur.
 - **Et aussi** : « J'ai déjà payé » (étapes d'urgence), catalogue des arnaques courantes, conseil du jour, historique gardé sur le téléphone, texte plus grand, moins d'animations, **Korachoupi**, la mascotte 3D qui réagit (`web/mascotte/korachoupi.html`), installable et utilisable hors ligne.
 
 ## Architecture

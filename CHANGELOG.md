@@ -4,6 +4,16 @@ Une seule version pour tout le projet : celle de `package.json`. L'application w
 
 Pour publier une nouvelle version : changer le numéro dans `package.json`, `desktop/package.json`, `web/kora_lite.json`, `web/sw.js` et `web/index.html` (le test indique ce qui manque), ajouter une section ici, puis envoyer sur `main`. Le workflow GitHub **« Publier une version »** se lance tout seul et crée la version GitHub avec l'APK Android signée et l'installateur Windows. Les téléphones la proposent ensuite à la mise à jour.
 
+## [1.0.15] — 2026-12-09
+
+### KORA 100 % téléphone (lot 1 du plan « KORA sans GPU »)
+- **Bug corrigé : la lecture des captures ne marchait pas hors ligne** dans l'appli web. Le service worker ne mettait pas Tesseract en cache : en mode avion, une capture donnait « La lecture de l'image a échoué ». `web/sw.js` met maintenant en cache Tesseract, ses deux moteurs (avec et sans SIMD) et les données du français (`fra.traineddata`).
+- **Mode hors ligne** (`web/app.js`) : le service en ligne (fon automatique, voix fon, assistant libre, suivi d'appel) est considéré indisponible si `SPACE_FON` est vide, si le téléphone n'a pas de réseau, ou s'il vient de ne pas répondre (pause de 2 minutes). Dans ce cas, KORA ne l'appelle pas et n'attend aucun délai ; une ligne discrète au-dessus de la saisie l'indique : « Hors ligne : la vérification marche. Fon et assistant disponibles avec internet. » Elle disparaît quand le réseau revient.
+- **Questions libres sans serveur** : sans le service, KORA répond directement avec ses réponses écrites à la main (`web/reponses.js`), sans le « Je réfléchis… » d'une minute. Avant, avec `SPACE_FON` vide, KORA répondait seulement « Je peux surtout vérifier des messages ».
+- Sans le service, les boutons « Voir en fon » et « En fon » sont masqués (les traductions humaines de `web/fon.json` restent utilisées en mode fon).
+- **Voix française de secours facultative** (`web/voix.js`) : si le téléphone n'a pas de voix française et que le service est indisponible, KORA ne tente plus `/parler_fr` ; le texte reste affiché.
+- **Nouveau test « mode avion »** (`tests/mode_avion.mjs`, lancé par `python -m pytest tests/`) : première visite, puis réseau coupé ; un message collé et une capture d'écran donnent verdict, raisons et conseil, une question reçoit une réponse locale, sans erreur bloquante. Sauté proprement si Playwright n'est pas installé.
+
 ## [1.0.14] — 2026-11-27
 
 ### KORA pour Windows, avec la bulle
