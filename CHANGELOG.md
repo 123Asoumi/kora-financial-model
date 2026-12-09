@@ -14,6 +14,15 @@ Pour publier une nouvelle version : changer le numéro dans `package.json`, `des
 - **Voix française de secours facultative** (`web/voix.js`) : si le téléphone n'a pas de voix française et que le service est indisponible, KORA ne tente plus `/parler_fr` ; le texte reste affiché.
 - **Nouveau test « mode avion »** (`tests/mode_avion.mjs`, lancé par `python -m pytest tests/`) : première visite, puis réseau coupé ; un message collé et une capture d'écran donnent verdict, raisons et conseil, une question reçoit une réponse locale, sans erreur bloquante. Sauté proprement si Playwright n'est pas installé.
 
+### L'assistant sans GPU (lot 2 du plan « KORA sans GPU »)
+- **Assistant hors ligne par fiches** (`web/reponses.js`) : 17 fiches écrites et vérifiées à la main, dont 4 nouvelles : « mon compte est bloqué », « comment signaler », « comment reconnaître une arnaque », « puis-je récupérer mon argent ». Chaque fiche a des exemples de questions et des mots-clés.
+- **La fiche est choisie comme KORA-lite décide** : n-grammes de caractères (2 à 5, par mot, avec `ngrammes` de `kora-engine.js`), TF-IDF et cosinus avec les exemples, plus un bonus si un mot-clé de la fiche est présent. La fiche d'urgence (« j'ai déjà payé », « j'ai donné mon code ») passe avant tout. Si rien n'est assez proche, KORA rappelle les deux règles d'or au lieu de donner une fiche au hasard.
+- **Les questions qui ont une fiche ne passent plus jamais par le serveur**, même avec internet. L'assistant libre Qwen3-4B (GPU, route `/discuter`) ne sert qu'aux questions sans fiche. Il se coupe avec `ASSISTANT_EN_LIGNE = false` dans `web/config.js` (version gratuite : aucun appel). Il n'est jamais nécessaire pour le verdict, qui reste celui de KORA-lite.
+- **Mesure** sur 30 questions types (`tests/questions_assistant.json`, formulations différentes des exemples, avec fautes et abréviations) : 30/30 bonnes fiches, 0 appel réseau, 0,5 ms par question. Les anciennes règles en trouvaient 19/30. Les 5 questions hors sujet testées reçoivent les règles d'or.
+- La fiche « données » est mise à jour : les questions courantes sont maintenant traitées dans le téléphone.
+- Tests : `tests/assistant_hors_ligne.mjs` (les 30 questions, réseau interdit) et, dans `tests/mode_avion.mjs`, une vérification dans l'appli **en ligne** : aucune requête vers le Space pour une question qui a une fiche. Un témoin vérifie qu'une question sans fiche essaie bien l'assistant, ce qui prouve que le compteur détecte les appels.
+- Option B du plan (petit modèle de langage dans le téléphone) non retenue pour l'instant : le plan ne le garde que s'il fait mieux que les fiches sur les 30 questions, qui sont déjà à 30/30, et un petit modèle testé en 1.0.13 donnait des conseils dangereux.
+
 ## [1.0.14] — 2026-11-27
 
 ### KORA pour Windows, avec la bulle

@@ -1,9 +1,9 @@
 import { BULLES_VERDICT, creerBulles } from "./bulles.js"
 import { Kora } from "./kora-engine.js"
-import { SPACE_FON } from "./config.js"
+import { SPACE_FON, ASSISTANT_EN_LIGNE } from "./config.js"
 import { estAppli, estAndroid, estBureau, etatBulle, demarrerBulle, arreterBulle, ecouterAppli, chercherMiseAJour, installerMiseAJour, etatAppel } from "./natif.js"
 import { creerVoix } from "./voix.js"
-import { reponseLocale } from "./reponses.js"
+import { chercherFiche } from "./reponses.js"
 import {
     STATUTS, PH, ETAPES_URGENCE, PUCES_EXPEDITEUR, PUCES_PREMIER, PUCES_REPONDRE, PUCES_SUITE, toutesLesPhrases,
 } from "./phrases.js"
@@ -315,12 +315,16 @@ function estQuestion(fr) {
     return t.length <= 220 && !RESSEMBLE_SMS.test(t)
 }
 let assistantEnPanne = 0
+const assistantEnLigne = () => ASSISTANT_EN_LIGNE && serviceDispo()
 async function converser(fr) {
     const corps = msgKora()
     const tape = reflechir(corps)
     piloter({ emotion: "surpris", bulle: "Je réfléchis…" })
     etat("Réfléchit…")
-    const enLigne = serviceDispo()
+    // 1. la fiche écrite à la main la plus proche (reponses.js) : dans le téléphone, aucun appel au serveur
+    const fiche = chercherFiche(fr)
+    // 2. l'assistant libre en ligne (Qwen3-4B, GPU) seulement pour une question qu'aucune fiche ne couvre
+    const enLigne = !fiche.sure && assistantEnLigne()
     const patience = enLigne ? setTimeout(() => dire(corps, "Je réfléchis… La première fois, ça peut prendre jusqu'à une minute.", { classe: "doux", traduire: false }), 7000) : 0
     let reponse = ""
     // l'assistant en ligne (GPU gratuit) peut être saturé : après un refus, on ne le réessaie pas avant 10 min
@@ -332,8 +336,8 @@ async function converser(fr) {
             if (/quota|runs limit|exceeded|too many/i.test(String(e?.message || e))) assistantEnPanne = Date.now()
         }
     }
-    // sinon : une réponse écrite et vérifiée à la main, dans le téléphone (jamais un message d'erreur)
-    if (!reponse) reponse = reponseLocale(fr)
+    // sinon : la fiche, ou les deux règles d'or (jamais un message d'erreur)
+    if (!reponse) reponse = fiche.reponse
     if (modeFon()) await enFonSiPossible([reponse])
     clearTimeout(patience)
     corps.querySelectorAll(".texte.doux").forEach((n) => n.remove())
@@ -870,7 +874,7 @@ async function envoyer(brut, { vocal = false, fr: frVocal = null } = {}) {
     // 2. question de suivi sur le dernier message
     if (dernier && fr.length < 70) {
         const intention = lireIntention(t)
-        const libre = serviceDispo() && fr.length > 25 && (intention === "pourquoi" || intention === "faire")
+        const libre = assistantEnLigne() && fr.length > 25 && (intention === "pourquoi" || intention === "faire")
         if (intention && !libre) { attente = null; moi(); return repondreIntention(intention) }
     }
     // 3. salutation

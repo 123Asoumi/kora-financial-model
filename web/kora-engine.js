@@ -16,7 +16,7 @@ export function normaliser(texte) {
     return t.replace(/\s+/g, " ").trim()
 }
 
-function ngrammes(texte, nmin, nmax) {
+export function ngrammes(texte, nmin, nmax) {
     const out = []
     for (const mot of texte.replace(/\s\s+/g, " ").split(/\s+/).filter(Boolean)) {
         const w = " " + mot + " "

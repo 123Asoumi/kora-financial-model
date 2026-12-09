@@ -58,6 +58,36 @@ await page.waitForFunction(async () => {
     return !!(await c.match("vendor/tesseract/lang/fra.traineddata"))
 }, null, { timeout: 30000 }).catch(() => {})
 
+/** Pose une question à KORA et renvoie sa réponse (le texte des nouveaux messages de KORA). */
+async function demander(question) {
+    const avant = await page.locator(".msg-kora").count()
+    await page.fill("#saisie", question)
+    await page.click("#envoyer")
+    await page.waitForFunction((n) => {
+        const m = [...document.querySelectorAll(".msg-kora")].slice(n)
+        return m.some((x) => !x.querySelector(".tape") && x.innerText.length > 60 && !/Je réfléchis/.test(x.innerText))
+    }, avant, { timeout: 15000 }).catch(() => {})
+    return page.evaluate((n) => [...document.querySelectorAll(".msg-kora")].slice(n).map((x) => x.innerText).join(" "), avant)
+}
+const versLeSpace = () => exterieur.filter((u) => /gradio|hf\.space|huggingface/.test(u)).length
+
+// 1 bis. avec internet : les questions qui ont une fiche (lot 2) ne passent jamais par le serveur
+await page.reload()
+await page.waitForFunction(() => document.body.classList.contains("s-chat"), null, { timeout: 30000 })
+const QUESTIONS = [
+    ["Mon compte MoMo est bloqué d'après un SMS, comment je fais pour le débloquer ?", /débloquer/],
+    ["Comment signaler un arnaqueur ?", /plainte/],
+    ["On m'a demandé mon code secret au téléphone, je dois le donner ?", /ne se donnent à personne/],
+]
+for (const [q, attendu] of QUESTIONS) verifier(attendu.test(await demander(q)), `en ligne, fiche sans serveur : « ${q.slice(0, 40)}… »`)
+verifier(versLeSpace() === 0, `en ligne : aucun appel au Space pour ces questions (${versLeSpace()})`)
+// témoin : une question qu'aucune fiche ne couvre essaie bien l'assistant en ligne (le compteur marche)…
+const temoin = await demander("Est-ce que tu peux me raconter une blague sur les chats ?")
+verifier(versLeSpace() > 0, `témoin : une question sans fiche essaie l'assistant en ligne (${versLeSpace()} requête(s))`)
+// … et, le Space injoignable, KORA répond quand même avec les règles d'or
+verifier(/règles d'or/.test(temoin), "témoin : Space injoignable, KORA répond quand même")
+await page.click("#nouveau").catch(() => {})
+
 // 2. mode avion
 await contexte.setOffline(true)
 await page.reload()
@@ -111,15 +141,8 @@ verifier(v2.conseil.length > 20, "capture : conseil")
 verifier(await page.locator('article.verdict [data-a="fon"]').count() === 0, "pas de bouton « Voir en fon » sans internet")
 
 // 3c. une question libre : réponse écrite à la main (reponses.js), tout de suite, sans le serveur
-const avant = await page.locator(".msg-kora").count()
 const debut = Date.now()
-await page.fill("#saisie", "On m'a demandé mon code secret au téléphone, est-ce que c'est normal ?")
-await page.click("#envoyer")
-await page.waitForFunction((n) => {
-    const m = [...document.querySelectorAll(".msg-kora")].slice(n)
-    return m.some((x) => !x.querySelector(".tape") && /code/i.test(x.innerText) && x.innerText.length > 60 && !/Je réfléchis/.test(x.innerText))
-}, avant, { timeout: 15000 }).catch(() => {})
-const reponse = await page.evaluate((n) => [...document.querySelectorAll(".msg-kora")].slice(n).map((x) => x.innerText).join(" "), avant)
+const reponse = await demander("On m'a demandé mon code secret au téléphone, est-ce que c'est normal ?")
 verifier(/code/i.test(reponse) && !/ne répond pas/i.test(reponse) && Date.now() - debut < 15000, "question libre : réponse locale sans serveur")
 
 verifier(!(await erreurBloquante()), "aucun message d'erreur bloquant")
