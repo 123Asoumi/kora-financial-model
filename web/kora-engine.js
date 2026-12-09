@@ -75,8 +75,13 @@ export class Kora {
         return this.signaux.filter((s) => s.rx.test(t))
     }
 
-    analyser(texte) {
-        const p = this.probas(texte)
+    /** renfort (facultatif) : { probas, poids } du cerveau renforcé (cerveau-fort.js) ; poids 1 = il décide seul. */
+    analyser(texte, renfort = null) {
+        let p = this.probas(texte)
+        if (renfort && renfort.probas) {
+            const w = renfort.poids ?? 1
+            p = Object.fromEntries(this.cat.map((c) => [c, w * (renfort.probas[c] ?? 0) + (1 - w) * p[c]]))
+        }
         const { noms, conseils } = this.m.regles
         const risque = 1 - p.legitime
         const arnaques = this.cat.filter((c) => c !== "legitime")
@@ -96,6 +101,7 @@ export class Kora {
             conseil: conseils[categorie],
             emotion: { arnaque: "fache", suspect: "surpris", sur: "content" }[niveau],
             probas: p,
+            cerveau: renfort && renfort.probas ? "renforce" : "lite",
         }
     }
 }
@@ -176,8 +182,8 @@ export function analyserContexte(texte, risqueTexte, ctx = {}) {
 }
 
 // Verdict complet : texte + contexte
-Kora.prototype.analyserComplet = function (texte, ctx) {
-    const r = this.analyser(texte)
+Kora.prototype.analyserComplet = function (texte, ctx, renfort = null) {
+    const r = this.analyser(texte, renfort)
     const aContexte = ctx && (ctx.expediteur || ctx.canal || ctx.repondre || ctx.premier)
     if (!aContexte) return { ...r, risqueTexte: r.risque, indices: [] }
     const c = analyserContexte(texte, r.risque, ctx)

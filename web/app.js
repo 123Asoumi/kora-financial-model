@@ -1,5 +1,6 @@
 import { BULLES_VERDICT, creerBulles } from "./bulles.js"
-import { SPACE_FON, ASSISTANT_EN_LIGNE, MODELE_EN_LIGNE } from "./config.js"
+import { SPACE_FON, ASSISTANT_EN_LIGNE, MODELE_EN_LIGNE, CERVEAU_FORT_EN_LIGNE } from "./config.js"
+import { stockageCerveau, chargerCerveau, consulterCerveau, installerCerveau, retirerCerveau, probasRenforcees } from "./cerveau-fort.js"
 import { chargerModele, verifierMiseAJour, stockageNavigateur } from "./maj-modele.js"
 import { estAppli, estAndroid, estBureau, etatBulle, demarrerBulle, arreterBulle, ecouterAppli, chercherMiseAJour, installerMiseAJour, etatAppel } from "./natif.js"
 import { creerVoix } from "./voix.js"
@@ -142,6 +143,8 @@ const pret = chargerModele({ stockage: stockageModele, journal: (t) => console.w
         kora = k
         const info = $("modele-info")
         if (info) info.textContent = `Modèle d'analyse ${modele.version} du ${modele.date}, ${origine === "appli" ? "livré avec l'appli" : "mis à jour par internet"}.`
+        // le cerveau renforcé (s'il a été téléchargé) démarre après l'accueil, sans le ralentir
+        if (stockageModele) setTimeout(chargerLeCerveau, 2500)
         if (stockageModele) setTimeout(() => verifierMiseAJour({ adresse: MODELE_EN_LIGNE, versionUtilisee: modele.version,
             categories: modele.categories, stockage: stockageModele }).then((e) => console.info("KORA : mise à jour du modèle :", e)), 8000)
         return kora
@@ -593,7 +596,7 @@ function carteVerdict(corps, r, { maj = false } = {}) {
         ${r.niveau === "sur" ? "" : `<button type="button" class="discret" data-a="partager">Prévenir un proche</button>`}
       </div>
       <details class="curieux"><summary>Comment KORA a décidé</summary>
-        <p>Probabilités calculées par le modèle KORA-lite, sur ton téléphone :</p>${probas}
+        <p class="source-modele">${r.cerveau === "renforce" ? "Probabilités calculées par le cerveau renforcé (un petit réseau de neurones), sur ton téléphone :" : "Probabilités calculées par le modèle KORA-lite, sur ton téléphone :"}</p>${probas}
         <p>À partir de ${Math.round(kora.m.seuils.suspect * 100)} % de risque, le message est jugé suspect ; à partir de ${Math.round(kora.m.seuils.arnaque * 100)} %, c'est une arnaque probable.</p>
       </details>`
     corps.append(art)
@@ -644,8 +647,9 @@ async function analyserMessage(texte, { deja = false, original = null } = {}) {
     piloter({ emotion: "surpris", bulle: "Je regarde…" })
 
     const ctx = { expediteur: "", canal: "", repondre: "", premier: "" }
-    const r = kora.analyserComplet(texte, ctx)
-    dernier = { texte, original, ctx, r, niveau1: r.niveau }
+    const renfort = await renfortPour(texte)
+    const r = kora.analyserComplet(texte, ctx, renfort)
+    dernier = { texte, original, ctx, r, niveau1: r.niveau, renfort }
     noterHisto(original || texte, r)
     const question = r.niveau === "sur" ? PH.qExpediteurSur : PH.qExpediteur
     await suivi.jusquauBout(modeFon() ? 160 : 230)
@@ -754,7 +758,7 @@ function finirQuestion(champ, valeur) {
 }
 async function reAnalyser() {
     attente = null
-    const r = kora.analyserComplet(dernier.texte, dernier.ctx)
+    const r = kora.analyserComplet(dernier.texte, dernier.ctx, dernier.renfort)
     const intro = r.niveau !== dernier.niveau1 ? PH.change : PH.confirme
     dernier.r = r
     const corps = await nouveauTour([intro, ...phrasesCarte(r), ...PUCES_SUITE.map(([l]) => l)])
@@ -1472,8 +1476,9 @@ async function verdictAppel() {
         appel.capture ? `Message reçu pendant l'appel : ${appel.capture}` : ""].filter(Boolean).join("\n")
     const ctx = { expediteur: "", canal: "appel", repondre: "oui",
         premier: appel.qui === "proche" ? "non" : appel.qui === "inconnu" || appel.qui === "agent" ? "oui" : "" }
-    const r = kora.analyserComplet(texte, ctx)
-    dernier = { texte, original: `Appel : ${appel.texte}`, ctx, r, niveau1: r.niveau }
+    const renfort = await renfortPour(texte)
+    const r = kora.analyserComplet(texte, ctx, renfort)
+    dernier = { texte, original: `Appel : ${appel.texte}`, ctx, r, niveau1: r.niveau, renfort }
     noterHisto(`📞 ${appel.texte}`, r)
     appel = null
     reponseVocale = true
@@ -1573,7 +1578,71 @@ for (const [titre, desc, i] of CATALOGUE) {
 }
 
 // paramètres
+// ---------------------------------------------------------------------------
+// Le cerveau renforcé (lot 4, cerveau-fort.js) : proposé seulement s'il bat KORA-lite sur les vrais
+// messages, téléchargé seulement si l'utilisateur appuie sur le bouton, et en Wi-Fi. S'il tarde, plante
+// ou n'est pas là, KORA-lite répond seul.
+// ---------------------------------------------------------------------------
+let cerveau = null
+const stockageDuCerveau = () => (stockageModele ? stockageCerveau() : null)
+async function chargerLeCerveau() {
+    const s = stockageDuCerveau()
+    if (!s || !s.info("actuel")) return
+    cerveau = await chargerCerveau({ stockage: s, journal: (t) => console.warn("KORA :", t) }).catch(() => null)
+}
+async function renfortPour(texte) {
+    const p = await probasRenforcees(cerveau, texte)
+    return p ? { probas: p, poids: cerveau.poids } : null
+}
+const mo = (octets) => `${Math.round(octets / 1e6)} Mo`
+async function remplirCerveau() {
+    const bloc = $("r-cerveau-bloc"), etatC = $("r-cerveau-etat"), bouton = $("r-cerveau")
+    const s = stockageDuCerveau()
+    if (!CERVEAU_FORT_EN_LIGNE || !s) { bloc.hidden = true; return }
+    bloc.hidden = false
+    if (cerveau) {
+        etatC.textContent = `Installé (version ${cerveau.version}). Il lit tes messages dans le téléphone, sans internet. S'il tarde, KORA-lite répond seul.`
+        bouton.textContent = `Retirer le cerveau renforcé (libère ${mo(cerveau.taille)})`
+        bouton.dataset.action = "retirer"
+        bouton.hidden = false
+        return
+    }
+    bouton.hidden = true
+    if (navigator.onLine === false) { etatC.textContent = "Un modèle plus précis est disponible avec internet (en Wi-Fi)."; return }
+    etatC.textContent = "Je regarde s'il est disponible…"
+    try {
+        const info = await consulterCerveau({ adresse: CERVEAU_FORT_EN_LIGNE, categories: kora?.m.categories })
+        const m = info.mesures?.vrais_messages
+        const gain = m?.eleve_int8 && m?.kora_lite ? ` Sur de vrais messages d'arnaque, il les sépare mieux des vrais messages (score ${m.eleve_int8.auc.toFixed(2)} contre ${m.kora_lite.auc.toFixed(2)} pour KORA-lite).` : ""
+        etatC.textContent = `Un modèle plus précis, qui tourne dans le téléphone, sans internet une fois téléchargé.${gain} À télécharger une fois, en Wi-Fi.`
+        bouton.textContent = `Télécharger (${mo(info.taille)}, en Wi-Fi)`
+        bouton.dataset.action = "installer"
+        bouton.hidden = false
+    } catch (_) {
+        etatC.textContent = "Le cerveau renforcé n'est pas disponible pour le moment. KORA-lite fonctionne normalement."
+    }
+}
+$("r-cerveau").addEventListener("click", async (e) => {
+    const bouton = e.currentTarget, etatC = $("r-cerveau-etat"), s = stockageDuCerveau()
+    if (!s) return
+    if (bouton.dataset.action === "retirer") {
+        await retirerCerveau({ stockage: s })
+        cerveau = null
+        toast("Cerveau renforcé retiré : KORA-lite analyse seul")
+        return remplirCerveau()
+    }
+    bouton.disabled = true
+    const etat = await installerCerveau({ adresse: CERVEAU_FORT_EN_LIGNE, accord: true, stockage: s, categories: kora?.m.categories, seuils: kora?.m.seuils,
+        progression: (fait, total) => { etatC.textContent = `Téléchargement… ${Math.round((100 * fait) / total)} % (${mo(fait)} sur ${mo(total)})` } })
+    bouton.disabled = false
+    if (etat === "installe" || etat === "deja") { await chargerLeCerveau(); toast(cerveau ? "Cerveau renforcé prêt" : "Le cerveau renforcé n'a pas démarré : KORA-lite continue seul") }
+    else if (etat === "pas-wifi") toast("Connecte-toi au Wi-Fi pour le télécharger")
+    else { console.warn("KORA : cerveau renforcé", etat); toast("Le téléchargement n'a pas abouti : KORA-lite continue seul") }
+    remplirCerveau()
+})
+
 function remplirReglages() {
+    remplirCerveau()
     document.querySelector(`input[name="r-langue"][value="${modeFon() ? "fon" : "fr"}"]`).checked = true
     $("r-grand").checked = reglages.grand
     $("r-calme").checked = reglages.calme

@@ -9,3 +9,8 @@ export const ASSISTANT_EN_LIGNE = true
 // MODELE_EN_LIGNE : où chercher un modèle KORA-lite plus récent (web/modele.json et web/kora_lite.json
 // de la branche main). Au plus une fois par semaine, en Wi-Fi, vérifié par SHA-256. "" = jamais.
 export const MODELE_EN_LIGNE = "https://raw.githubusercontent.com/123Asoumi/kora-financial-model/main/web/"
+// CERVEAU_FORT_EN_LIGNE : où télécharger le cerveau renforcé (lot 4 : l'élève distillé d'AfroXLMR, ONNX int8,
+// plusieurs dizaines de Mo, avec son moteur Transformers.js). Proposé seulement si son manifeste dit qu'il bat
+// KORA-lite sur les vrais messages ("adopte": true), téléchargé seulement avec l'accord de l'utilisateur et en Wi-Fi.
+// "" = jamais proposé : KORA-lite seul.
+export const CERVEAU_FORT_EN_LIGNE = ""
