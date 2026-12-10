@@ -1,0 +1,52 @@
+{
+ "protocole": "validation croisée groupée 5 plis (comme lite/entrainer_kora_lite.py), vrais messages poids 5, élève sans professeur",
+ "epoques": 4,
+ "minutes_par_pli": [
+  11.8,
+  10.8,
+  10.9,
+  11.1,
+  10.4
+ ],
+ "vrais_messages": {
+  "kora_lite": {
+   "auc": 0.9653,
+   "auc_fr": 0.9438,
+   "auc_en": 0.9385,
+   "seuil_0.5": {
+    "detection": 0.908,
+    "fausses_alertes": 0.0611
+   },
+   "seuil_0.7": {
+    "detection": 0.7241,
+    "fausses_alertes": 0.0167
+   }
+  },
+  "eleve_fp32": {
+   "auc": 0.9057,
+   "auc_fr": 0.8297,
+   "auc_en": 0.8292,
+   "seuil_0.5": {
+    "detection": 0.8276,
+    "fausses_alertes": 0.0556
+   },
+   "seuil_0.7": {
+    "detection": 0.8276,
+    "fausses_alertes": 0.05
+   }
+  },
+  "moyenne_eleve_et_kora_lite": {
+   "auc": 0.9626,
+   "auc_fr": 0.9353,
+   "auc_en": 0.9374,
+   "seuil_0.5": {
+    "detection": 0.8391,
+    "fausses_alertes": 0.05
+   },
+   "seuil_0.7": {
+    "detection": 0.8276,
+    "fausses_alertes": 0.0333
+   }
+  }
+ }
+}

@@ -106,6 +106,16 @@ Le sondage [Mobile Money Phone Scam Survey](https://www.kaggle.com/datasets/togb
 
 `python lite/evaluer_oreille_fon.py` (même protocole que le notebook 3) : le modèle `Professor/mms-300m-fongbe`, **sans adaptation**, transcrit 300 enregistrements de J'aime Ma Langue (40 minutes, 91 voix, enregistrées au téléphone). Il se trompe sur **un mot sur deux** (WER 53,7 %) et sur **un caractère sur cinq** (CER 20,1 %), sans compter les tons, qu'il n'écrit presque jamais. C'est loin des 9,48 % annoncés sur ALFFA, un corpus enregistré en studio : sur des voix de téléphone, l'oreille fon n'est pas encore assez fiable pour juger un vocal. C'est ce que doit améliorer l'entraînement sur J'aime Ma Langue (notebook 5, GPU), **pas encore lancé**. Elle est dans l'application depuis la 1.0.4 (bouton micro en mode fon), avec cette limite affichée : le texte reconnu est toujours montré à l'utilisateur.
 
+### Cerveau renforcé (lot 4) : mesuré, non adopté
+Un petit modèle neuronal (`afro-xlmr-mini` distillé depuis `afro-xlmr-large-76L`, ONNX int8 33,8 Mo, ~10 ms par message sur 1 cœur) peut être téléchargé à la demande par l'appli (`web/cerveau-fort.js`). Il n'est **pas activé** : il ne bat pas KORA-lite sur les vrais messages.
+
+| Protocole (267 vrais messages) | KORA-lite | Élève | Moyenne des deux | Source |
+|---|---|---|---|---|
+| Sans vrais messages à l'entraînement (professeur : 0,473) | **0,726** | 0,628 | 0,688 | `resultats/distillation_mesure.json` |
+| Validation croisée groupée 5 plis, vrais messages poids 5 | **0,965** | 0,906 | 0,963 | `resultats/distillation_cv.json` |
+
+Le professeur, affiné sur processeur sans GPU, apprend par cœur les messages synthétiques. La chaîne (`lite/distillation/`) est prête à être relancée avec un professeur entraîné sur GPU ou avec des vrais messages du Bénin.
+
 ### Comparaison avec la référence simple et avec le modèle GPU
 | Modèle | Détection | Fausses alertes | Source |
 |---|---|---|---|
@@ -148,7 +158,7 @@ Application Android : voir [ANDROID.md](ANDROID.md).
 Partie GPU : ouvrir les notebooks dans Google Colab (GPU T4), dans l'ordre 01 → 02 → 03 → 05 → 04.
 
 ## Licences des briques
-`afro-xlmr-large-76L` (MIT), `whisper-small` (MIT), `wav2vec2-xls-r-300m` (Apache 2.0), `Qwen3-4B-Instruct-2507` (Apache 2.0), J'aime Ma Langue (CC-BY-SA-4.0), stop-arnaque-237 (CC-BY-4.0), `mms-300m-fongbe`, `mms-tts-fon` (voix fon), NLLB-200 et `nllb-fongbe-french-translation` (CC-BY-NC, démonstration uniquement : **jamais dans une version vendue**, même dans le téléphone ; ils restent dans le service en ligne en attendant des modèles sous licence permissive ou entraînés par l'équipe), Tesseract.js (Apache 2.0), three.js (MIT), Capacitor (MIT). Détails : `MODELES.md`.
+`afro-xlmr-large-76L` (MIT), `whisper-small` (MIT), `wav2vec2-xls-r-300m` (Apache 2.0), `Qwen3-4B-Instruct-2507` (Apache 2.0), J'aime Ma Langue (CC-BY-SA-4.0), stop-arnaque-237 (CC-BY-4.0), `mms-300m-fongbe`, `mms-tts-fon` (voix fon), NLLB-200 et `nllb-fongbe-french-translation` (CC-BY-NC, démonstration uniquement : **jamais dans une version vendue**, même dans le téléphone ; ils restent dans le service en ligne en attendant des modèles sous licence permissive ou entraînés par l'équipe), `afro-xlmr-mini` (MIT, cerveau renforcé, non activé), Transformers.js (Apache 2.0), onnxruntime-web (MIT), Tesseract.js (Apache 2.0), three.js (MIT), Capacitor (MIT). Détails : `MODELES.md`.
 
 ## Équipe
 Équipe KORA : 2 développeurs, 2 profils finance.
