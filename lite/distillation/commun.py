@@ -11,8 +11,11 @@ import random
 import sys
 import unicodedata
 
+import contextlib
+
 import numpy as np
 import pandas as pd
+import torch
 
 RACINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, RACINE)
@@ -23,7 +26,20 @@ SYNTH = os.path.join(RACINE, "data", "kora_fr.csv")
 VRAIS = os.path.join(RACINE, "data", "externes", "stop_arnaque_237.csv")
 POIDS_VRAIS_MESSAGES = 5
 LONGUEUR_MAX = 128
-DOSSIER = os.path.join(RACINE, "modeles", "distillation")
+# KORA_DOSSIER_DISTILLATION : ailleurs que dans le dépôt (Colab : Google Drive, pour survivre à une déconnexion)
+DOSSIER = os.environ.get("KORA_DOSSIER_DISTILLATION") or os.path.join(RACINE, "modeles", "distillation")
+APPAREIL = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+GPU = APPAREIL.type == "cuda"
+
+
+def precision_mixte():
+    """Calcul en float16 sur GPU (T4 de Colab : ~4× plus rapide), float32 sur processeur."""
+    return torch.autocast("cuda", dtype=torch.float16) if GPU else contextlib.nullcontext()
+
+
+def vers(x):
+    """Envoie un lot de jetons (BatchEncoding) ou un tenseur sur l'appareil de calcul."""
+    return x.to(APPAREIL)
 
 
 def lire(mode):

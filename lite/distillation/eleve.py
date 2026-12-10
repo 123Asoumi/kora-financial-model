@@ -22,7 +22,7 @@ from sklearn.metrics import roc_auc_score
 from transformers import AutoModelForSequenceClassification, AutoTokenizer, PreTrainedTokenizerFast, get_linear_schedule_with_warmup
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from commun import CATEGORIES, DOSSIER, ID, LONGUEUR_MAX, RACINE, lire, risque  # noqa: E402
+from commun import APPAREIL, CATEGORIES, DOSSIER, GPU, ID, LONGUEUR_MAX, RACINE, lire, precision_mixte, risque, vers  # noqa: E402
 from vocabulaire import couper_plongements, reduire  # noqa: E402
 
 BASE = "Davlan/afro-xlmr-mini"
@@ -34,8 +34,10 @@ def predire_torch(modele, tok, textes, lot=64):
     P = np.zeros((len(textes), len(CATEGORIES)), dtype=np.float32)
     with torch.no_grad():
         for i in range(0, len(textes), lot):
-            x = tok(textes[i:i + lot], padding=True, truncation=True, max_length=LONGUEUR_MAX, return_tensors="pt")
-            P[i:i + lot] = torch.softmax(modele(**x).logits, -1).numpy()
+            x = vers(tok(textes[i:i + lot], padding=True, truncation=True, max_length=LONGUEUR_MAX, return_tensors="pt"))
+            with precision_mixte():
+                z = modele(**x).logits
+            P[i:i + lot] = torch.softmax(z.float(), -1).cpu().numpy()
     return P
 
 
@@ -101,7 +103,7 @@ def preparer_eleve(textes, sortie):
     modele = couper_plongements(modele, anciens)
     modele.config.id2label = dict(enumerate(CATEGORIES))
     modele.config.label2id = ID
-    return modele, tok, anciens
+    return modele.to(APPAREIL), tok, anciens
 
 
 def former(modele, tok, textes, dur, poids, Q=None, epoques=None):
@@ -111,31 +113,50 @@ def former(modele, tok, textes, dur, poids, Q=None, epoques=None):
     pas = epoques * math.ceil(len(textes) / LOT)
     opt = torch.optim.AdamW(modele.parameters(), lr=TAUX, weight_decay=0.01)
     plan = get_linear_schedule_with_warmup(opt, int(0.06 * pas), pas)
-    logQ = torch.log(torch.tensor(Q).clamp_min(1e-6)) if Q is not None else None
+    logQ = vers(torch.log(torch.tensor(Q).clamp_min(1e-6))) if Q is not None else None
+    echelle = torch.amp.GradScaler("cuda", enabled=GPU)
     debut, n = time.time(), 0
     for ep in range(epoques):
         modele.train()
         ordre = np.random.permutation(len(textes))
         for i in range(0, len(ordre), LOT):
             idx = ordre[i:i + LOT]
-            x = tok([textes[j] for j in idx], padding=True, truncation=True, max_length=LONGUEUR_MAX, return_tensors="pt")
-            z = modele(**x).logits
-            y = torch.tensor(dur[idx])
+            x = vers(tok([textes[j] for j in idx], padding=True, truncation=True, max_length=LONGUEUR_MAX, return_tensors="pt"))
+            with precision_mixte():
+                z = modele(**x).logits.float()
+            y = vers(torch.tensor(dur[idx]))
             ce = torch.nn.functional.cross_entropy(z, y.clamp_min(0), reduction="none") * (y >= 0)
             if logQ is not None:
                 cible = torch.softmax(logQ[idx] / TEMPERATURE, -1)
                 kl = torch.nn.functional.kl_div(torch.log_softmax(z / TEMPERATURE, -1), cible, reduction="none").sum(-1) * TEMPERATURE ** 2
             else:
                 kl = torch.zeros_like(ce)
-            w = torch.tensor(poids[idx])
+            w = vers(torch.tensor(poids[idx]))
             perte = ((alpha * kl + (1 - alpha) * ce) * w).sum() / w.sum()
-            perte.backward()
+            echelle.scale(perte).backward()
+            echelle.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(modele.parameters(), 1.0)
-            opt.step(); plan.step(); opt.zero_grad()
+            echelle.step(opt); echelle.update(); plan.step(); opt.zero_grad()
             n += 1
             if n % 100 == 0:
                 print(f"époque {ep + 1} · pas {n}/{pas} · perte {perte.item():.3f} · {(time.time() - debut) / 60:.0f} min", flush=True)
     return round((time.time() - debut) / 60, 1)
+
+
+def exporter(modele, tok, sortie):
+    """Export ONNX (sur processeur), puis quantification int8 dynamique. Renvoie (fp32, int8)."""
+    os.makedirs(os.path.join(sortie, "onnx"), exist_ok=True)
+    modele = modele.cpu().float().eval()
+    x = tok(["Exemple de message"], return_tensors="pt")
+    brut = os.path.join(sortie, "onnx", "model.onnx")
+    torch.onnx.export(modele, (x["input_ids"], x["attention_mask"]), brut, input_names=["input_ids", "attention_mask"],
+                      output_names=["logits"], dynamic_axes={"input_ids": {0: "lot", 1: "jetons"}, "attention_mask": {0: "lot", 1: "jetons"},
+                                                             "logits": {0: "lot"}}, opset_version=17, dynamo=False)
+    from onnxruntime.quantization import QuantType, quantize_dynamic
+    q = os.path.join(sortie, "onnx", "model_quantized.onnx")
+    quantize_dynamic(brut, q, weight_type=QuantType.QInt8)
+    modele.to(APPAREIL)
+    return brut, q
 
 
 def main(mode):
@@ -158,16 +179,7 @@ def main(mode):
     minutes = former(modele, tok, textes, dur, poids, Q)
     modele.save_pretrained(sortie)
 
-    # 3. export ONNX, puis int8
-    modele.eval()
-    x = tok(["Exemple de message"], return_tensors="pt")
-    brut = os.path.join(sortie, "onnx", "model.onnx")
-    torch.onnx.export(modele, (x["input_ids"], x["attention_mask"]), brut, input_names=["input_ids", "attention_mask"],
-                      output_names=["logits"], dynamic_axes={"input_ids": {0: "lot", 1: "jetons"}, "attention_mask": {0: "lot", 1: "jetons"},
-                                                             "logits": {0: "lot"}}, opset_version=17, dynamo=False)
-    from onnxruntime.quantization import QuantType, quantize_dynamic
-    q = os.path.join(sortie, "onnx", "model_quantized.onnx")
-    quantize_dynamic(brut, q, weight_type=QuantType.QInt8)
+    brut, q = exporter(modele, tok, sortie)
 
     # 4. jugement sur les vrais messages
     Pt = predire_torch(modele, tok, vrais["texte"].tolist())
@@ -178,7 +190,7 @@ def main(mode):
         "mode": mode,
         "vrais_messages_a_l_entrainement": mode != "mesure",
         "eleve": {"base": BASE, "vocabulaire": len(anciens), "parametres_millions": round(sum(p.numel() for p in modele.parameters()) / 1e6, 1),
-                  "epoques": EPOQUES, "minutes_entrainement_processeur": minutes, "textes_transfert": len(textes)},
+                  "epoques": EPOQUES, ("minutes_entrainement_gpu" if GPU else "minutes_entrainement_processeur"): minutes, "textes_transfert": len(textes)},
         "taille_onnx_int8_mo": round(os.path.getsize(q) / 1e6, 1),
         "taille_onnx_fp32_mo": round(os.path.getsize(brut) / 1e6, 1),
         "temps_par_message_ms_1_coeur_serveur": {"median": round(float(np.median(temps)), 1), "p95": round(float(np.percentile(temps, 95)), 1)},

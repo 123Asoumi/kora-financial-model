@@ -22,7 +22,7 @@ KORA vérifie un **SMS**, un **message WhatsApp** ou une **capture d'écran** (e
 | Application Windows | `desktop/` : la même application dans une fenêtre Electron, avec la bulle flottante ([BUREAU.md](BUREAU.md)) |
 | Application Android | `android/` : la même application emballée avec Capacitor, avec la bulle flottante et le partage vers KORA ; APK signée publiée par `.github/workflows/publier.yml` ([ANDROID.md](ANDROID.md)) |
 | Service fon et assistant | `space/` : Space Hugging Face (ZeroGPU) pour la traduction fon ⇄ français et la discussion avec KORA |
-| Prototype GPU | `notebooks/` : 5 notebooks Colab (données, cerveau AfroXLMR, reconnaissance vocale fon, démo vocale, entraînement de la reconnaissance vocale fon sur J'aime Ma Langue) |
+| Prototype GPU | `notebooks/` : 6 notebooks Colab (données, cerveau AfroXLMR, reconnaissance vocale fon, démo vocale, entraînement de la reconnaissance vocale fon sur J'aime Ma Langue, professeur du cerveau renforcé) |
 | Résultats et comparaison avec une référence | `resultats/` et ci-dessous |
 | Reproductibilité | `python data/externes/preparer.py` puis `python lite/entrainer_kora_lite.py` recalculent les métriques et le modèle de l'application en moins d'une minute sur CPU |
 | Tests | `python -m pytest tests/` vérifie que l'application donne exactement les mêmes résultats que Python, que la version est la même partout, et qu'en mode avion elle donne toujours verdict, raisons et conseil (`tests/mode_avion.mjs`, Playwright) |
@@ -114,7 +114,7 @@ Un petit modèle neuronal (`afro-xlmr-mini` distillé depuis `afro-xlmr-large-76
 | Sans vrais messages à l'entraînement (professeur : 0,473) | **0,726** | 0,628 | 0,688 | `resultats/distillation_mesure.json` |
 | Validation croisée groupée 5 plis, vrais messages poids 5 | **0,965** | 0,906 | 0,963 | `resultats/distillation_cv.json` |
 
-Le professeur, affiné sur processeur sans GPU, apprend par cœur les messages synthétiques. La chaîne (`lite/distillation/`) est prête à être relancée avec un professeur entraîné sur GPU ou avec des vrais messages du Bénin.
+Le professeur, affiné sur processeur sans GPU, apprend par cœur les messages synthétiques. La chaîne (`lite/distillation/`) est prête à être relancée avec des vrais messages du Bénin, ou sur GPU : **`notebooks/06_professeur_gpu.ipynb`** (Colab T4, ≈ 50 min) refait professeur et élève dans chacun des 5 plis (`lite/distillation/cv_professeur.py`) et ne fabrique le paquet téléchargeable que si l'élève bat KORA-lite (`resultats/distillation_cv_professeur.json`).
 
 ### Comparaison avec la référence simple et avec le modèle GPU
 | Modèle | Détection | Fausses alertes | Source |
@@ -155,7 +155,7 @@ cd web && python -m http.server 8000          # application sur http://localhost
 ```
 Application Android : voir [ANDROID.md](ANDROID.md).
 
-Partie GPU : ouvrir les notebooks dans Google Colab (GPU T4), dans l'ordre 01 → 02 → 03 → 05 → 04.
+Partie GPU : ouvrir les notebooks dans Google Colab (GPU T4), dans l'ordre 01 → 02 → 03 → 05 → 04. Le notebook 06 (professeur du cerveau renforcé) est indépendant : il clone le dépôt et range son travail dans Google Drive.
 
 ## Licences des briques
 `afro-xlmr-large-76L` (MIT), `whisper-small` (MIT), `wav2vec2-xls-r-300m` (Apache 2.0), `Qwen3-4B-Instruct-2507` (Apache 2.0), J'aime Ma Langue (CC-BY-SA-4.0), stop-arnaque-237 (CC-BY-4.0), `mms-300m-fongbe`, `mms-tts-fon` (voix fon), NLLB-200 et `nllb-fongbe-french-translation` (CC-BY-NC, démonstration uniquement : **jamais dans une version vendue**, même dans le téléphone ; ils restent dans le service en ligne en attendant des modèles sous licence permissive ou entraînés par l'équipe), `afro-xlmr-mini` (MIT, cerveau renforcé, non activé), Transformers.js (Apache 2.0), onnxruntime-web (MIT), Tesseract.js (Apache 2.0), three.js (MIT), Capacitor (MIT). Détails : `MODELES.md`.

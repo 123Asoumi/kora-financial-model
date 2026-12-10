@@ -72,8 +72,12 @@ def test_cerveau_desactive_par_defaut_ou_adopte():
     ligne = [l for l in config.splitlines() if l.startswith("export const CERVEAU_FORT_EN_LIGNE")][0]
     if ligne.endswith('""'):
         return
-    mesure = json.load(open(os.path.join(RACINE, "resultats", "distillation_mesure.json"), encoding="utf-8"))
-    assert mesure["eleve_bat_kora_lite"], "cerveau proposé alors que l'élève ne bat pas KORA-lite"
+    # la mesure qui décide : professeur et élève refaits dans chaque pli (GPU, notebook 06), sinon la mesure sans vrais messages
+    cv = os.path.join(RACINE, "resultats", "distillation_cv_professeur.json")
+    chemin = cv if os.path.exists(cv) else os.path.join(RACINE, "resultats", "distillation_mesure.json")
+    mesure = json.load(open(chemin, encoding="utf-8"))
+    assert not mesure.get("essai"), "une mesure d'essai ne peut pas faire adopter le cerveau"
+    assert mesure["eleve_bat_kora_lite"], f"cerveau proposé alors que l'élève ne bat pas KORA-lite ({os.path.basename(chemin)})"
 
 
 def test_jetons_du_tokenizer_reduit():
