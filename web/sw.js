@@ -1,5 +1,5 @@
 // Service worker : KORA fonctionne hors ligne une fois ouverte une première fois.
-const CACHE = "kora-1.0.15" // la version de package.json : à changer à chaque nouvelle version
+const CACHE = "kora-1.0.16" // la version de package.json : à changer à chaque nouvelle version
 const PARTAGE = "kora-partage"
 const MODELE = "kora-modele" // le modèle téléchargé par maj-modele.js : jamais effacé ici
 const CERVEAU = "kora-cerveau" // le cerveau renforcé (cerveau-fort.js), téléchargé avec l'accord de l'utilisateur : jamais effacé ici
