@@ -113,8 +113,9 @@ Un petit modèle neuronal (`afro-xlmr-mini` distillé depuis `afro-xlmr-large-76
 |---|---|---|---|---|
 | Sans vrais messages à l'entraînement (professeur : 0,473) | **0,726** | 0,628 | 0,688 | `resultats/distillation_mesure.json` |
 | Validation croisée groupée 5 plis, vrais messages poids 5 | **0,965** | 0,906 | 0,963 | `resultats/distillation_cv.json` |
+| Idem, professeur AfroXLMR-large affiné sur GPU T4 dans chaque pli (professeur : 0,942) | **0,965** | 0,945 | 0,961 | `resultats/distillation_cv_professeur.json` |
 
-Le professeur, affiné sur processeur sans GPU, apprend par cœur les messages synthétiques. La chaîne (`lite/distillation/`) est prête à être relancée avec des vrais messages du Bénin, ou sur GPU : **`notebooks/06_professeur_gpu.ipynb`** (Colab T4, ≈ 50 min) refait professeur et élève dans chacun des 5 plis (`lite/distillation/cv_professeur.py`) et ne fabrique le paquet téléchargeable que si l'élève bat KORA-lite (`resultats/distillation_cv_professeur.json`).
+Sur processeur, le professeur apprenait par cœur les messages synthétiques. **Sur GPU (11 décembre 2026, `notebooks/06_professeur_gpu.ipynb`, Colab T4, 5 plis, ≈ 8 min par pli)**, le professeur atteint 0,942 et aide l'élève (0,945 en int8 contre 0,906 sans professeur), mais l'élève reste derrière KORA-lite (0,965), même en moyenne avec lui (0,961). Règle du plan : l'élève n'est pas adopté, aucun paquet n'est fabriqué et `CERVEAU_FORT_EN_LIGNE` reste vide. La chaîne (`lite/distillation/`) pourra être relancée avec des vrais messages du Bénin.
 
 ### Comparaison avec la référence simple et avec le modèle GPU
 | Modèle | Détection | Fausses alertes | Source |

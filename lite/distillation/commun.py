@@ -17,6 +17,11 @@ import numpy as np
 import pandas as pd
 import torch
 
+# transformers ≥ 5 remplace GELU par un noyau CUDA du paquet « kernels » (présent sur Colab) ; le modèle
+# ramené sur processeur pour l'export ONNX plante alors (« gelu_forward … from the 'CPU' backend »).
+# On garde les couches d'origine : lu à chaque from_pretrained, donc il suffit de le poser avant.
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
+
 RACINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, RACINE)
 from kora_lib import CATEGORIES  # noqa: E402
