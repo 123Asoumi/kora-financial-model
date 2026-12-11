@@ -35,3 +35,9 @@ def test_appel_android_sans_reseau():
 
 def test_fon_json_complet():
     node(os.path.join("outils", "phrases_fon.mjs"), "--verifier")
+
+
+def test_mise_a_jour_appli_sans_blocage():
+    """Mise à jour de l'appli Android : téléchargement repris tout seul, installation sans rien demander
+    quand Android le permet, bouton jamais caché par la mascotte, aucun « Réessaie » (tests/maj_appli.mjs)."""
+    node(os.path.join("tests", "maj_appli.mjs"), playwright=True)

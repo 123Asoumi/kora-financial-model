@@ -6,6 +6,14 @@ Pour publier une nouvelle version : changer le numéro dans `package.json`, `des
 
 ## [1.0.15] — 2026-12-09
 
+### La mise à jour de l'appli ne bloque plus
+- **Bug corrigé : sur l'écran d'accueil, la mascotte recouvrait le bouton « Mettre à jour »** du bandeau de mise à jour : le toucher touchait la mascotte. Le bandeau passe maintenant au-dessus de la mascotte.
+- **Téléchargement qui reprend tout seul** (`MiseAJourPlugin.java`) : l'APK passe par le gestionnaire de téléchargements d'Android, qui reprend après une coupure de réseau et continue appli fermée. Avant, une coupure ou 30 secondes sans données faisaient tout échouer, avec « Réessaie ». En secours, l'appli télécharge elle-même, en reprenant là où elle s'est arrêtée (en-tête Range, 6 essais). Empreinte SHA-256 toujours vérifiée ; une APK déjà téléchargée n'est jamais retéléchargée, et elle est effacée une fois installée.
+- **Mises à jour automatiques** : la nouvelle version est téléchargée toute seule en Wi-Fi. Elle s'installe par une session `PackageInstaller` : **sans rien demander sur Android 12+** dès que KORA-lite est l'installateur de l'appli (après une première mise à jour faite par lui), au moment où l'on quitte l'appli. Sinon, un bandeau « Installer » (déjà téléchargée, un seul geste) et la confirmation d'Android, obligatoire hors Play Store.
+- Après le réglage « autoriser KORA-lite à installer des applis », la mise à jour reprend toute seule au retour dans l'appli (avant : il fallait retoucher le bouton).
+- Test `tests/maj_appli.mjs` (lancé par `python -m pytest tests/`) : six scénarios avec un faux Android (installation silencieuse, confirmation, attente du Wi-Fi, autorisation, réseau en panne, déjà à jour). Le Java est compilé par la CI ; **non vérifié sur un vrai téléphone**.
+- Pour passer de la 1.0.14 à la 1.0.15, c'est encore le code de la 1.0.14 qui télécharge : voir `ANDROID.md` si ça bloque.
+
 ### KORA 100 % téléphone (lot 1 du plan « KORA sans GPU »)
 - **Bug corrigé : la lecture des captures ne marchait pas hors ligne** dans l'appli web. Le service worker ne mettait pas Tesseract en cache : en mode avion, une capture donnait « La lecture de l'image a échoué ». `web/sw.js` met maintenant en cache Tesseract, ses deux moteurs (avec et sans SIMD) et les données du français (`fra.traineddata`).
 - **Mode hors ligne** (`web/app.js`) : le service en ligne (fon automatique, voix fon, assistant libre, suivi d'appel) est considéré indisponible si `SPACE_FON` est vide, si le téléphone n'a pas de réseau, ou s'il vient de ne pas répondre (pause de 2 minutes). Dans ce cas, KORA ne l'appelle pas et n'attend aucun délai ; une ligne discrète au-dessus de la saisie l'indique : « Hors ligne : la vérification marche. Fon et assistant disponibles avec internet. » Elle disparaît quand le réseau revient.

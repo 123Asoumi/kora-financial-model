@@ -2,7 +2,7 @@ import { BULLES_VERDICT, creerBulles } from "./bulles.js"
 import { SPACE_FON, ASSISTANT_EN_LIGNE, MODELE_EN_LIGNE, CERVEAU_FORT_EN_LIGNE } from "./config.js"
 import { stockageCerveau, chargerCerveau, consulterCerveau, installerCerveau, retirerCerveau, probasRenforcees } from "./cerveau-fort.js"
 import { chargerModele, verifierMiseAJour, stockageNavigateur } from "./maj-modele.js"
-import { estAppli, estAndroid, estBureau, etatBulle, demarrerBulle, arreterBulle, ecouterAppli, chercherMiseAJour, installerMiseAJour, etatAppel } from "./natif.js"
+import { estAppli, estAndroid, estBureau, etatBulle, demarrerBulle, arreterBulle, ecouterAppli, chercherMiseAJour, etatMiseAJour, telechargerMiseAJour, installerMiseAJour, surInstallation, nettoyerMisesAJour, etatAppel } from "./natif.js"
 import { creerVoix } from "./voix.js"
 import { chercherFiche } from "./reponses.js"
 import {
@@ -1717,56 +1717,139 @@ const CONSEILS = [
 appliquerReglages()
 
 /* ================= mises à jour de l'appli Android ================= */
-// Au démarrage, KORA regarde la dernière version publiée sur GitHub. S'il y en a une plus récente,
-// il la propose : téléchargement dans l'appli, vérification de l'empreinte, puis installateur d'Android
-// (qui demande toujours de confirmer : une appli hors Play Store ne peut pas se mettre à jour en silence).
-let majDispo = null
+// Au démarrage, KORA regarde la dernière version publiée sur GitHub. S'il y en a une plus récente :
+// 1. il la télécharge tout seul, en Wi-Fi, par le gestionnaire de téléchargements d'Android (reprise
+//    automatique après une coupure, continue même appli fermée) et vérifie son empreinte SHA-256 ;
+// 2. il l'installe : sans rien demander quand Android le permet (Android 12+, une fois que KORA-lite a
+//    fait une première mise à jour), au moment où l'on quitte l'appli ; sinon il propose « Installer »
+//    et Android demande de confirmer. Sans Wi-Fi, « Mettre à jour » télécharge par les données mobiles.
+// Plus de « Réessaie » : une coupure n'oblige jamais à recommencer, KORA reprend tout seul.
+let majDispo = null       // la version proposée
+let majPrete = null       // { silencieux } quand l'APK est téléchargée et saine
+let majTelechargement = null
+let majAttenteAutorisation = false
+let majDerniereRecherche = 0
+const TEXTE_ETAT_MAJ = {
+    telechargement: (p) => p >= 0 ? `Téléchargement… ${p} %` : "Téléchargement…",
+    "attente-reseau": () => "En attente du réseau… (ça reprendra tout seul)",
+    "attente-wifi": () => "En attente du Wi-Fi…",
+    verification: () => "Vérification…",
+}
+function afficherMaj(titre, texte, bouton) {
+    $("maj-titre").textContent = titre
+    $("maj-texte").textContent = texte
+    $("maj-installer").disabled = false
+    $("maj-installer").textContent = bouton
+    $("maj").hidden = false
+}
+function majEstPrete(etat) {
+    majPrete = { silencieux: !!etat?.silencieux }
+    if (majPrete.silencieux) {
+        // rien à faire pour l'utilisateur : l'installation se fera quand il quittera l'appli
+        $("r-maj-etat").textContent = `La version ${majDispo.nouvelle} est prête : elle s'installera toute seule quand tu quitteras KORA-lite.`
+        $("maj").hidden = true
+    } else {
+        $("r-maj-etat").textContent = `La version ${majDispo.nouvelle} est téléchargée.`
+        afficherMaj(`KORA-lite ${majDispo.nouvelle} est prête`, `Déjà téléchargée. Touche « Installer », puis confirme sur l'écran d'Android. Ton historique et tes réglages sont gardés.`, "Installer")
+    }
+}
+async function telechargerMaj({ auto, surProgres }) {
+    if (!majTelechargement) {
+        majTelechargement = telechargerMiseAJour(majDispo, { auto, surProgres }).finally(() => { majTelechargement = null })
+        return majTelechargement
+    }
+    const r = await majTelechargement.catch(() => null) // un téléchargement tourne déjà : on attend sa fin
+    return auto || r?.pret ? r : telechargerMaj({ auto, surProgres })
+}
+async function installerMaj() {
+    const b = $("maj-installer")
+    try {
+        await installerMiseAJour(majDispo)
+        if (!majPrete?.silencieux) { $("maj-texte").textContent = "Confirme « Mettre à jour » sur l'écran d'Android."; b.textContent = "Installer" }
+    } catch (e) {
+        if (e?.code === "AUTORISATION") { majAttenteAutorisation = true; $("maj-texte").textContent = e.message }
+        else if (e?.code === "EMPREINTE" || e?.code === "PAS_PRET") { majPrete = null; b.textContent = "Mettre à jour"; toast(e.message) }
+        else toast(e?.message || "L'installation n'a pas pu démarrer.")
+    }
+}
 async function verifierMaj({ manuel = false } = {}) {
     if (!estAndroid) return
     const vu = Number(memoire("kora-maj-vu")) || 0
-    if (!manuel && Date.now() - vu < 3 * 3600 * 1000) return // au plus toutes les 3 heures quand on est à jour
+    if (!manuel && !majDispo && Date.now() - vu < 3 * 3600 * 1000) return // au plus toutes les 3 heures quand on est à jour
+    if (!manuel && Date.now() - majDerniereRecherche < 10 * 60 * 1000) return // pas plus d'une recherche toutes les 10 minutes
+    majDerniereRecherche = Date.now()
     if (!manuel && navigator.onLine === false) return // sans réseau, inutile de chercher
     if (manuel) $("r-maj-etat").textContent = "Recherche…"
+    let m
     try {
-        const m = await chercherMiseAJour()
-        if (!m) return
-        if (m.aJour) {
-            memoire("kora-maj-vu", String(Date.now()))
-            $("r-maj-etat").textContent = `Tu as la dernière version (${m.version}).`
-            if (manuel) toast(`KORA-lite est à jour (version ${m.version})`)
-            return
-        }
-        majDispo = m
-        $("r-maj-etat").textContent = `Version ${m.nouvelle} disponible (tu as la ${m.version}).`
-        $("maj-titre").textContent = `KORA-lite ${m.nouvelle} est disponible`
-        $("maj-texte").textContent = `Tu as la version ${m.version}.${m.taille ? ` Téléchargement : ${Math.max(1, Math.round(m.taille / 1048576))} Mo.` : ""} Ton historique et tes réglages sont gardés.`
-        $("maj-installer").disabled = false
-        $("maj-installer").textContent = "Mettre à jour"
-        $("maj").hidden = false
-        if (manuel) fermerFeuille($("voile-reglages"))
+        m = await chercherMiseAJour()
     } catch (_) {
-        $("r-maj-etat").textContent = "Impossible de vérifier pour le moment (pas d'internet ?)."
-        if (manuel) toast("Impossible de vérifier les mises à jour : pas d'internet ?")
+        $("r-maj-etat").textContent = "Impossible de vérifier pour le moment (pas d'internet ?). KORA regardera à la prochaine ouverture."
+        if (manuel) toast("Pas d'internet pour l'instant : KORA vérifiera tout seul plus tard.")
+        return
     }
+    if (!m) return
+    if (m.aJour) {
+        memoire("kora-maj-vu", String(Date.now()))
+        majDispo = null; majPrete = null
+        nettoyerMisesAJour() // l'APK de la version installée ne sert plus
+        $("r-maj-etat").textContent = `Tu as la dernière version (${m.version}).`
+        if (manuel) toast(`KORA-lite est à jour (version ${m.version})`)
+        return
+    }
+    majDispo = m
+    if (manuel) fermerFeuille($("voile-reglages"))
+    try {
+        const etat = await etatMiseAJour(m)
+        if (etat.pret) return majEstPrete(etat)
+        $("r-maj-etat").textContent = `Version ${m.nouvelle} disponible (tu as la ${m.version}).`
+        const taille = m.taille ? ` (${Math.max(1, Math.round(m.taille / 1048576))} Mo)` : ""
+        afficherMaj(`KORA-lite ${m.nouvelle} est disponible`, `Tu as la version ${m.version}. KORA la télécharge tout seul en Wi-Fi${taille}, ou touche « Mettre à jour » pour la télécharger maintenant. Ton historique et tes réglages sont gardés.`, "Mettre à jour")
+        // en arrière-plan, en Wi-Fi seulement : rend la main tout de suite si le téléphone attend le Wi-Fi
+        const r = await telechargerMaj({ auto: true, surProgres: ({ pourcent, etat: e }) => { if (e === "telechargement") $("r-maj-etat").textContent = `Version ${m.nouvelle} : ${TEXTE_ETAT_MAJ.telechargement(pourcent)}` } })
+        if (r?.pret && majDispo === m) majEstPrete(r)
+    } catch (_) { /* le bouton « Mettre à jour » reste là ; KORA réessaiera à la prochaine ouverture */ }
 }
 $("maj-tard").addEventListener("click", () => { $("maj").hidden = true })
 $("maj-installer").addEventListener("click", async () => {
     if (!majDispo) return
     const b = $("maj-installer")
     b.disabled = true
-    b.textContent = "Téléchargement…"
     try {
-        await installerMiseAJour(majDispo, (pct) => { if (pct >= 0) b.textContent = `Téléchargement… ${pct} %` })
-        $("maj-texte").textContent = "Confirme « Mettre à jour » sur l'écran d'Android."
-        b.textContent = "Recommencer"
+        if (!majPrete) {
+            b.textContent = "Téléchargement…"
+            const r = await telechargerMaj({ auto: false, surProgres: ({ pourcent, etat }) => { b.textContent = (TEXTE_ETAT_MAJ[etat] || TEXTE_ETAT_MAJ.telechargement)(pourcent) } })
+            if (!r?.pret) { b.textContent = "Mettre à jour"; return }
+            majPrete = { silencieux: !!r.silencieux }
+        }
+        b.textContent = "Installation…"
+        await installerMaj()
     } catch (e) {
         b.textContent = "Mettre à jour"
-        toast(e?.message || "La mise à jour a échoué. Réessaie.")
+        $("maj-texte").textContent = e?.message || "Le téléchargement n'a pas abouti. KORA reprendra tout seul à la prochaine ouverture."
+    } finally {
+        b.disabled = false
     }
-    b.disabled = false
+})
+surInstallation?.((r) => {
+    if (r.etat === "confirmation") return // Android affiche sa demande de confirmation
+    if (r.etat === "annulee") { majPrete = majPrete && { silencieux: false }; if (majDispo) majEstPrete({ silencieux: false }) }
+    else if (r.etat === "erreur") {
+        majPrete = majPrete && { silencieux: false }
+        if (majDispo) majEstPrete({ silencieux: false })
+        if (r.message) console.warn("KORA : installation :", r.message)
+    }
 })
 $("r-maj").addEventListener("click", () => verifierMaj({ manuel: true }))
-document.addEventListener("visibilitychange", () => { if (!document.hidden) verifierMaj() })
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+        // on quitte l'appli : c'est le bon moment pour une installation sans rien demander
+        if (majPrete?.silencieux && majDispo) installerMiseAJour(majDispo).catch(() => { majPrete = { silencieux: false } })
+        return
+    }
+    if (majAttenteAutorisation && majPrete) { majAttenteAutorisation = false; installerMaj(); return } // retour des réglages d'Android
+    verifierMaj()
+})
 setTimeout(() => verifierMaj(), 4000) // après le démarrage, sans le ralentir
 
 /* ================= à propos ================= */
