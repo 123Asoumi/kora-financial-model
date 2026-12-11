@@ -249,19 +249,22 @@ let connecte = navigator.onLine !== false, connexionConnue = false, minuterieSon
 function sonderConnexion() {
     if (sondeEnCours) return sondeEnCours
     clearTimeout(minuterieSonde)
-    sondeEnCours = (async () => {
+    const sonde = (async () => {
         let ok = false
-        try {
+        // « pas de réseau du tout » (mode avion) est fiable : on le croit sans sonder ; seul « connecté » doit être vérifié
+        if (navigator.onLine !== false) try {
             const ctrl = new AbortController(), arret = setTimeout(() => ctrl.abort(), 6000)
             await fetch(`${SONDE_CONNEXION}?t=${Date.now()}`, { mode: "no-cors", cache: "no-store", signal: ctrl.signal })
             clearTimeout(arret)
             ok = true
         } catch (_) {}
-        sondeEnCours = null
         majConnexion(ok)
         minuterieSonde = setTimeout(sonderConnexion, ok ? 60000 : 15000)
         return ok
     })()
+    // libérée après l'affectation : une sonde qui finit tout de suite (mode avion) ne bloque plus les suivantes
+    sondeEnCours = sonde.finally(() => { if (sondeEnCours === suivie) sondeEnCours = null })
+    const suivie = sondeEnCours
     return sondeEnCours
 }
 function majConnexion(ok) {

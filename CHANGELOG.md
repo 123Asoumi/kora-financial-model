@@ -6,6 +6,16 @@ Pour publier une nouvelle version : changer le numéro dans `package.json`, `des
 
 ## [Non publié]
 
+### Connexion : deux corrections
+- **Après le mode avion, l'indicateur pouvait rester sur « Hors ligne »** : une vérification de connexion terminée tout de suite restait marquée « en cours » et bloquait les suivantes. Corrigé.
+- Quand le téléphone signale lui-même qu'il n'a aucun réseau (mode avion), KORA le croit sans faire de requête ; seul « connecté » est vérifié.
+
+### Design épuré (design-toolkit : impeccable « distill » et « quieter »)
+- Une appli de discussion calme : fond clair chaud, surfaces blanches à filet fin, **une seule couleur d'accent** (le violet KORA) pour l'action principale.
+- Plus de dégradés ni de grandes ombres : la carte d'accroche, les tuiles « Par où commencer », le conseil du jour et le catalogue des arnaques deviennent des cartes blanches au lieu de cartes violettes, vertes, orange et rouges.
+- Ma bulle en gris clair ; réponses à choisir en contour neutre ; icônes de l'en-tête sans pastilles ; barre du bas plate avec un bouton « + » plus petit.
+- Les couleurs de risque (rouge, orange, vert) restent sur le verdict : elles portent une information. Mascotte, textes et fonctionnement inchangés.
+
 ### Finition du design (méthode « polish » du design-toolkit)
 - **Bug corrigé : après une vérification, la barre de saisie restait haute** (deux lignes vides) : le texte d'aide passait de « Colle le message à vérifier… » à « Écris à KORA… » sans que la hauteur soit recalculée.
 - Menu de la mascotte : un voile sombre derrière ses boutons, qui ne se mêlent plus aux messages du fil ; boutons de 48 px.

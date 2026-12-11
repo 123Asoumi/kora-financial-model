@@ -278,3 +278,93 @@ details.curieux[open] summary::before { transform: rotate(45deg); }
 /* chiffres et pourcentages alignés */
 .etat, .proba, .chiffres strong, .appel-direct { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { body.s-chat::after, details.curieux summary::before { transition: none; } }
+
+/* ============================================================
+   Design épuré (design-toolkit : impeccable « distill » + « quieter »)
+   Une appli de discussion calme : fond clair chaud, surfaces blanches à filet fin,
+   une seule couleur d'accent (le violet KORA) pour l'action principale,
+   ni dégradés, ni grandes ombres, ni cartes multicolores. Les couleurs de risque
+   (rouge, orange, vert) restent : elles portent une information.
+   ============================================================ */
+:root {
+  --noir: #FAF9F7;
+  --brun: #FFFFFF;
+  --brun-2: #F1EFEB;
+  --brun-3: #E5E2DC;
+  --titre: #1F1D1A;
+  --encre: #1F1D1A;
+  --texte: #1F1D1A;
+  --texte-doux: #57534C;
+  --discret: #6B675F;
+  --ligne: rgba(31, 29, 26, .11);
+  --filet: 1px solid var(--ligne);
+}
+.splash { background: var(--bois); }
+
+/* en-tête : des icônes simples, sans pastilles */
+.icone-btn, .langue-btn { background: transparent; box-shadow: none; }
+.icone-btn:hover, .langue-btn:hover { background: var(--brun-2); }
+
+/* accueil : une carte blanche, deux boutons, une liste simple */
+.hero { background: var(--brun); color: var(--titre); border: var(--filet); box-shadow: none; border-radius: 22px; }
+.hero h1 { color: var(--titre); }
+.hero p { color: var(--texte-doux); }
+.hero-actions .clair { background: var(--bois); color: #fff; }
+.hero-actions .clair:hover { background: var(--bois-fonce); }
+.hero-actions .verre { background: var(--brun-2); color: var(--titre); }
+.hero-actions .verre:hover { background: var(--brun-3); }
+.rubrique { font-size: 15px; font-weight: 700; color: var(--texte-doux); }
+.idees { gap: 8px; }
+.idees button,
+.idees button:nth-child(4n+1), .idees button:nth-child(4n+2), .idees button:nth-child(4n+3), .idees button:nth-child(4n+4) {
+  background: var(--brun); color: var(--titre); border: var(--filet); box-shadow: none; border-radius: 18px; min-height: 0;
+}
+.idees button:hover { background: #F6F5F2; filter: none; }
+.idees .ic { background: var(--brun-2); color: var(--bois); border-radius: 12px; }
+.idees small { color: var(--texte-doux); opacity: 1; }
+.conseil-jour { background: var(--brun); border: var(--filet); border-radius: 22px; }
+.conseil-jour b, .conseil-jour p, .conseil-jour small { color: var(--titre); }
+.conseil-jour small { color: var(--texte-doux); }
+.conseil-jour .ampoule { background: var(--brun-2); color: var(--bois); }
+.suggestions button, .histo.court li, .histo li { box-shadow: none; border: var(--filet); }
+.catalogue button,
+.catalogue button:nth-child(4n+1), .catalogue button:nth-child(4n+2), .catalogue button:nth-child(4n+3), .catalogue button:nth-child(4n+4) {
+  background: var(--brun); color: var(--titre); border: var(--filet); min-height: 0; border-radius: 18px;
+}
+.catalogue button span { color: var(--texte-doux); opacity: 1; }
+.catalogue button:hover { background: #F6F5F2; filter: none; }
+
+/* discussion : ma bulle en gris clair, celle de KORA sans fond ; une seule couleur pour agir */
+.msg-moi { background: var(--brun-2); color: var(--titre); border-radius: 20px 20px 6px 20px; }
+.msg-moi .petit { color: var(--texte-doux); }
+.puces button { background: var(--brun); color: var(--titre); box-shadow: inset 0 0 0 1px var(--brun-3); }
+.puces button:hover { background: var(--brun-2); color: var(--titre); }
+.actions button { background: var(--bois); }
+.actions button:hover { background: var(--bois-fonce); }
+.actions button.discret { color: var(--titre); box-shadow: inset 0 0 0 1px var(--brun-3); }
+.verdict { border: var(--filet); box-shadow: none; border-radius: 22px; }
+.carte-appel { box-shadow: inset 0 0 0 1px var(--brun-3); }
+
+/* barre de saisie : blanche, filet fin, l'accent seulement au focus */
+.barre-chat { background: var(--brun); box-shadow: inset 0 0 0 1px var(--brun-3); }
+.barre-chat:focus-within { box-shadow: inset 0 0 0 1.5px var(--bois); }
+.envoyer:disabled { background: var(--brun-2); color: var(--discret); }
+
+/* navigation du bas : plate, un filet en haut */
+body.s-chat .nav-bas { border-radius: 0; box-shadow: none; border-top: var(--filet); background: var(--noir); }
+.nav-bas .fab { width: 56px; height: 56px; min-width: 56px; margin-top: -30px; border: 4px solid var(--noir); box-shadow: none; }
+@media (min-width: 1100px) {
+  body.s-chat .nav-bas { border-top: 0; border-right: var(--filet); border-radius: 0; }
+  .nav-bas .fab { width: auto; height: 48px; margin: 0 0 14px; border: 0; }
+}
+
+/* menu, feuilles, cartes d'aide : mêmes surfaces */
+.tiroir { border-radius: 22px 0 0 22px; }
+.nav-item svg { background: var(--brun-2); box-shadow: none; }
+.nav-item:hover, .nav-item[aria-current="page"] { background: var(--brun-2); }
+.aide-carte { background: var(--brun); border: var(--filet); color: var(--titre); }
+.aide-carte p { color: var(--texte-doux); }
+.feuille { border-radius: 22px 22px 0 0; }
+.principal { box-shadow: none; }
+.clavier-fon button { box-shadow: inset 0 0 0 1px var(--brun-3); }
+.carte-nc { box-shadow: 0 20px 50px -24px rgba(31, 29, 26, .45); }
