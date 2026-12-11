@@ -41,3 +41,16 @@ def test_mise_a_jour_appli_sans_blocage():
     """Mise à jour de l'appli Android : téléchargement repris tout seul, installation sans rien demander
     quand Android le permet, bouton jamais caché par la mascotte, aucun « Réessaie » (tests/maj_appli.mjs)."""
     node(os.path.join("tests", "maj_appli.mjs"), playwright=True)
+
+
+def test_connexion_et_modele_non_conversationnel():
+    """Connexion réelle (sonde, pas seulement navigator.onLine) affichée, et carte « modèle non conversationnel »."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js absent")
+    if subprocess.run([node, "-e", "require('playwright')"], capture_output=True, cwd=RACINE).returncode:
+        pytest.skip("Playwright absent (npm install -g playwright)")
+    r = subprocess.run([node, os.path.join("tests", "connexion_non_conv.mjs")], capture_output=True, text=True,
+                       cwd=RACINE, timeout=600)
+    print(r.stdout)
+    assert r.returncode == 0, r.stdout + r.stderr

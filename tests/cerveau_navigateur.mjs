@@ -111,7 +111,8 @@ const retire = await page.evaluate(async () => {
 })
 verifier(retire.cerveau === null && retire.cles === 0, "retirer le cerveau : place libérée, KORA-lite seul")
 
-verifier(exterieur.length === 0, `aucune requête vers l'extérieur (${exterieur.length}${exterieur.length ? " : " + exterieur.slice(0, 3).join(", ") : ""})`)
+const horsSonde = exterieur.filter((u) => !/huggingface\.co\/favicon\.ico/.test(u)) // la sonde de connexion n'envoie aucune donnée
+verifier(horsSonde.length === 0, `aucune requête vers l'extérieur (${horsSonde.length}${horsSonde.length ? " : " + horsSonde.slice(0, 3).join(", ") : ""})`)
 verifier(erreurs.length === 0, `aucune erreur JavaScript${erreurs.length ? " : " + erreurs.join(" | ") : ""}`)
 await navigateur.close()
 serveur.close()

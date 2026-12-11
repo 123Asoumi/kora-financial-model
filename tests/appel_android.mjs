@@ -28,6 +28,8 @@ const ORIGINE = `http://127.0.0.1:${serveur.address().port}`
 const navigateur = await chromium.launch()
 const contexte = await navigateur.newContext({ viewport: { width: 400, height: 820 }, serviceWorkers: "block" })
 const exterieur = []
+// la sonde de connexion (favicon de Hugging Face, sans aucune donnée) n'envoie rien : on la met de côté
+const SONDE = /huggingface\.co\/favicon\.ico/
 await contexte.route((url) => !url.href.startsWith(ORIGINE), (route) => { exterieur.push(route.request().url()); route.abort("internetdisconnected") })
 
 // Le faux Android : il doit exister AVANT que capacitor-core.js se charge
@@ -111,10 +113,10 @@ verifier(/donnez-moi ce code/.test(await page.locator("details.transcription p")
 const journal = await page.evaluate(() => window.__journal)
 verifier(journal.includes("VoixKora.demarrerEcouteAppel") && journal.includes("VoixKora.finirEcouteAppel"), "l'oreille du téléphone a été utilisée")
 verifier(!(await page.evaluate(() => /Je transcris l'appel/.test(document.body.innerText))), "aucune transcription par le serveur")
-const versLeServeur = exterieur.filter((u) => /hf\.space|huggingface|gradio|jsdelivr/.test(u))
+const versLeServeur = exterieur.filter((u) => !SONDE.test(u) && /hf\.space|huggingface|gradio|jsdelivr/.test(u))
 verifier(versLeServeur.length === 0, `aucune requête vers le service en ligne (${versLeServeur.length})`)
 // seules restent les polices de la page (déjà là avant, leur échec ne gêne rien)
-const autres = exterieur.filter((u) => !/fonts\.(googleapis|gstatic)\.com/.test(u))
+const autres = exterieur.filter((u) => !SONDE.test(u) && !/fonts\.(googleapis|gstatic)\.com/.test(u))
 verifier(autres.length === 0, `aucune autre requête extérieure${autres.length ? ` : ${autres.join(", ")}` : ""}`)
 verifier(erreurs.length === 0, `aucune erreur JavaScript${erreurs.length ? ` : ${erreurs.join(" | ")}` : ""}`)
 

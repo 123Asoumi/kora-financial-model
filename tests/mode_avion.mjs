@@ -74,7 +74,7 @@ async function demander(question) {
     }, avant, { timeout: 15000 }).catch(() => {})
     return page.evaluate((n) => [...document.querySelectorAll(".msg-kora")].slice(n).map((x) => x.innerText).join(" "), avant)
 }
-const versLeSpace = () => exterieur.filter((u) => /gradio|hf\.space|huggingface/.test(u)).length
+const versLeSpace = () => exterieur.filter((u) => !/huggingface\.co\/favicon\.ico/.test(u) && /gradio|hf\.space|huggingface/.test(u)).length
 
 // 1 bis. avec internet : les questions qui ont une fiche (lot 2) ne passent jamais par le serveur
 await page.reload()
@@ -86,11 +86,13 @@ const QUESTIONS = [
 ]
 for (const [q, attendu] of QUESTIONS) verifier(attendu.test(await demander(q)), `en ligne, fiche sans serveur : « ${q.slice(0, 40)}… »`)
 verifier(versLeSpace() === 0, `en ligne : aucun appel au Space pour ces questions (${versLeSpace()})`)
-// témoin : une question qu'aucune fiche ne couvre essaie bien l'assistant en ligne (le compteur marche)…
+// témoin : une question qu'aucune fiche ne couvre n'ouvre pas de discussion libre : KORA-lite n'est pas
+// un modèle conversationnel, il l'affiche (carte animée) et dit comment s'en servir, sans appeler le Space
 const temoin = await demander("Est-ce que tu peux me raconter une blague sur les chats ?")
-verifier(versLeSpace() > 0, `témoin : une question sans fiche essaie l'assistant en ligne (${versLeSpace()} requête(s))`)
-// … et, le Space injoignable, KORA répond quand même avec les règles d'or
-verifier(/règles d'or/.test(temoin), "témoin : Space injoignable, KORA répond quand même")
+verifier(await page.locator("#non-conv").isVisible(), "témoin : question hors sujet → carte « modèle non conversationnel »")
+verifier(/pas un modèle conversationnel/.test(temoin), "témoin : KORA explique qu'on ne discute pas avec lui")
+verifier(versLeSpace() === 0, `témoin : aucun appel au Space (${versLeSpace()})`)
+await page.click("#non-conv .nc-compris")
 await page.click("#nouveau").catch(() => {})
 
 // 2. mode avion
