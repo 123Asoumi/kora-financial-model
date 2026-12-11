@@ -4,7 +4,7 @@ Une seule version pour tout le projet : celle de `package.json`. L'application w
 
 Pour publier une nouvelle version : changer le numéro dans `package.json`, `desktop/package.json`, `web/kora_lite.json`, `web/sw.js` et `web/index.html`, puis lancer `python lite/empreinte_modele.py` (le test indique ce qui manque), ajouter une section ici, puis envoyer sur `main`. Le workflow GitHub **« Publier une version »** se lance tout seul et crée la version GitHub avec l'APK Android signée et l'installateur Windows. Les téléphones la proposent ensuite à la mise à jour.
 
-## [Non publié]
+## [1.0.16] — 2026-12-11
 
 ### La connexion est vraiment détectée
 - **Bug corrigé : KORA disait « Hors ligne » alors que le téléphone était connecté.** La ligne s'affichait dès que le service en ligne (Space) ne répondait pas, ou selon `navigator.onLine`, qui se trompe souvent dans la WebView. Maintenant, KORA vérifie lui-même la connexion par une petite requête sans aucune donnée (`huggingface.co/favicon.ico`), au démarrage, au retour dans l'appli, à chaque changement de réseau, puis toutes les minutes (toutes les 15 s quand on est hors connexion).
