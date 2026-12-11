@@ -85,11 +85,15 @@ Dans le dépôt : **Settings → Secrets and variables → Actions → New repos
 
 ### Mise à jour sur les téléphones
 
-Depuis la 1.0.5, l'appli regarde à chaque ouverture (au plus toutes les 3 heures quand elle est à jour) la dernière version publiée sur GitHub. S'il y en a une plus récente, un bandeau propose **« Mettre à jour »** : l'appli télécharge l'APK, vérifie son empreinte SHA-256, puis ouvre l'installateur d'Android. On peut aussi chercher une mise à jour dans **Paramètres → Mises à jour**.
+Depuis la 1.0.5, l'appli regarde à chaque ouverture (au plus toutes les 3 heures quand elle est à jour) la dernière version publiée sur GitHub. On peut aussi chercher une mise à jour dans **Paramètres → Mises à jour**.
 
-- La première fois, Android demande d'**autoriser KORA-lite à installer des applis** : il ouvre le réglage, puis on touche encore « Mettre à jour ».
-- Android demande toujours de **confirmer** la mise à jour : une appli installée hors Play Store ne peut pas se mettre à jour en silence. Seul le Play Store le permet.
+Depuis la 1.0.15, la mise à jour ne bloque plus :
+- **Téléchargement automatique, en Wi-Fi**, par le gestionnaire de téléchargements d'Android : il reprend tout seul après une coupure de réseau et continue même si l'appli est fermée (avant, une coupure obligeait à tout recommencer, et le téléchargement abandonnait après 30 secondes sans données). Sans Wi-Fi, **« Mettre à jour »** télécharge tout de suite par les données mobiles. Si le gestionnaire d'Android est désactivé, l'appli télécharge elle-même, en reprenant là où elle s'est arrêtée (6 essais). L'empreinte SHA-256 est toujours vérifiée ; une APK déjà téléchargée n'est jamais retéléchargée.
+- **Installation sans rien demander quand Android le permet** : sur Android 12 et plus, une fois que KORA-lite a fait **une** mise à jour lui-même (il devient alors « l'installateur » de l'appli), les mises à jour suivantes s'installent toutes seules **quand on quitte l'appli**, sans aucun geste. Sinon (Android 11 ou moins, ou appli installée au départ depuis un navigateur), un bandeau propose **« Installer »** : un seul geste, puis Android demande de confirmer. C'est une règle d'Android pour les applis installées hors Play Store.
+- La première fois, Android demande d'**autoriser KORA-lite à installer des applis** : il ouvre le réglage, et la mise à jour **reprend toute seule** au retour dans l'appli.
+- Le bandeau de mise à jour passe au-dessus de la mascotte. En 1.0.14 et avant, sur l'écran d'accueil, la mascotte recouvrait le bouton « Mettre à jour ».
 - La mise à jour garde l'historique et les réglages, car elle est signée avec la même clé.
+- **Pour passer de la 1.0.14 à la 1.0.15**, c'est encore l'ancien code de la 1.0.14 qui télécharge. S'il bloque : commencer une discussion (la mascotte quitte alors le haut de l'écran) puis toucher « Mettre à jour », ou installer l'APK à la main depuis la page des versions sur GitHub, par-dessus l'ancienne (historique gardé).
 - Les téléphones en 1.0.4 ou avant doivent installer la 1.0.5 **une fois à la main**, car ces versions ne savent pas encore se mettre à jour.
 
 ### Une seule clé pour toutes les versions

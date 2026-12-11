@@ -31,7 +31,10 @@ import java.util.Locale;
  * ni reconnaissance vocale) :
  * - parler(texte) : la voix française du téléphone ; évènements « parole » (debut / fin)
  *   pour que Korachoupi bouge la bouche ;
- * - ecouter() : la dictée en français du téléphone ; évènement « ecoute » (texte partiel).
+ * - ecouter() : la dictée en français du téléphone ; évènement « ecoute » (texte partiel) ;
+ * - demarrerEcouteAppel() / finirEcouteAppel() : suivre un appel en français, sans serveur.
+ *   La reconnaissance vocale du téléphone (hors ligne de préférence) est relancée après chaque
+ *   phrase et le texte s'accumule ; évènement « appel » (texte cumulé, niveau, erreur).
  * Le fon passe par le service en ligne (voix et oreille fon), pas par ce plugin.
  */
 @CapacitorPlugin(
@@ -48,6 +51,13 @@ public class VoixKoraPlugin extends Plugin {
     private final List<PluginCall> enAttente = new ArrayList<>(); // « parler » demandé avant que le moteur soit prêt
     private SpeechRecognizer oreille;
     private PluginCall appelEcoute;
+    // suivre un appel : écoute continue, relancée après chaque phrase
+    private SpeechRecognizer oreilleAppel;
+    private boolean suiviAppel;
+    private final StringBuilder texteAppel = new StringBuilder();
+    private String partielAppel = "";
+    private int erreursDeSuite;
+    private long dernierNiveau;
 
     @Override
     public void load() {
@@ -95,7 +105,11 @@ public class VoixKoraPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         if (voix != null) voix.shutdown();
-        principal.post(() -> { if (oreille != null) oreille.destroy(); });
+        principal.post(() -> {
+            if (oreille != null) oreille.destroy();
+            suiviAppel = false;
+            if (oreilleAppel != null) oreilleAppel.destroy();
+        });
         super.handleOnDestroy();
     }
 
@@ -208,6 +222,138 @@ public class VoixKoraPlugin extends Plugin {
     public void arreterEcoute(PluginCall call) {
         principal.post(() -> { if (oreille != null) oreille.stopListening(); });
         call.resolve();
+    }
+
+    // ------------------------------------------------------------------ suivre un appel (français, sans serveur)
+    @PluginMethod
+    public void demarrerEcouteAppel(PluginCall call) {
+        if (getPermissionState("micro") != PermissionState.GRANTED) {
+            requestPermissionForAlias("micro", call, "apresMicroAppel");
+            return;
+        }
+        lancerSuiviAppel(call);
+    }
+
+    @PermissionCallback
+    private void apresMicroAppel(PluginCall call) {
+        if (getPermissionState("micro") != PermissionState.GRANTED) {
+            call.reject("Autorisation du micro refusée.", "MICRO");
+            return;
+        }
+        lancerSuiviAppel(call);
+    }
+
+    private void lancerSuiviAppel(PluginCall call) {
+        if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+            call.reject("La reconnaissance vocale du téléphone n'est pas disponible.", "ECOUTE");
+            return;
+        }
+        principal.post(() -> {
+            texteAppel.setLength(0);
+            partielAppel = "";
+            erreursDeSuite = 0;
+            suiviAppel = true;
+            ecouterUnePhrase();
+            call.resolve();
+        });
+    }
+
+    /** Une phrase : le reconnaisseur d'Android s'arrête après un silence, on le relance aussitôt. */
+    private void ecouterUnePhrase() {
+        if (!suiviAppel) return;
+        if (oreilleAppel != null) oreilleAppel.destroy();
+        oreilleAppel = SpeechRecognizer.createSpeechRecognizer(getContext());
+        oreilleAppel.setRecognitionListener(new EcouteAppel());
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true) // pack français hors ligne, s'il est installé
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L);
+        oreilleAppel.startListening(intent);
+    }
+
+    private void evenementAppel(String etat, String detail) {
+        JSObject d = new JSObject();
+        d.put("etat", etat);
+        d.put("texte", (texteAppel + " " + partielAppel).trim());
+        if (detail != null) d.put("detail", detail);
+        notifyListeners("appel", d);
+    }
+
+    @PluginMethod
+    public void finirEcouteAppel(PluginCall call) {
+        principal.post(() -> {
+            suiviAppel = false;
+            if (oreilleAppel != null) { oreilleAppel.destroy(); oreilleAppel = null; }
+            // la dernière phrase, coupée par la fin de l'appel : on garde ce qui a été entendu
+            if (!partielAppel.isEmpty()) { texteAppel.append(' ').append(partielAppel); partielAppel = ""; }
+            JSObject r = new JSObject();
+            r.put("texte", texteAppel.toString().trim());
+            call.resolve(r);
+        });
+    }
+
+    private class EcouteAppel implements RecognitionListener {
+        private String premier(Bundle b) {
+            ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            return l == null || l.isEmpty() ? "" : l.get(0);
+        }
+        @Override public void onReadyForSpeech(Bundle p) { }
+        @Override public void onBeginningOfSpeech() { }
+        @Override public void onRmsChanged(float db) {
+            long t = System.currentTimeMillis();
+            if (t - dernierNiveau < 150) return;
+            dernierNiveau = t;
+            JSObject d = new JSObject();
+            d.put("etat", "niveau");
+            d.put("niveau", Math.max(0f, Math.min(1f, (db + 2f) / 12f))); // environ -2 à 10 dB
+            notifyListeners("appel", d);
+        }
+        @Override public void onBufferReceived(byte[] b) { }
+        @Override public void onEndOfSpeech() { }
+        @Override public void onEvent(int t, Bundle p) { }
+        @Override public void onPartialResults(Bundle b) {
+            if (!suiviAppel) return;
+            partielAppel = premier(b);
+            evenementAppel("texte", null);
+        }
+        @Override public void onResults(Bundle b) {
+            if (!suiviAppel) return;
+            String phrase = premier(b);
+            if (phrase.isEmpty()) phrase = partielAppel;
+            if (!phrase.isEmpty()) texteAppel.append(' ').append(phrase);
+            partielAppel = "";
+            erreursDeSuite = 0;
+            evenementAppel("texte", null);
+            principal.post(VoixKoraPlugin.this::ecouterUnePhrase);
+        }
+        @Override public void onError(int code) {
+            if (!suiviAppel) return;
+            if (!partielAppel.isEmpty()) { texteAppel.append(' ').append(partielAppel); partielAppel = ""; }
+            // silence ou rien compris : normal pendant un appel, on relance
+            if (code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                erreursDeSuite = 0;
+                principal.post(VoixKoraPlugin.this::ecouterUnePhrase);
+                return;
+            }
+            // occupé (le micro est pris un instant) : on réessaie un peu plus tard, quelques fois
+            erreursDeSuite++;
+            if (erreursDeSuite <= 3 && (code == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || code == SpeechRecognizer.ERROR_CLIENT)) {
+                principal.postDelayed(VoixKoraPlugin.this::ecouterUnePhrase, 600);
+                return;
+            }
+            // micro coupé pendant l'appel (ERROR_AUDIO), pack français hors ligne absent (codes 12, 13), réseau…
+            String raison = code == SpeechRecognizer.ERROR_AUDIO ? "le téléphone coupe le micro pendant l'appel"
+                    : code == 12 || code == 13 ? "le français hors ligne n'est pas installé sur ce téléphone"
+                    : code == SpeechRecognizer.ERROR_NETWORK || code == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ? "la reconnaissance vocale demande internet sur ce téléphone"
+                    : code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "le micro n'est pas autorisé"
+                    : "la reconnaissance vocale s'est arrêtée (code " + code + ")";
+            suiviAppel = false;
+            evenementAppel("echec", raison);
+        }
     }
 
     private class Ecoute implements RecognitionListener {

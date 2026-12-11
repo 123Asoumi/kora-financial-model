@@ -1,0 +1,104 @@
+{
+ "protocole": "validation croisée groupée 5 plis (comme lite/entrainer_kora_lite.py), vrais messages poids 5 ; professeur et élève refaits dans chaque pli, jugés sur le pli de test jamais vu",
+ "essai": false,
+ "appareil": "Tesla T4",
+ "professeur": "Davlan/afro-xlmr-large-76L",
+ "epoques_professeur": 3,
+ "epoques_eleve": 4,
+ "minutes_par_pli_professeur_eleve": [
+  [
+   5.9,
+   1.8
+  ],
+  [
+   5.8,
+   1.8
+  ],
+  [
+   5.8,
+   1.8
+  ],
+  [
+   5.9,
+   1.8
+  ],
+  [
+   5.8,
+   1.8
+  ]
+ ],
+ "taille_onnx_int8_mo": 33.8,
+ "temps_par_message_ms_1_coeur": {
+  "median": 17.3,
+  "p95": 28.5
+ },
+ "vrais_messages": {
+  "kora_lite": {
+   "auc": 0.9653,
+   "auc_fr": 0.9438,
+   "auc_en": 0.9385,
+   "seuil_0.5": {
+    "detection": 0.908,
+    "fausses_alertes": 0.0611
+   },
+   "seuil_0.7": {
+    "detection": 0.7241,
+    "fausses_alertes": 0.0167
+   }
+  },
+  "professeur_afroxlmr_large": {
+   "auc": 0.942,
+   "auc_fr": 0.9083,
+   "auc_en": 0.881,
+   "seuil_0.5": {
+    "detection": 0.8391,
+    "fausses_alertes": 0.0611
+   },
+   "seuil_0.7": {
+    "detection": 0.8391,
+    "fausses_alertes": 0.0556
+   }
+  },
+  "eleve_fp32": {
+   "auc": 0.9467,
+   "auc_fr": 0.9137,
+   "auc_en": 0.9054,
+   "seuil_0.5": {
+    "detection": 0.8506,
+    "fausses_alertes": 0.0556
+   },
+   "seuil_0.7": {
+    "detection": 0.8506,
+    "fausses_alertes": 0.05
+   }
+  },
+  "eleve_int8": {
+   "auc": 0.9452,
+   "auc_fr": 0.8798,
+   "auc_en": 0.9215,
+   "seuil_0.5": {
+    "detection": 0.8046,
+    "fausses_alertes": 0.0667
+   },
+   "seuil_0.7": {
+    "detection": 0.8046,
+    "fausses_alertes": 0.0444
+   }
+  },
+  "moyenne_eleve_int8_et_kora_lite": {
+   "auc": 0.9611,
+   "auc_fr": 0.9276,
+   "auc_en": 0.9331,
+   "seuil_0.5": {
+    "detection": 0.8161,
+    "fausses_alertes": 0.05
+   },
+   "seuil_0.7": {
+    "detection": 0.8046,
+    "fausses_alertes": 0.0222
+   }
+  }
+ },
+ "eleve_bat_kora_lite": false,
+ "moyenne_bat_kora_lite": false
+}

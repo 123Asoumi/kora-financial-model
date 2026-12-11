@@ -22,10 +22,10 @@ KORA vérifie un **SMS**, un **message WhatsApp** ou une **capture d'écran** (e
 | Application Windows | `desktop/` : la même application dans une fenêtre Electron, avec la bulle flottante ([BUREAU.md](BUREAU.md)) |
 | Application Android | `android/` : la même application emballée avec Capacitor, avec la bulle flottante et le partage vers KORA ; APK signée publiée par `.github/workflows/publier.yml` ([ANDROID.md](ANDROID.md)) |
 | Service fon et assistant | `space/` : Space Hugging Face (ZeroGPU) pour la traduction fon ⇄ français et la discussion avec KORA |
-| Prototype GPU | `notebooks/` : 5 notebooks Colab (données, cerveau AfroXLMR, reconnaissance vocale fon, démo vocale, entraînement de la reconnaissance vocale fon sur J'aime Ma Langue) |
+| Prototype GPU | `notebooks/` : 6 notebooks Colab (données, cerveau AfroXLMR, reconnaissance vocale fon, démo vocale, entraînement de la reconnaissance vocale fon sur J'aime Ma Langue, professeur du cerveau renforcé) |
 | Résultats et comparaison avec une référence | `resultats/` et ci-dessous |
 | Reproductibilité | `python data/externes/preparer.py` puis `python lite/entrainer_kora_lite.py` recalculent les métriques et le modèle de l'application en moins d'une minute sur CPU |
-| Tests | `python -m pytest tests/` vérifie que l'application donne exactement les mêmes résultats que Python, et que la version est la même partout |
+| Tests | `python -m pytest tests/` vérifie que l'application donne exactement les mêmes résultats que Python, que la version est la même partout, et qu'en mode avion elle donne toujours verdict, raisons et conseil (`tests/mode_avion.mjs`, Playwright) |
 
 ## L'application (`web/`)
 
@@ -33,7 +33,8 @@ KORA vérifie un **SMS**, un **message WhatsApp** ou une **capture d'écran** (e
 - **Contexte de l'expéditeur** : KORA pose quelques questions (nom officiel ou numéro ordinaire, SMS ou WhatsApp, peut-on répondre, premier contact) et ajuste son avis. Chaque indice est affiché.
 - **Captures d'écran** : lecture du texte dans le téléphone (Tesseract.js), y compris via « Partager → KORA » depuis une autre appli.
 - **Fon écrit** : si l'utilisateur écrit en fon, le message est traduit en français pour l'analyse, puis KORA répond en fon (service `space/`). Traductions humaines possibles dans `web/fon.json`.
-- **Assistant** : on peut poser des questions libres (« j'ai déjà payé, je fais quoi ? »). L'assistant (Qwen3, open source) explique le verdict de KORA-lite, il ne le remplace jamais.
+- **Assistant** : on peut poser des questions libres (« j'ai déjà payé, je fais quoi ? », « mon compte est bloqué », « comment signaler »). Les questions courantes reçoivent une **fiche écrite à la main, choisie dans le téléphone** (`web/reponses.js`, n-grammes de caractères comme KORA-lite), sans serveur. Seules les questions sans fiche vont à l'assistant en ligne (Qwen3, open source), désactivable avec `ASSISTANT_EN_LIGNE` dans `web/config.js`. Le verdict reste toujours celui de KORA-lite.
+- **100 % téléphone, même en mode avion** : verdict, raisons, conseil, lecture des captures et réponses aux questions courantes tournent dans le téléphone, sans réseau ni serveur. Sans internet (ou si le service en ligne ne répond pas), une ligne discrète l'indique : « Fon et assistant disponibles avec internet ». Laisser `SPACE_FON` vide dans `web/config.js` donne ce même mode sans aucun appel au serveur.
 - **Et aussi** : « J'ai déjà payé » (étapes d'urgence), catalogue des arnaques courantes, conseil du jour, historique gardé sur le téléphone, texte plus grand, moins d'animations, **Korachoupi**, la mascotte 3D qui réagit (`web/mascotte/korachoupi.html`), installable et utilisable hors ligne.
 
 ## Architecture
@@ -50,12 +51,12 @@ Message en fon  → traduction en français (Space) ─────────�
 - **5 catégories** : message normal, demande de code secret (faux agent), faux dépôt et renvoi d'argent, faux gain et **fausse offre de crédit**, faux blocage de compte et lien piégé.
 - **Explications vérifiables** : la décision vient du modèle ; les raisons affichées viennent de règles transparentes (`kora_lib.SIGNAUX`). Elles n'inventent jamais de raison.
 - **Deux tailles de modèle** :
-  - **KORA-lite** : n-grammes de caractères et régression logistique, 964 Ko, **tourne hors ligne dans le téléphone**. C'est le modèle de l'application ;
+  - **KORA-lite** : n-grammes de caractères et régression logistique, 472 Ko (10 000 n-grammes gardés), **tourne hors ligne dans le téléphone**, mis à jour chaque semaine en Wi-Fi sans changer d'appli (empreinte SHA-256 vérifiée, retour automatique à l'ancien modèle en cas de problème). C'est le modèle de l'application ;
   - **KORA AfroXLMR** : `Davlan/afro-xlmr-large-76L` affiné sur GPU (connaît le fon et le français), dans les notebooks.
 - **KORA parle et écoute** (depuis la 1.0.4) :
   - **Voix** : bouton haut-parleur sous chaque réponse, et réglage « KORA parle ». En français, c'est la voix du téléphone ; en fon, celle du service en ligne (`facebook/mms-tts-fon`). La bouche de Korachoupi bouge pendant qu'il parle.
   - **Micro** : en français, la dictée du téléphone ; en fon, un vocal transcrit par l'oreille fon du service (`Professor/mms-300m-fongbe`), puis traduit et analysé.
-  - **Suivre un appel** (depuis la 1.0.9, bulle ou menu de la mascotte) : KORA écoute un appel en haut-parleur et s'arrête à la fin de l'appel. Il le transcrit (`openai/whisper-small` en français, l'oreille fon en fon), pose trois questions de contexte (qui, quelle demande, une capture), puis dit son verdict à voix haute. Si le téléphone lui coupe le micro, il demande de raconter l'appel.
+  - **Suivre un appel** (depuis la 1.0.9, bulle ou menu de la mascotte) : KORA écoute un appel en haut-parleur et s'arrête à la fin de l'appel. En français, dans l'appli Android, **c'est le téléphone qui transcrit, sans serveur** : sa reconnaissance vocale (pack français hors ligne s'il est installé) écoute en continu et le texte s'affiche pendant l'appel (depuis la 1.0.15). Dans un navigateur, ou en fon, l'enregistrement est transcrit par le service en ligne (`openai/whisper-small` en français, l'oreille fon en fon). KORA pose trois questions de contexte (qui, quelle demande, une capture), puis dit son verdict à voix haute. Si le téléphone lui coupe le micro, il demande de raconter l'appel.
   - **Limite** : l'oreille fon se trompe sur un mot sur deux avec des voix de téléphone (mesure ci-dessous). Le texte reconnu et sa traduction s'affichent, pour qu'on voie ce que KORA a compris. L'entraînement sur J'aime Ma Langue (notebooks 3 à 5, GPU) doit l'améliorer.
 
 ## Résultats
@@ -72,14 +73,16 @@ Message en fon  → traduction en français (Space) ─────────�
 
 | Seuil de risque | Arnaques détectées | Fausses alertes |
 |---|---|---|
-| ≥ 50 % (« suspect ») | **89,7 %** | 6,1 % |
-| ≥ 70 % (« arnaque probable ») | **71,3 %** | **1,1 %** |
+| ≥ 50 % (« suspect ») | **90,8 %** | 6,1 % |
+| ≥ 70 % (« arnaque probable ») | **72,4 %** | **1,7 %** |
 
-AUC arnaque / normal : **0,964** (français seul : 0,944 ; anglais seul : 0,934).
+AUC arnaque / normal : **0,965** (français seul : 0,944 ; anglais seul : 0,939).
 
-Sur les messages synthétiques : 98,5 % détectées pour 12,8 % de fausses alertes au seuil 50 %, 86,6 % pour 3,2 % au seuil 70 % ; AUC 0,988.
+Sur les messages synthétiques : 98,0 % détectées pour 18,8 % de fausses alertes au seuil 50 %, 87,3 % pour 4,0 % au seuil 70 % ; AUC 0,983.
 
-**Sur les vrais messages, KORA-lite repère 3 fois plus d'arnaques que les règles seules (89,7 % contre 31,0 %) avec 3,5 fois moins de fausses alertes (6,1 % contre 21,7 %).** Détails : `resultats/kora_lite_validation_croisee.json`.
+Ces chiffres sont ceux du modèle livré (1.0.15), élagué à 10 000 n-grammes et arrondi à 3 décimales. Avant l'élagage (18 262 n-grammes, 965 Ko) : sur les vrais messages, 89,7 % / 6,1 % au seuil 50 %, 71,3 % / 1,1 % au seuil 70 %, AUC 0,964 ; sur les synthétiques, 12,8 % de fausses alertes au seuil 50 % et AUC 0,988. L'élagage améliore un peu les vrais messages mais augmente les fausses alertes sur les messages synthétiques (voir CHANGELOG 1.0.15).
+
+**Sur les vrais messages, KORA-lite repère 3 fois plus d'arnaques que les règles seules (90,8 % contre 31,0 %) avec 3,5 fois moins de fausses alertes (6,1 % contre 21,7 %).** Détails : `resultats/kora_lite_validation_croisee.json`.
 
 ### Quelles données font progresser KORA ?
 
@@ -103,6 +106,17 @@ Le sondage [Mobile Money Phone Scam Survey](https://www.kaggle.com/datasets/togb
 
 `python lite/evaluer_oreille_fon.py` (même protocole que le notebook 3) : le modèle `Professor/mms-300m-fongbe`, **sans adaptation**, transcrit 300 enregistrements de J'aime Ma Langue (40 minutes, 91 voix, enregistrées au téléphone). Il se trompe sur **un mot sur deux** (WER 53,7 %) et sur **un caractère sur cinq** (CER 20,1 %), sans compter les tons, qu'il n'écrit presque jamais. C'est loin des 9,48 % annoncés sur ALFFA, un corpus enregistré en studio : sur des voix de téléphone, l'oreille fon n'est pas encore assez fiable pour juger un vocal. C'est ce que doit améliorer l'entraînement sur J'aime Ma Langue (notebook 5, GPU), **pas encore lancé**. Elle est dans l'application depuis la 1.0.4 (bouton micro en mode fon), avec cette limite affichée : le texte reconnu est toujours montré à l'utilisateur.
 
+### Cerveau renforcé (lot 4) : mesuré, non adopté
+Un petit modèle neuronal (`afro-xlmr-mini` distillé depuis `afro-xlmr-large-76L`, ONNX int8 33,8 Mo, ~10 ms par message sur 1 cœur) peut être téléchargé à la demande par l'appli (`web/cerveau-fort.js`). Il n'est **pas activé** : il ne bat pas KORA-lite sur les vrais messages.
+
+| Protocole (267 vrais messages) | KORA-lite | Élève | Moyenne des deux | Source |
+|---|---|---|---|---|
+| Sans vrais messages à l'entraînement (professeur : 0,473) | **0,726** | 0,628 | 0,688 | `resultats/distillation_mesure.json` |
+| Validation croisée groupée 5 plis, vrais messages poids 5 | **0,965** | 0,906 | 0,963 | `resultats/distillation_cv.json` |
+| Idem, professeur AfroXLMR-large affiné sur GPU T4 dans chaque pli (professeur : 0,942) | **0,965** | 0,945 | 0,961 | `resultats/distillation_cv_professeur.json` |
+
+Sur processeur, le professeur apprenait par cœur les messages synthétiques. **Sur GPU (11 décembre 2026, `notebooks/06_professeur_gpu.ipynb`, Colab T4, 5 plis, ≈ 8 min par pli)**, le professeur atteint 0,942 et aide l'élève (0,945 en int8 contre 0,906 sans professeur), mais l'élève reste derrière KORA-lite (0,965), même en moyenne avec lui (0,961). Règle du plan : l'élève n'est pas adopté, aucun paquet n'est fabriqué et `CERVEAU_FORT_EN_LIGNE` reste vide. La chaîne (`lite/distillation/`) pourra être relancée avec des vrais messages du Bénin.
+
 ### Comparaison avec la référence simple et avec le modèle GPU
 | Modèle | Détection | Fausses alertes | Source |
 |---|---|---|---|
@@ -118,7 +132,7 @@ Tous les chiffres KORA-lite et « règles seules » sont recalculés par `python
 - Les **vrais messages** viennent du **Cameroun** et sont peu nombreux (267, dont 81 en français et 22 messages normaux en français) : les chiffres en français ont une marge d'erreur importante. Il faut maintenant des **vrais messages du Bénin**, en français et en fon (`data/vrais_messages_MODELE.csv` donne le format).
 - Les règles d'explication (`kora_lib.SIGNAUX`) sont écrites pour le français : sur un message en anglais, le modèle détecte l'arnaque mais les raisons affichées peuvent manquer.
 - KORA analyse le **contenu** : un faux SMS identique au vrai ne se distingue que par l'**expéditeur**. Les questions sur l'expéditeur aident, mais une vraie vérification demande une intégration opérateur (pilote).
-- Le fon passe par une **traduction automatique** de qualité moyenne, sous licence non commerciale (démonstration). `web/fon.json` permet d'y substituer des traductions humaines.
+- Le fon passe par une **traduction automatique** de qualité moyenne, sous licence non commerciale (démonstration). `web/fon.json` permet d'y substituer des traductions humaines : une phrase traduite par une personne est dite en fon **même sans réseau ni serveur**. Les 89 phrases fixes (verdicts, raisons, conseils, questions, fiches de l'assistant) y sont listées, **aucune n'est encore traduite**. Pour les traducteurs : `node outils/phrases_fon.mjs` écrit `data/fon_a_traduire.csv` (à ouvrir dans un tableur, colonne « fon »), puis `node outils/phrases_fon.mjs --importer data/fon_a_traduire.csv` les reprend.
 - L'assistant de discussion est une IA générative : il peut se tromper. Il n'a pas la main sur le verdict.
 - KORA est une **aide à la vigilance**, pas une garantie.
 
@@ -142,10 +156,10 @@ cd web && python -m http.server 8000          # application sur http://localhost
 ```
 Application Android : voir [ANDROID.md](ANDROID.md).
 
-Partie GPU : ouvrir les notebooks dans Google Colab (GPU T4), dans l'ordre 01 → 02 → 03 → 05 → 04.
+Partie GPU : ouvrir les notebooks dans Google Colab (GPU T4), dans l'ordre 01 → 02 → 03 → 05 → 04. Le notebook 06 (professeur du cerveau renforcé) est indépendant : il clone le dépôt et range son travail dans Google Drive.
 
 ## Licences des briques
-`afro-xlmr-large-76L` (MIT), `whisper-small` (MIT), `wav2vec2-xls-r-300m` (Apache 2.0), `Qwen3-4B-Instruct-2507` (Apache 2.0), J'aime Ma Langue (CC-BY-SA-4.0), stop-arnaque-237 (CC-BY-4.0), `mms-300m-fongbe`, NLLB-200 et `nllb-fongbe-french-translation` (CC-BY-NC, démonstration uniquement), Tesseract.js (Apache 2.0), three.js (MIT), Capacitor (MIT). Détails : `MODELES.md`.
+`afro-xlmr-large-76L` (MIT), `whisper-small` (MIT), `wav2vec2-xls-r-300m` (Apache 2.0), `Qwen3-4B-Instruct-2507` (Apache 2.0), J'aime Ma Langue (CC-BY-SA-4.0), stop-arnaque-237 (CC-BY-4.0), `mms-300m-fongbe`, `mms-tts-fon` (voix fon), NLLB-200 et `nllb-fongbe-french-translation` (CC-BY-NC, démonstration uniquement : **jamais dans une version vendue**, même dans le téléphone ; ils restent dans le service en ligne en attendant des modèles sous licence permissive ou entraînés par l'équipe), `afro-xlmr-mini` (MIT, cerveau renforcé, non activé), Transformers.js (Apache 2.0), onnxruntime-web (MIT), Tesseract.js (Apache 2.0), three.js (MIT), Capacitor (MIT). Détails : `MODELES.md`.
 
 ## Équipe
 Équipe KORA : 2 développeurs, 2 profils finance.

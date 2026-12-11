@@ -81,9 +81,31 @@ export async function chercherMiseAJour() {
     return { aJour: false, version, nouvelle: v.tag_name.replace(/^v/, ""), url: apk.browser_download_url, sha256, taille: apk.size, notes: v.body || "" }
 }
 
-export async function installerMiseAJour(maj, surProgres) {
-    const ecoute = await MiseAJour.addListener("progres", ({ pourcent }) => surProgres?.(pourcent))
-    try { await MiseAJour.installer({ url: maj.url, sha256: maj.sha256 }) } finally { ecoute.remove() }
+/** { pret, silencieux, autorise } : la mise à jour est-elle déjà téléchargée et saine, s'installe-t-elle sans rien demander ? */
+export async function etatMiseAJour(maj) {
+    return MiseAJour.etat({ sha256: maj.sha256 })
+}
+
+/** Télécharge l'APK (gestionnaire de téléchargements d'Android, reprise après coupure). auto : en Wi-Fi seulement,
+ *  rend la main tout de suite si le téléphone attend le Wi-Fi ({ enAttente: true }). surProgres({ pourcent, etat }). */
+export async function telechargerMiseAJour(maj, { auto = false, surProgres } = {}) {
+    const ecoute = await MiseAJour.addListener("progres", (p) => surProgres?.(p))
+    try { return await MiseAJour.telecharger({ url: maj.url, sha256: maj.sha256, auto }) } finally { ecoute.remove() }
+}
+
+/** Lance l'installation de l'APK déjà téléchargée : sans rien demander quand Android le permet, sinon Android demande de confirmer. */
+export async function installerMiseAJour(maj) {
+    return MiseAJour.installer({ sha256: maj.sha256 })
+}
+
+/** Ce que dit Android de l'installation : { etat: "confirmation" | "succes" | "annulee" | "erreur", message }. */
+export function surInstallation(rappel) {
+    return MiseAJour ? MiseAJour.addListener("installation", rappel) : null
+}
+
+/** Efface les APK déjà installées. */
+export async function nettoyerMisesAJour() {
+    try { await MiseAJour?.nettoyer() } catch (_) { /* rien à effacer */ }
 }
 
 /** Un appel (téléphone ou WhatsApp) est-il en cours ? { enCours, haut } ou null hors de l'appli Android. */

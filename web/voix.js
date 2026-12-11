@@ -10,12 +10,13 @@
 // Pendant que KORA parle, Korachoupi bouge la bouche : { parle: true|false } et { niveau: 0..1 }
 // (le volume réel de la voix fon ; pour la voix française, la bouche bouge toute seule).
 import { VoixNative, estAppli, estBureau } from "./natif.js"
+import { ecouterAppelNatif } from "./appel-natif.js"
 
 const DELAI_VOIX_FON = 30000
 const DELAI_OREILLE_FON = 45000
 const DUREE_MAX = 20000 // un enregistrement fon s'arrête tout seul après 20 s
 
-export function creerVoix({ mascotte, service }) {
+export function creerVoix({ mascotte, service, serviceDispo = () => true }) {
     let jeton = 0 // chaque nouvelle parole annule la précédente
     let audio = null
     let contexte = null
@@ -98,18 +99,25 @@ export function creerVoix({ mascotte, service }) {
             } catch (e) {
                 console.warn("KORA : voix du téléphone indisponible, voix du service en ligne", e?.message || e)
                 if (moi !== jeton) return
-                return parlerService("/parler_fr", "texte", texte, moi)
+                return secoursFr(texte, moi)
             }
         }
         const v = await voixNavigateur()
         if (moi !== jeton) return
-        if (!v) return parlerService("/parler_fr", "texte", texte, moi)
+        if (!v) return secoursFr(texte, moi)
         try {
             await parlerNavigateur(texte, v, moi)
         } catch (e) {
             console.warn("KORA : voix du navigateur en panne, voix du service en ligne", e?.message || e)
-            if (moi === jeton) return parlerService("/parler_fr", "texte", texte, moi)
+            if (moi === jeton) return secoursFr(texte, moi)
         }
+    }
+
+    /** La voix française de secours du service en ligne : facultative. Sans service (hors ligne,
+     *  service désactivé ou en panne), KORA n'attend rien : le texte reste affiché à l'écran. */
+    async function secoursFr(texte, moi) {
+        if (!serviceDispo()) throw new Error("pas de voix française sur ce téléphone (le texte reste affiché)")
+        return parlerService("/parler_fr", "texte", texte, moi)
     }
 
     async function parlerNavigateur(texte, v, moi) {
@@ -300,6 +308,14 @@ export function creerVoix({ mascotte, service }) {
         return { fin: fin.finally(() => clearTimeout(minuterie)), arreter: () => { if (rec.state === "recording") rec.stop() } }
     }
 
+    /** Suivre un appel en français sans serveur (appli Android) : la reconnaissance vocale du téléphone. */
+    const peutEcouterAppelFr = () => !!VoixNative
+    async function ecouterAppelFr(options) {
+        arreter()
+        if (!VoixNative) throw new Error("pas de reconnaissance vocale du téléphone")
+        return ecouterAppelNatif(VoixNative, options)
+    }
+
     /** Transcrit un appel : renvoie { texte, fr, duree }. Compter environ 2 fois plus vite que l'appel. */
     async function transcrireAppel(son, langue, duree) {
         const wav = await enWavTelephone(son)
@@ -307,7 +323,7 @@ export function creerVoix({ mascotte, service }) {
         return { texte: String(r.data[0] || "").trim(), fr: String(r.data[1] || "").trim(), duree: Number(r.data[2]) || duree }
     }
 
-    return { enregistrerAppel, transcrireAppel, capacites, peutEnregistrer, parlerFr, parlerFon, arreter, ecouterFr, commencerEnregistrement, finirEnregistrement, arreterEcoute, comprendreFon, estAppli }
+    return { enregistrerAppel, transcrireAppel, peutEcouterAppelFr, ecouterAppelFr, capacites, peutEnregistrer, parlerFr, parlerFon, arreter, ecouterFr, commencerEnregistrement, finirEnregistrement, arreterEcoute, comprendreFon, estAppli }
 }
 
 /** Convertit un enregistrement (webm, ogg, mp4…) en WAV mono 16 kHz, lisible par le service sans ffmpeg. */

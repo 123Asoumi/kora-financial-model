@@ -1,9 +1,10 @@
 import { BULLES_VERDICT, creerBulles } from "./bulles.js"
-import { Kora } from "./kora-engine.js"
-import { SPACE_FON } from "./config.js"
-import { estAppli, estAndroid, estBureau, etatBulle, demarrerBulle, arreterBulle, ecouterAppli, chercherMiseAJour, installerMiseAJour, etatAppel } from "./natif.js"
+import { SPACE_FON, ASSISTANT_EN_LIGNE, MODELE_EN_LIGNE, CERVEAU_FORT_EN_LIGNE } from "./config.js"
+import { stockageCerveau, chargerCerveau, consulterCerveau, installerCerveau, retirerCerveau, probasRenforcees } from "./cerveau-fort.js"
+import { chargerModele, verifierMiseAJour, stockageNavigateur } from "./maj-modele.js"
+import { estAppli, estAndroid, estBureau, etatBulle, demarrerBulle, arreterBulle, ecouterAppli, chercherMiseAJour, etatMiseAJour, telechargerMiseAJour, installerMiseAJour, surInstallation, nettoyerMisesAJour, etatAppel } from "./natif.js"
 import { creerVoix } from "./voix.js"
-import { reponseLocale } from "./reponses.js"
+import { chercherFiche } from "./reponses.js"
 import {
     STATUTS, PH, ETAPES_URGENCE, PUCES_EXPEDITEUR, PUCES_PREMIER, PUCES_REPONDRE, PUCES_SUITE, toutesLesPhrases,
 } from "./phrases.js"
@@ -132,10 +133,23 @@ let progres = 0
 const barre = $("barre")
 const minuteur = setInterval(() => { progres += (92 - progres) * 0.09; barre.style.width = `${progres}%` }, 90)
 
-const pret = fetch("kora_lite.json")
-    .then((r) => { if (!r.ok) throw new Error(); return r.json() })
-    .then((m) => (kora = new Kora(m)))
-    .catch(() => null)
+// Le modèle : celui téléchargé par la dernière mise à jour s'il est sain, sinon le précédent,
+// sinon celui livré avec l'appli (maj-modele.js). Puis, en tâche de fond, au plus une fois par semaine
+// et en Wi-Fi : un modèle plus récent, vérifié par son empreinte SHA-256, pour le démarrage suivant.
+let stockageModele = null
+try { if (globalThis.caches && globalThis.isSecureContext) stockageModele = stockageNavigateur() } catch (_) {}
+const pret = chargerModele({ stockage: stockageModele, journal: (t) => console.warn("KORA :", t) })
+    .then(({ kora: k, modele, origine }) => {
+        kora = k
+        const info = $("modele-info")
+        if (info) info.textContent = `Modèle d'analyse ${modele.version} du ${modele.date}, ${origine === "appli" ? "livré avec l'appli" : "mis à jour par internet"}.`
+        // le cerveau renforcé (s'il a été téléchargé) démarre après l'accueil, sans le ralentir
+        if (stockageModele) setTimeout(chargerLeCerveau, 2500)
+        if (stockageModele) setTimeout(() => verifierMiseAJour({ adresse: MODELE_EN_LIGNE, versionUtilisee: modele.version,
+            categories: modele.categories, stockage: stockageModele }).then((e) => console.info("KORA : mise à jour du modèle :", e)), 8000)
+        return kora
+    })
+    .catch((e) => { console.error("KORA : modèle", e); return null })
 fetch("fon.json").then((r) => r.json()).then((j) => {
     for (const [fr, fon] of Object.entries(j.phrases || {})) if (fon && fon.trim()) fonHumain[fr] = fon.trim()
 }).catch(() => {})
@@ -221,9 +235,31 @@ function avecDelai(promesse, ms) {
     const delai = new Promise((_, non) => { minuterie = setTimeout(() => non(new Error("délai dépassé")), ms) })
     return Promise.race([promesse, delai]).finally(() => clearTimeout(minuterie))
 }
+/* ================= mode hors ligne =================
+   L'essentiel (verdict, raisons, conseil, lecture des captures, réponses écrites à la main) tourne
+   dans le téléphone. Le service en ligne (fon automatique, voix fon, assistant libre) n'est qu'un plus :
+   il est indisponible s'il est désactivé (SPACE_FON vide), sans réseau, ou s'il vient de ne pas répondre. */
+const PAUSE_APRES_PANNE = 120000
+let dernierePanne = 0
+const serviceDispo = () => !!SPACE_FON && navigator.onLine !== false && Date.now() - dernierePanne > PAUSE_APRES_PANNE
+let minuterieHorsLigne = 0
+function majHorsLigne() {
+    const ligne = $("hors-ligne")
+    if (!ligne) return
+    ligne.hidden = serviceDispo()
+    clearTimeout(minuterieHorsLigne)
+    // après une panne du service, on réessaiera : la ligne disparaît d'elle-même
+    if (SPACE_FON && navigator.onLine !== false && !ligne.hidden) minuterieHorsLigne = setTimeout(majHorsLigne, dernierePanne + PAUSE_APRES_PANNE - Date.now() + 50)
+}
+function panneDuService() { dernierePanne = Date.now(); majHorsLigne() }
+addEventListener("online", () => { dernierePanne = 0; majHorsLigne() })
+addEventListener("offline", majHorsLigne)
+majHorsLigne()
+
 async function appelerService(route, donnees, ms) {
     try {
         if (!SPACE_FON) throw new Error("fon désactivé")
+        if (navigator.onLine === false) throw new Error("hors ligne") // inutile d'attendre un délai : pas de réseau
         if (!clientFon) {
             const { Client } = await import(GRADIO)
             clientFon = await Client.connect(SPACE_FON)
@@ -231,19 +267,22 @@ async function appelerService(route, donnees, ms) {
         return await avecDelai(clientFon.predict(route, donnees), ms)
     } catch (e) {
         clientFon = null // au prochain essai, on se reconnecte
-        dernierePanne = Date.now()
+        if (!/fon désactivé/.test(String(e?.message || e))) panneDuService()
         throw e
     }
 }
-let dernierePanne = 0
 /** Traduit en fon les phrases d'une réponse, sans jamais retarder le verdict : au plus 8 s,
  *  et pas du tout si le service vient d'échouer (la réponse s'affiche alors en français). */
 async function enFonSiPossible(phrases) {
-    if (Date.now() - dernierePanne < 120000) return
-    try { await avecDelai(enFon(phrases), 8000) } catch (_) { dernierePanne = Date.now() }
+    if (!serviceDispo()) {
+        // sans le service : seulement les traductions humaines (fon.json), jamais d'attente
+        if (phrases.some((p) => p && !fonDe(p))) return
+    }
+    try { await avecDelai(enFon(phrases), 8000) } catch (_) { panneDuService() }
 }
 async function serviceFon() { // gardé pour le préchauffage : se connecter sans attendre une réponse
     if (!SPACE_FON) throw new Error("fon désactivé")
+    if (navigator.onLine === false) throw new Error("hors ligne")
     if (!clientFon) { const { Client } = await import(GRADIO); clientFon = await Client.connect(SPACE_FON) }
     return clientFon
 }
@@ -251,6 +290,7 @@ async function serviceFon() { // gardé pour le préchauffage : se connecter san
 function panneService(e) {
     const m = String(e?.message || e)
     if (/quota|runs limit|exceeded|too many/i.test(m)) return "le service en ligne de KORA est saturé (trop de demandes aujourd'hui)"
+    if (/hors ligne/i.test(m)) return "tu es hors ligne"
     if (/délai/i.test(m)) return "le service en ligne de KORA met trop de temps à répondre"
     return "le service en ligne de KORA ne répond pas pour le moment"
 }
@@ -289,15 +329,20 @@ function estQuestion(fr) {
     return t.length <= 220 && !RESSEMBLE_SMS.test(t)
 }
 let assistantEnPanne = 0
+const assistantEnLigne = () => ASSISTANT_EN_LIGNE && serviceDispo()
 async function converser(fr) {
     const corps = msgKora()
     const tape = reflechir(corps)
     piloter({ emotion: "surpris", bulle: "Je réfléchis…" })
     etat("Réfléchit…")
-    const patience = setTimeout(() => dire(corps, "Je réfléchis… La première fois, ça peut prendre jusqu'à une minute.", { classe: "doux", traduire: false }), 7000)
+    // 1. la fiche écrite à la main la plus proche (reponses.js) : dans le téléphone, aucun appel au serveur
+    const fiche = chercherFiche(fr)
+    // 2. l'assistant libre en ligne (Qwen3-4B, GPU) seulement pour une question qu'aucune fiche ne couvre
+    const enLigne = !fiche.sure && assistantEnLigne()
+    const patience = enLigne ? setTimeout(() => dire(corps, "Je réfléchis… La première fois, ça peut prendre jusqu'à une minute.", { classe: "doux", traduire: false }), 7000) : 0
     let reponse = ""
     // l'assistant en ligne (GPU gratuit) peut être saturé : après un refus, on ne le réessaie pas avant 10 min
-    if (Date.now() - assistantEnPanne > 600000) {
+    if (enLigne && Date.now() - assistantEnPanne > 600000) {
         try {
             reponse = await demanderAssistant(fr)
         } catch (e) {
@@ -305,8 +350,8 @@ async function converser(fr) {
             if (/quota|runs limit|exceeded|too many/i.test(String(e?.message || e))) assistantEnPanne = Date.now()
         }
     }
-    // sinon : une réponse écrite et vérifiée à la main, dans le téléphone (jamais un message d'erreur)
-    if (!reponse) reponse = reponseLocale(fr)
+    // sinon : la fiche, ou les deux règles d'or (jamais un message d'erreur)
+    if (!reponse) reponse = fiche.reponse
     if (modeFon()) await enFonSiPossible([reponse])
     clearTimeout(patience)
     corps.querySelectorAll(".texte.doux").forEach((n) => n.remove())
@@ -547,11 +592,11 @@ function carteVerdict(corps, r, { maj = false } = {}) {
       ${r.raisons.length ? `<h3>Pourquoi</h3><ul>${r.raisons.map((x) => `<li>${echapper(x)}</li>`).join("")}</ul>` : ""}
       ${r.indices.length ? `<h3>Qui l'envoie</h3><ul class="indices">${r.indices.map((x) => `<li><span aria-hidden="true">${x.sens === "danger" ? "⚠️" : "✅"}</span><span>${echapper(x.texte)}</span></li>`).join("")}</ul>` : ""}
       <div class="actions">
-        ${SPACE_FON && !modeFon() ? `<button type="button" data-a="fon">Voir en fon</button>` : ""}
+        ${serviceDispo() && !modeFon() ? `<button type="button" data-a="fon">Voir en fon</button>` : ""}
         ${r.niveau === "sur" ? "" : `<button type="button" class="discret" data-a="partager">Prévenir un proche</button>`}
       </div>
       <details class="curieux"><summary>Comment KORA a décidé</summary>
-        <p>Probabilités calculées par le modèle KORA-lite, sur ton téléphone :</p>${probas}
+        <p class="source-modele">${r.cerveau === "renforce" ? "Probabilités calculées par le cerveau renforcé (un petit réseau de neurones), sur ton téléphone :" : "Probabilités calculées par le modèle KORA-lite, sur ton téléphone :"}</p>${probas}
         <p>À partir de ${Math.round(kora.m.seuils.suspect * 100)} % de risque, le message est jugé suspect ; à partir de ${Math.round(kora.m.seuils.arnaque * 100)} %, c'est une arnaque probable.</p>
       </details>`
     corps.append(art)
@@ -602,8 +647,9 @@ async function analyserMessage(texte, { deja = false, original = null } = {}) {
     piloter({ emotion: "surpris", bulle: "Je regarde…" })
 
     const ctx = { expediteur: "", canal: "", repondre: "", premier: "" }
-    const r = kora.analyserComplet(texte, ctx)
-    dernier = { texte, original, ctx, r, niveau1: r.niveau }
+    const renfort = await renfortPour(texte)
+    const r = kora.analyserComplet(texte, ctx, renfort)
+    dernier = { texte, original, ctx, r, niveau1: r.niveau, renfort }
     noterHisto(original || texte, r)
     const question = r.niveau === "sur" ? PH.qExpediteurSur : PH.qExpediteur
     await suivi.jusquauBout(modeFon() ? 160 : 230)
@@ -712,7 +758,7 @@ function finirQuestion(champ, valeur) {
 }
 async function reAnalyser() {
     attente = null
-    const r = kora.analyserComplet(dernier.texte, dernier.ctx)
+    const r = kora.analyserComplet(dernier.texte, dernier.ctx, dernier.renfort)
     const intro = r.niveau !== dernier.niveau1 ? PH.change : PH.confirme
     dernier.r = r
     const corps = await nouveauTour([intro, ...phrasesCarte(r), ...PUCES_SUITE.map(([l]) => l)])
@@ -727,7 +773,7 @@ async function reAnalyser() {
 /* ================= questions de suivi ================= */
 function suite(corps) {
     const liste = [...PUCES_SUITE]
-    if (SPACE_FON && !modeFon()) liste.push(["En fon", "fon"])
+    if (serviceDispo() && !modeFon()) liste.push(["En fon", "fon"])
     puces(corps, liste, (v, affiche) => { msgMoi(affiche); repondreIntention(v) })
 }
 function lireIntention(t) {
@@ -827,7 +873,7 @@ async function envoyer(brut, { vocal = false, fr: frVocal = null } = {}) {
     // 1. réponse à une question de KORA
     if (attente && dernier) {
         // une vraie question passe avant tout : « … sur WhatsApp, il peut encore me nuire ? » n'est pas une réponse
-        if (SPACE_FON && fr.length > 20 && estQuestion(fr)) { moi(); return converser(fr) }
+        if (fr.length > 20 && estQuestion(fr)) { moi(); return converser(fr) } // en ligne ou non : converser a ses réponses locales
         if (attente.type === "expediteur") {
             const choix = deviner(t)
             if (choix) { moi(); return choisirExpediteur(choix, fr) }
@@ -843,7 +889,7 @@ async function envoyer(brut, { vocal = false, fr: frVocal = null } = {}) {
     // 2. question de suivi sur le dernier message
     if (dernier && fr.length < 70) {
         const intention = lireIntention(t)
-        const libre = SPACE_FON && fr.length > 25 && (intention === "pourquoi" || intention === "faire")
+        const libre = assistantEnLigne() && fr.length > 25 && (intention === "pourquoi" || intention === "faire")
         if (intention && !libre) { attente = null; moi(); return repondreIntention(intention) }
     }
     // 3. salutation
@@ -899,10 +945,8 @@ async function discuter(fr) {
         piloter({ emotion: "joyeux", bulle: "" })
         return
     }
-    if (SPACE_FON) return converser(fr)
-    const r = "Je peux surtout vérifier des messages. Envoie-moi une capture, ou touche « Vérifier un message » puis colle le texte."
-    const corps = await nouveauTour([r])
-    dire(corps, r)
+    // l'assistant en ligne s'il répond, sinon les réponses écrites à la main (reponses.js), dans le téléphone
+    return converser(fr)
 }
 
 function ajusterSaisie() {
@@ -1106,7 +1150,7 @@ async function recevoirPartage() {
 
 /* ================= la voix de KORA ================= */
 const IC_HP = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>`
-const voix = creerVoix({ mascotte: envoyerMascotte, service: appelerService })
+const voix = creerVoix({ mascotte: envoyerMascotte, service: appelerService, serviceDispo })
 let reponseVocale = false // le dernier message a été dicté : KORA répond à voix haute
 let boutonLecture = null
 voix.capacites.then((c) => {
@@ -1141,12 +1185,13 @@ async function lireMessages(msgs, bouton = null) {
     bouton?.classList.add("en-cours")
     try {
         // en mode fon, KORA parle fon (voix du service en ligne) ; s'il ne peut pas, il parle français
-        if (modeFon() && SPACE_FON && fon.length) {
+        if (modeFon() && serviceDispo() && fon.length) {
             try { await voix.parlerFon(fon.join(". ")); return } catch (e) { toast("Voix fon indisponible : je lis en français") }
         }
         await voix.parlerFr(fr.join(" "))
     } catch (e) {
-        toast("La lecture à voix haute n'est pas disponible ici")
+        // pas de voix dans le téléphone et pas de voix en ligne : le texte reste affiché, rien ne bloque
+        if (bouton) toast(serviceDispo() ? "La lecture à voix haute n'est pas disponible ici" : "Pas de voix sur ce téléphone sans internet : lis le texte affiché")
     } finally {
         if (boutonLecture === bouton) { bouton?.classList.remove("en-cours"); boutonLecture = null }
     }
@@ -1194,7 +1239,7 @@ $("micro").addEventListener("click", async () => {
     await pret
     if (!kora) return
     voix.arreter()
-    if (modeFon() && SPACE_FON && voix.peutEnregistrer()) return dicterFon()
+    if (modeFon() && serviceDispo() && voix.peutEnregistrer()) return dicterFon()
     if (!(await voix.capacites).dictee) { toast(SPACE_FON ? "Dictée en français indisponible ici : passe en fon pour parler, ou écris." : "Dictée indisponible ici : écris ton message."); return }
     dicterFr()
 })
@@ -1286,7 +1331,11 @@ async function suivreAppel() {
     voix.arreter()
     msgMoi("📞 Suivre un appel")
     const corps = msgKora()
-    if (!SPACE_FON || !voix.peutEnregistrer()) {
+    // en français, dans l'appli Android : la reconnaissance vocale du téléphone, sans serveur (lot 5) ;
+    // sinon (fon, navigateur) : l'enregistrement transcrit par le service en ligne
+    const enLigne = serviceDispo() && voix.peutEnregistrer()
+    let natif = !modeFon() && voix.peutEcouterAppelFr()
+    if (!natif && !enLigne) {
         dire(corps, "Je ne peux pas écouter d'appel ici. Raconte-moi ce que la personne t'a dit, je te dis si c'est une arnaque.", { traduire: false })
         appel = { etape: "recit", langue: "fr" }
         return
@@ -1298,6 +1347,7 @@ async function suivreAppel() {
       <li>Garde KORA ouvert pendant l'appel.</li>
       <li>À la fin de l'appel, je m'arrête tout seul et je te dis si c'est une arnaque.</li></ol>
       <div class="appel-direct"><span class="point" aria-hidden="true"></span><span class="chrono">0:00</span><i class="niveau" aria-hidden="true"><b></b></i></div>
+      <p class="appel-entendu" hidden></p>
       <p class="appel-aide" role="status"></p>
       <div class="actions"><button type="button" data-a="fin">L'appel est fini</button><button type="button" class="discret" data-a="annuler">Annuler</button></div>`
     corps.append(carte)
@@ -1305,9 +1355,21 @@ async function suivreAppel() {
     piloter({ emotion: "surpris", bulle: "" })
     etat("Écoute l'appel…")
     const jauge = carte.querySelector(".niveau b"), aide = carte.querySelector(".appel-aide")
+    const entendu = carte.querySelector(".appel-entendu")
+    const surNiveau = (n) => { jauge.style.width = `${Math.round(n * 100)}%` }
     let enreg
     try {
-        enreg = await voix.enregistrerAppel({ surNiveau: (n) => { jauge.style.width = `${Math.round(n * 100)}%` } })
+        if (natif) {
+            try {
+                enreg = await voix.ecouterAppelFr({ surNiveau, surTexte: (t) => { entendu.hidden = false; entendu.textContent = `« …${t.slice(-140)} »` } })
+            } catch (e) {
+                // reconnaissance du téléphone indisponible : le service en ligne, s'il est là
+                console.warn("KORA : écoute de l'appel par le téléphone impossible", e?.message || e)
+                if (!enLigne) throw e
+                natif = false
+            }
+        }
+        if (!natif) enreg = await voix.enregistrerAppel({ surNiveau })
     } catch (e) {
         carte.remove()
         dire(corps, `Je ne peux pas utiliser le micro : ${erreurMicro(e) || "il n'est pas disponible"}. Raconte-moi plutôt l'appel.`, { traduire: false })
@@ -1335,7 +1397,7 @@ async function suivreAppel() {
     }, 1000)
     carte.querySelector('[data-a="fin"]').addEventListener("click", () => enreg.arreter())
     carte.querySelector('[data-a="annuler"]').addEventListener("click", () => { annule = true; enreg.arreter() })
-    const { son, duree, niveauMax } = await enreg.fin
+    const { son, duree, niveauMax, texte: texteNatif = "", echec = "" } = await enreg.fin
     clearInterval(tic)
     carte.querySelector(".actions").remove()
     aide.textContent = ""
@@ -1343,6 +1405,14 @@ async function suivreAppel() {
     carte.querySelector(".appel-titre").textContent = annule ? "Écoute annulée" : `Appel écouté (${enMinutes(duree)})`
     if (annule) { appel = null; etat("Prêt à vérifier", "pret"); piloter({ emotion: "content", bulle: "" }); return }
     reponseVocale = true // le verdict sera dit à voix haute
+    if (natif) {
+        // déjà transcrit par le téléphone, pendant l'appel : aucun envoi, aucune attente
+        entendu.hidden = true
+        if (texteNatif.replace(/\W/g, "").length < 10) {
+            return demanderRecit(corps, echec ? `Je n'ai pas pu suivre l'appel : ${echec}.` : "Je n'ai pas compris ce qui s'est dit : le son était trop faible.")
+        }
+        return entenduAppel(corps, texteNatif, [texteNatif])
+    }
     if (duree < 4 || niveauMax < 0.02) return demanderRecit(corps, "Je n'ai presque rien entendu.")
 
     appel.etape = "transcription"
@@ -1358,12 +1428,15 @@ async function suivreAppel() {
         return demanderRecit(corps, `Je n'arrive pas à transcrire l'appel : ${panneService(e)}.`)
     }
     tape.remove(); ligne.remove()
-    const entendu = tr.fr || tr.texte
-    if (entendu.replace(/\W/g, "").length < 10) return demanderRecit(corps, "Je n'ai pas compris ce qui s'est dit : le son était trop faible.")
-    appel.texte = entendu
+    const texteFr = tr.fr || tr.texte
+    if (texteFr.replace(/\W/g, "").length < 10) return demanderRecit(corps, "Je n'ai pas compris ce qui s'est dit : le son était trop faible.")
+    return entenduAppel(corps, texteFr, appel.langue === "fon" ? [tr.texte, `Traduction : ${tr.fr}`] : [tr.texte])
+}
+function entenduAppel(corps, texteFr, lignes) {
+    appel.texte = texteFr
     const d = el("details", "transcription")
     d.innerHTML = `<summary>Ce que j'ai entendu</summary>`
-    for (const t of appel.langue === "fon" ? [tr.texte, `Traduction : ${tr.fr}`] : [tr.texte]) { const p = el("p"); p.textContent = t; d.append(p) }
+    for (const t of lignes) { const p = el("p"); p.textContent = t; d.append(p) }
     corps.append(d)
     defiler()
     return questionQui()
@@ -1403,8 +1476,9 @@ async function verdictAppel() {
         appel.capture ? `Message reçu pendant l'appel : ${appel.capture}` : ""].filter(Boolean).join("\n")
     const ctx = { expediteur: "", canal: "appel", repondre: "oui",
         premier: appel.qui === "proche" ? "non" : appel.qui === "inconnu" || appel.qui === "agent" ? "oui" : "" }
-    const r = kora.analyserComplet(texte, ctx)
-    dernier = { texte, original: `Appel : ${appel.texte}`, ctx, r, niveau1: r.niveau }
+    const renfort = await renfortPour(texte)
+    const r = kora.analyserComplet(texte, ctx, renfort)
+    dernier = { texte, original: `Appel : ${appel.texte}`, ctx, r, niveau1: r.niveau, renfort }
     noterHisto(`📞 ${appel.texte}`, r)
     appel = null
     reponseVocale = true
@@ -1504,7 +1578,71 @@ for (const [titre, desc, i] of CATALOGUE) {
 }
 
 // paramètres
+// ---------------------------------------------------------------------------
+// Le cerveau renforcé (lot 4, cerveau-fort.js) : proposé seulement s'il bat KORA-lite sur les vrais
+// messages, téléchargé seulement si l'utilisateur appuie sur le bouton, et en Wi-Fi. S'il tarde, plante
+// ou n'est pas là, KORA-lite répond seul.
+// ---------------------------------------------------------------------------
+let cerveau = null
+const stockageDuCerveau = () => (stockageModele ? stockageCerveau() : null)
+async function chargerLeCerveau() {
+    const s = stockageDuCerveau()
+    if (!s || !s.info("actuel")) return
+    cerveau = await chargerCerveau({ stockage: s, journal: (t) => console.warn("KORA :", t) }).catch(() => null)
+}
+async function renfortPour(texte) {
+    const p = await probasRenforcees(cerveau, texte)
+    return p ? { probas: p, poids: cerveau.poids } : null
+}
+const mo = (octets) => `${Math.round(octets / 1e6)} Mo`
+async function remplirCerveau() {
+    const bloc = $("r-cerveau-bloc"), etatC = $("r-cerveau-etat"), bouton = $("r-cerveau")
+    const s = stockageDuCerveau()
+    if (!CERVEAU_FORT_EN_LIGNE || !s) { bloc.hidden = true; return }
+    bloc.hidden = false
+    if (cerveau) {
+        etatC.textContent = `Installé (version ${cerveau.version}). Il lit tes messages dans le téléphone, sans internet. S'il tarde, KORA-lite répond seul.`
+        bouton.textContent = `Retirer le cerveau renforcé (libère ${mo(cerveau.taille)})`
+        bouton.dataset.action = "retirer"
+        bouton.hidden = false
+        return
+    }
+    bouton.hidden = true
+    if (navigator.onLine === false) { etatC.textContent = "Un modèle plus précis est disponible avec internet (en Wi-Fi)."; return }
+    etatC.textContent = "Je regarde s'il est disponible…"
+    try {
+        const info = await consulterCerveau({ adresse: CERVEAU_FORT_EN_LIGNE, categories: kora?.m.categories })
+        const m = info.mesures?.vrais_messages
+        const gain = m?.eleve_int8 && m?.kora_lite ? ` Sur de vrais messages d'arnaque, il les sépare mieux des vrais messages (score ${m.eleve_int8.auc.toFixed(2)} contre ${m.kora_lite.auc.toFixed(2)} pour KORA-lite).` : ""
+        etatC.textContent = `Un modèle plus précis, qui tourne dans le téléphone, sans internet une fois téléchargé.${gain} À télécharger une fois, en Wi-Fi.`
+        bouton.textContent = `Télécharger (${mo(info.taille)}, en Wi-Fi)`
+        bouton.dataset.action = "installer"
+        bouton.hidden = false
+    } catch (_) {
+        etatC.textContent = "Le cerveau renforcé n'est pas disponible pour le moment. KORA-lite fonctionne normalement."
+    }
+}
+$("r-cerveau").addEventListener("click", async (e) => {
+    const bouton = e.currentTarget, etatC = $("r-cerveau-etat"), s = stockageDuCerveau()
+    if (!s) return
+    if (bouton.dataset.action === "retirer") {
+        await retirerCerveau({ stockage: s })
+        cerveau = null
+        toast("Cerveau renforcé retiré : KORA-lite analyse seul")
+        return remplirCerveau()
+    }
+    bouton.disabled = true
+    const etat = await installerCerveau({ adresse: CERVEAU_FORT_EN_LIGNE, accord: true, stockage: s, categories: kora?.m.categories, seuils: kora?.m.seuils,
+        progression: (fait, total) => { etatC.textContent = `Téléchargement… ${Math.round((100 * fait) / total)} % (${mo(fait)} sur ${mo(total)})` } })
+    bouton.disabled = false
+    if (etat === "installe" || etat === "deja") { await chargerLeCerveau(); toast(cerveau ? "Cerveau renforcé prêt" : "Le cerveau renforcé n'a pas démarré : KORA-lite continue seul") }
+    else if (etat === "pas-wifi") toast("Connecte-toi au Wi-Fi pour le télécharger")
+    else { console.warn("KORA : cerveau renforcé", etat); toast("Le téléchargement n'a pas abouti : KORA-lite continue seul") }
+    remplirCerveau()
+})
+
 function remplirReglages() {
+    remplirCerveau()
     document.querySelector(`input[name="r-langue"][value="${modeFon() ? "fon" : "fr"}"]`).checked = true
     $("r-grand").checked = reglages.grand
     $("r-calme").checked = reglages.calme
@@ -1579,55 +1717,139 @@ const CONSEILS = [
 appliquerReglages()
 
 /* ================= mises à jour de l'appli Android ================= */
-// Au démarrage, KORA regarde la dernière version publiée sur GitHub. S'il y en a une plus récente,
-// il la propose : téléchargement dans l'appli, vérification de l'empreinte, puis installateur d'Android
-// (qui demande toujours de confirmer : une appli hors Play Store ne peut pas se mettre à jour en silence).
-let majDispo = null
+// Au démarrage, KORA regarde la dernière version publiée sur GitHub. S'il y en a une plus récente :
+// 1. il la télécharge tout seul, en Wi-Fi, par le gestionnaire de téléchargements d'Android (reprise
+//    automatique après une coupure, continue même appli fermée) et vérifie son empreinte SHA-256 ;
+// 2. il l'installe : sans rien demander quand Android le permet (Android 12+, une fois que KORA-lite a
+//    fait une première mise à jour), au moment où l'on quitte l'appli ; sinon il propose « Installer »
+//    et Android demande de confirmer. Sans Wi-Fi, « Mettre à jour » télécharge par les données mobiles.
+// Plus de « Réessaie » : une coupure n'oblige jamais à recommencer, KORA reprend tout seul.
+let majDispo = null       // la version proposée
+let majPrete = null       // { silencieux } quand l'APK est téléchargée et saine
+let majTelechargement = null
+let majAttenteAutorisation = false
+let majDerniereRecherche = 0
+const TEXTE_ETAT_MAJ = {
+    telechargement: (p) => p >= 0 ? `Téléchargement… ${p} %` : "Téléchargement…",
+    "attente-reseau": () => "En attente du réseau… (ça reprendra tout seul)",
+    "attente-wifi": () => "En attente du Wi-Fi…",
+    verification: () => "Vérification…",
+}
+function afficherMaj(titre, texte, bouton) {
+    $("maj-titre").textContent = titre
+    $("maj-texte").textContent = texte
+    $("maj-installer").disabled = false
+    $("maj-installer").textContent = bouton
+    $("maj").hidden = false
+}
+function majEstPrete(etat) {
+    majPrete = { silencieux: !!etat?.silencieux }
+    if (majPrete.silencieux) {
+        // rien à faire pour l'utilisateur : l'installation se fera quand il quittera l'appli
+        $("r-maj-etat").textContent = `La version ${majDispo.nouvelle} est prête : elle s'installera toute seule quand tu quitteras KORA-lite.`
+        $("maj").hidden = true
+    } else {
+        $("r-maj-etat").textContent = `La version ${majDispo.nouvelle} est téléchargée.`
+        afficherMaj(`KORA-lite ${majDispo.nouvelle} est prête`, `Déjà téléchargée. Touche « Installer », puis confirme sur l'écran d'Android. Ton historique et tes réglages sont gardés.`, "Installer")
+    }
+}
+async function telechargerMaj({ auto, surProgres }) {
+    if (!majTelechargement) {
+        majTelechargement = telechargerMiseAJour(majDispo, { auto, surProgres }).finally(() => { majTelechargement = null })
+        return majTelechargement
+    }
+    const r = await majTelechargement.catch(() => null) // un téléchargement tourne déjà : on attend sa fin
+    return auto || r?.pret ? r : telechargerMaj({ auto, surProgres })
+}
+async function installerMaj() {
+    const b = $("maj-installer")
+    try {
+        await installerMiseAJour(majDispo)
+        if (!majPrete?.silencieux) { $("maj-texte").textContent = "Confirme « Mettre à jour » sur l'écran d'Android."; b.textContent = "Installer" }
+    } catch (e) {
+        if (e?.code === "AUTORISATION") { majAttenteAutorisation = true; $("maj-texte").textContent = e.message }
+        else if (e?.code === "EMPREINTE" || e?.code === "PAS_PRET") { majPrete = null; b.textContent = "Mettre à jour"; toast(e.message) }
+        else toast(e?.message || "L'installation n'a pas pu démarrer.")
+    }
+}
 async function verifierMaj({ manuel = false } = {}) {
     if (!estAndroid) return
     const vu = Number(memoire("kora-maj-vu")) || 0
-    if (!manuel && Date.now() - vu < 3 * 3600 * 1000) return // au plus toutes les 3 heures quand on est à jour
+    if (!manuel && !majDispo && Date.now() - vu < 3 * 3600 * 1000) return // au plus toutes les 3 heures quand on est à jour
+    if (!manuel && Date.now() - majDerniereRecherche < 10 * 60 * 1000) return // pas plus d'une recherche toutes les 10 minutes
+    majDerniereRecherche = Date.now()
+    if (!manuel && navigator.onLine === false) return // sans réseau, inutile de chercher
     if (manuel) $("r-maj-etat").textContent = "Recherche…"
+    let m
     try {
-        const m = await chercherMiseAJour()
-        if (!m) return
-        if (m.aJour) {
-            memoire("kora-maj-vu", String(Date.now()))
-            $("r-maj-etat").textContent = `Tu as la dernière version (${m.version}).`
-            if (manuel) toast(`KORA-lite est à jour (version ${m.version})`)
-            return
-        }
-        majDispo = m
-        $("r-maj-etat").textContent = `Version ${m.nouvelle} disponible (tu as la ${m.version}).`
-        $("maj-titre").textContent = `KORA-lite ${m.nouvelle} est disponible`
-        $("maj-texte").textContent = `Tu as la version ${m.version}.${m.taille ? ` Téléchargement : ${Math.max(1, Math.round(m.taille / 1048576))} Mo.` : ""} Ton historique et tes réglages sont gardés.`
-        $("maj-installer").disabled = false
-        $("maj-installer").textContent = "Mettre à jour"
-        $("maj").hidden = false
-        if (manuel) fermerFeuille($("voile-reglages"))
+        m = await chercherMiseAJour()
     } catch (_) {
-        $("r-maj-etat").textContent = "Impossible de vérifier pour le moment (pas d'internet ?)."
-        if (manuel) toast("Impossible de vérifier les mises à jour : pas d'internet ?")
+        $("r-maj-etat").textContent = "Impossible de vérifier pour le moment (pas d'internet ?). KORA regardera à la prochaine ouverture."
+        if (manuel) toast("Pas d'internet pour l'instant : KORA vérifiera tout seul plus tard.")
+        return
     }
+    if (!m) return
+    if (m.aJour) {
+        memoire("kora-maj-vu", String(Date.now()))
+        majDispo = null; majPrete = null
+        nettoyerMisesAJour() // l'APK de la version installée ne sert plus
+        $("r-maj-etat").textContent = `Tu as la dernière version (${m.version}).`
+        if (manuel) toast(`KORA-lite est à jour (version ${m.version})`)
+        return
+    }
+    majDispo = m
+    if (manuel) fermerFeuille($("voile-reglages"))
+    try {
+        const etat = await etatMiseAJour(m)
+        if (etat.pret) return majEstPrete(etat)
+        $("r-maj-etat").textContent = `Version ${m.nouvelle} disponible (tu as la ${m.version}).`
+        const taille = m.taille ? ` (${Math.max(1, Math.round(m.taille / 1048576))} Mo)` : ""
+        afficherMaj(`KORA-lite ${m.nouvelle} est disponible`, `Tu as la version ${m.version}. KORA la télécharge tout seul en Wi-Fi${taille}, ou touche « Mettre à jour » pour la télécharger maintenant. Ton historique et tes réglages sont gardés.`, "Mettre à jour")
+        // en arrière-plan, en Wi-Fi seulement : rend la main tout de suite si le téléphone attend le Wi-Fi
+        const r = await telechargerMaj({ auto: true, surProgres: ({ pourcent, etat: e }) => { if (e === "telechargement") $("r-maj-etat").textContent = `Version ${m.nouvelle} : ${TEXTE_ETAT_MAJ.telechargement(pourcent)}` } })
+        if (r?.pret && majDispo === m) majEstPrete(r)
+    } catch (_) { /* le bouton « Mettre à jour » reste là ; KORA réessaiera à la prochaine ouverture */ }
 }
 $("maj-tard").addEventListener("click", () => { $("maj").hidden = true })
 $("maj-installer").addEventListener("click", async () => {
     if (!majDispo) return
     const b = $("maj-installer")
     b.disabled = true
-    b.textContent = "Téléchargement…"
     try {
-        await installerMiseAJour(majDispo, (pct) => { if (pct >= 0) b.textContent = `Téléchargement… ${pct} %` })
-        $("maj-texte").textContent = "Confirme « Mettre à jour » sur l'écran d'Android."
-        b.textContent = "Recommencer"
+        if (!majPrete) {
+            b.textContent = "Téléchargement…"
+            const r = await telechargerMaj({ auto: false, surProgres: ({ pourcent, etat }) => { b.textContent = (TEXTE_ETAT_MAJ[etat] || TEXTE_ETAT_MAJ.telechargement)(pourcent) } })
+            if (!r?.pret) { b.textContent = "Mettre à jour"; return }
+            majPrete = { silencieux: !!r.silencieux }
+        }
+        b.textContent = "Installation…"
+        await installerMaj()
     } catch (e) {
         b.textContent = "Mettre à jour"
-        toast(e?.message || "La mise à jour a échoué. Réessaie.")
+        $("maj-texte").textContent = e?.message || "Le téléchargement n'a pas abouti. KORA reprendra tout seul à la prochaine ouverture."
+    } finally {
+        b.disabled = false
     }
-    b.disabled = false
+})
+surInstallation?.((r) => {
+    if (r.etat === "confirmation") return // Android affiche sa demande de confirmation
+    if (r.etat === "annulee") { majPrete = majPrete && { silencieux: false }; if (majDispo) majEstPrete({ silencieux: false }) }
+    else if (r.etat === "erreur") {
+        majPrete = majPrete && { silencieux: false }
+        if (majDispo) majEstPrete({ silencieux: false })
+        if (r.message) console.warn("KORA : installation :", r.message)
+    }
 })
 $("r-maj").addEventListener("click", () => verifierMaj({ manuel: true }))
-document.addEventListener("visibilitychange", () => { if (!document.hidden) verifierMaj() })
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+        // on quitte l'appli : c'est le bon moment pour une installation sans rien demander
+        if (majPrete?.silencieux && majDispo) installerMiseAJour(majDispo).catch(() => { majPrete = { silencieux: false } })
+        return
+    }
+    if (majAttenteAutorisation && majPrete) { majAttenteAutorisation = false; installerMaj(); return } // retour des réglages d'Android
+    verifierMaj()
+})
 setTimeout(() => verifierMaj(), 4000) // après le démarrage, sans le ralentir
 
 /* ================= à propos ================= */
