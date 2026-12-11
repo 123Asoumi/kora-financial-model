@@ -4,6 +4,19 @@ Une seule version pour tout le projet : celle de `package.json`. L'application w
 
 Pour publier une nouvelle version : changer le numéro dans `package.json`, `desktop/package.json`, `web/kora_lite.json`, `web/sw.js` et `web/index.html`, puis lancer `python lite/empreinte_modele.py` (le test indique ce qui manque), ajouter une section ici, puis envoyer sur `main`. Le workflow GitHub **« Publier une version »** se lance tout seul et crée la version GitHub avec l'APK Android signée et l'installateur Windows. Les téléphones la proposent ensuite à la mise à jour.
 
+## [Non publié]
+
+### La connexion est vraiment détectée
+- **Bug corrigé : KORA disait « Hors ligne » alors que le téléphone était connecté.** La ligne s'affichait dès que le service en ligne (Space) ne répondait pas, ou selon `navigator.onLine`, qui se trompe souvent dans la WebView. Maintenant, KORA vérifie lui-même la connexion par une petite requête sans aucune donnée (`huggingface.co/favicon.ico`), au démarrage, au retour dans l'appli, à chaque changement de réseau, puis toutes les minutes (toutes les 15 s quand on est hors connexion).
+- **Indicateur dans l'en-tête** : « ● En ligne » (vert) ou « ● Hors ligne » (rouge), et un message à chaque changement : « Connexion rétablie… » / « Tu es hors connexion. La vérification marche quand même. »
+- Le bandeau au-dessus de la saisie dit la vraie raison : « Hors connexion » seulement sans internet ; connecté mais Space muet : « Tu es connecté, mais le service en ligne de KORA ne répond pas pour l'instant ».
+
+### KORA-lite se présente comme un modèle non conversationnel
+- **« Modèle non conversationnel »** sous « Prêt à vérifier », dans l'en-tête.
+- **Carte animée à chaque essai de bavardage** (bonjour, coucou, « comment tu vas ? », question hors sujet) : une petite carte superposée rejoue une mini-animation : on tape « Coucou, bonjour, comment tu vas ? », KORA apparaît, une barre rouge barre le message, une croix rouge affiche « Modèle non conversationnel ». Texte : on ne peut pas discuter avec KORA-lite ; pour l'utiliser, lui montrer une capture, un message reçu ou un appel. Boutons : Envoyer une capture, Coller un message reçu, Suivre un appel, Compris (Échap ferme aussi). Sans animation si « moins d'animations » ou mouvements réduits.
+- Restent comme avant : « merci », « ok », « qui es-tu ? », et les questions d'aide couvertes par une fiche écrite à la main (`web/reponses.js`). **Changement** : une question sans fiche n'est plus envoyée à l'assistant libre en ligne (Qwen3) ; elle ouvre la carte. Les questions de suivi longues sur un verdict (« pourquoi… », « que faire… ») peuvent encore aller à l'assistant.
+- Test `tests/connexion_non_conv.mjs` (lancé par `python -m pytest tests/`) : en ligne, Wi-Fi sans internet, retour d'internet, mode avion, carte à chaque essai, ce qui n'est pas du bavardage, mouvements réduits. Les tests « aucune requête vers l'extérieur » mettent de côté la sonde de connexion, qui n'envoie aucune donnée.
+
 ## [1.0.15] — 2026-12-09
 
 ### La mise à jour de l'appli ne bloque plus

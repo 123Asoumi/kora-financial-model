@@ -241,25 +241,71 @@ function avecDelai(promesse, ms) {
    il est indisponible s'il est désactivé (SPACE_FON vide), sans réseau, ou s'il vient de ne pas répondre. */
 const PAUSE_APRES_PANNE = 120000
 let dernierePanne = 0
-const serviceDispo = () => !!SPACE_FON && navigator.onLine !== false && Date.now() - dernierePanne > PAUSE_APRES_PANNE
+/* Connexion réelle. `navigator.onLine` ment souvent (vrai sur un Wi-Fi sans internet, faux dans
+   certaines WebView alors que tout marche) : on le confirme par une petite requête vers Hugging Face,
+   qui héberge le service. Résultat : « En ligne » / « Hors ligne » dans l'en-tête, et un toast au changement. */
+const SONDE_CONNEXION = "https://huggingface.co/favicon.ico"
+let connecte = navigator.onLine !== false, connexionConnue = false, minuterieSonde = 0, sondeEnCours = null
+function sonderConnexion() {
+    if (sondeEnCours) return sondeEnCours
+    clearTimeout(minuterieSonde)
+    sondeEnCours = (async () => {
+        let ok = false
+        try {
+            const ctrl = new AbortController(), arret = setTimeout(() => ctrl.abort(), 6000)
+            await fetch(`${SONDE_CONNEXION}?t=${Date.now()}`, { mode: "no-cors", cache: "no-store", signal: ctrl.signal })
+            clearTimeout(arret)
+            ok = true
+        } catch (_) {}
+        sondeEnCours = null
+        majConnexion(ok)
+        minuterieSonde = setTimeout(sonderConnexion, ok ? 60000 : 15000)
+        return ok
+    })()
+    return sondeEnCours
+}
+function majConnexion(ok) {
+    const avant = connecte, connuAvant = connexionConnue
+    connecte = ok; connexionConnue = true
+    if (ok && !avant) dernierePanne = 0 // retour du réseau : on redonne sa chance au service
+    const puce = $("reseau")
+    if (puce) {
+        puce.dataset.etat = ok ? "en-ligne" : "hors-ligne"
+        $("reseau-txt").textContent = ok ? "En ligne" : "Hors ligne"
+    }
+    majHorsLigne()
+    if (connuAvant && avant !== ok) toast(ok ? "Connexion rétablie : le fon et la voix sont de nouveau disponibles."
+        : "Tu es hors connexion. La vérification marche quand même.")
+}
+const serviceDispo = () => !!SPACE_FON && connecte && Date.now() - dernierePanne > PAUSE_APRES_PANNE
 let minuterieHorsLigne = 0
 function majHorsLigne() {
     const ligne = $("hors-ligne")
     if (!ligne) return
-    ligne.hidden = serviceDispo()
     clearTimeout(minuterieHorsLigne)
-    // après une panne du service, on réessaiera : la ligne disparaît d'elle-même
-    if (SPACE_FON && navigator.onLine !== false && !ligne.hidden) minuterieHorsLigne = setTimeout(majHorsLigne, dernierePanne + PAUSE_APRES_PANNE - Date.now() + 50)
+    const texte = $("hors-ligne-txt")
+    if (!connecte) { // vraiment sans internet
+        ligne.hidden = false; ligne.classList.remove("service")
+        texte.textContent = "Hors connexion : la vérification marche quand même. Le fon revient avec internet."
+        return
+    }
+    // connecté : on ne parle de rien, sauf si le service en ligne vient de ne pas répondre
+    ligne.hidden = !SPACE_FON || serviceDispo()
+    ligne.classList.add("service")
+    texte.textContent = "Tu es connecté, mais le service en ligne de KORA ne répond pas pour l'instant. La vérification marche quand même."
+    if (!ligne.hidden) minuterieHorsLigne = setTimeout(majHorsLigne, dernierePanne + PAUSE_APRES_PANNE - Date.now() + 50)
 }
-function panneDuService() { dernierePanne = Date.now(); majHorsLigne() }
-addEventListener("online", () => { dernierePanne = 0; majHorsLigne() })
-addEventListener("offline", majHorsLigne)
+function panneDuService() { dernierePanne = Date.now(); majHorsLigne(); sonderConnexion() }
+addEventListener("online", sonderConnexion)
+addEventListener("offline", () => { majConnexion(false); sonderConnexion() })
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sonderConnexion() })
 majHorsLigne()
+sonderConnexion()
 
 async function appelerService(route, donnees, ms) {
     try {
         if (!SPACE_FON) throw new Error("fon désactivé")
-        if (navigator.onLine === false) throw new Error("hors ligne") // inutile d'attendre un délai : pas de réseau
+        if (!connecte) throw new Error("hors ligne") // inutile d'attendre un délai : pas de réseau
         if (!clientFon) {
             const { Client } = await import(GRADIO)
             clientFon = await Client.connect(SPACE_FON)
@@ -282,7 +328,7 @@ async function enFonSiPossible(phrases) {
 }
 async function serviceFon() { // gardé pour le préchauffage : se connecter sans attendre une réponse
     if (!SPACE_FON) throw new Error("fon désactivé")
-    if (navigator.onLine === false) throw new Error("hors ligne")
+    if (!connecte) throw new Error("hors ligne")
     if (!clientFon) { const { Client } = await import(GRADIO); clientFon = await Client.connect(SPACE_FON) }
     return clientFon
 }
@@ -331,12 +377,16 @@ function estQuestion(fr) {
 let assistantEnPanne = 0
 const assistantEnLigne = () => ASSISTANT_EN_LIGNE && serviceDispo()
 async function converser(fr) {
+    // KORA-lite n'est pas un modèle conversationnel : il répond aux questions d'aide qu'une fiche
+    // écrite à la main couvre (reponses.js), et pour tout le reste il montre comment l'utiliser.
+    const ficheSure = chercherFiche(fr)
+    if (!ficheSure.sure) return pasConversationnel()
     const corps = msgKora()
     const tape = reflechir(corps)
     piloter({ emotion: "surpris", bulle: "Je réfléchis…" })
     etat("Réfléchit…")
     // 1. la fiche écrite à la main la plus proche (reponses.js) : dans le téléphone, aucun appel au serveur
-    const fiche = chercherFiche(fr)
+    const fiche = ficheSure
     // 2. l'assistant libre en ligne (Qwen3-4B, GPU) seulement pour une question qu'aucune fiche ne couvre
     const enLigne = !fiche.sure && assistantEnLigne()
     const patience = enLigne ? setTimeout(() => dire(corps, "Je réfléchis… La première fois, ça peut prendre jusqu'à une minute.", { classe: "doux", traduire: false }), 7000) : 0
@@ -892,13 +942,10 @@ async function envoyer(brut, { vocal = false, fr: frVocal = null } = {}) {
         const libre = assistantEnLigne() && fr.length > 25 && (intention === "pourquoi" || intention === "faire")
         if (intention && !libre) { attente = null; moi(); return repondreIntention(intention) }
     }
-    // 3. salutation
-    if (fr.length < 25 && /^(bonjour|bonsoir|salut|hello|coucou|bjr|bsr|slt|yo)\b/.test(t)) {
+    // 3. salutation, « comment tu vas ? » : KORA-lite n'est pas un modèle conversationnel, il le montre
+    if (fr.length < 60 && /^(bonjour|bonsoir|salut|hello|coucou|bjr|bsr|slt|yo|cc)\b/.test(t)) {
         moi()
-        const corps = await nouveauTour([PH.salut])
-        dire(corps, PH.salut)
-        piloter({ emotion: "joyeux", bulle: "Bonjour !" })
-        return
+        return pasConversationnel()
     }
     // 4. un message à vérifier : seulement quand on l'a demandé (« Vérifier un message », « Écrire ou coller »)
     if (modeVerif) { activerVerif(false); return analyserMessage(fr, { deja: affiche, original: affiche ? texte : null }) }
@@ -908,6 +955,48 @@ async function envoyer(brut, { vocal = false, fr: frVocal = null } = {}) {
     moi()
     return discuter(fr)
 }
+
+/* ================= « modèle non conversationnel » =================
+   Chaque fois qu'on essaie de bavarder avec KORA (bonjour, comment tu vas, question hors sujet),
+   une petite carte s'affiche par-dessus : une mini-animation (on tape « Coucou, bonjour, comment tu vas ? »,
+   KORA apparaît, une barre rouge barre le message, croix rouge « Modèle non conversationnel »)
+   et les trois façons de s'en servir : capture, message reçu, appel. */
+const PH_NON_CONV = "Je ne suis pas un modèle conversationnel : on ne peut pas discuter avec moi. Envoie-moi une capture, un message reçu ou un appel qui ressemble à une arnaque, et je te dis quoi faire."
+let ncRetour = null
+async function pasConversationnel() {
+    const corps = await nouveauTour([PH_NON_CONV])
+    dire(corps, PH_NON_CONV)
+    piloter({ emotion: "surpris", bulle: "" })
+    etat(dernier ? ETATS[dernier.r.niveau] : "Prêt à vérifier", dernier ? dernier.r.niveau : "pret")
+    montrerNonConv()
+}
+function montrerNonConv() {
+    const voile = $("non-conv")
+    if (!voile) return
+    ncRetour = document.activeElement
+    voile.hidden = false
+    // l'animation repart du début à chaque ouverture
+    const scene = voile.querySelector(".nc-scene")
+    scene.replaceWith(scene.cloneNode(true))
+    voile.querySelector(".nc-compris").focus({ preventScroll: true })
+}
+function fermerNonConv() {
+    const voile = $("non-conv")
+    if (!voile || voile.hidden) return
+    voile.hidden = true
+    if (ncRetour && ncRetour.focus) ncRetour.focus({ preventScroll: true })
+}
+$("non-conv")?.addEventListener("click", (e) => {
+    if (e.target.id === "non-conv") return fermerNonConv()
+    const b = e.target.closest("[data-nc]")
+    if (!b) return
+    fermerNonConv()
+    const quoi = b.dataset.nc
+    if (quoi === "capture") $("fichier").click()
+    else if (quoi === "message") { activerVerif(); saisie.value = ""; ajusterSaisie() }
+    else if (quoi === "appel") suivreAppel()
+})
+addEventListener("keydown", (e) => { if (e.key === "Escape") fermerNonConv() })
 
 /* ================= discuter ou vérifier ================= */
 let modeVerif = false // le prochain message tapé sera vérifié
@@ -933,12 +1022,13 @@ async function proposerVerif(fr, original) {
 // les petites phrases de tous les jours : réponse tout de suite, même sans internet
 const PETITES_PHRASES = [
     [/^(merci|mrc|thanks|thank you)\b/i, "Avec plaisir ! Je reste là si tu as un message, une capture ou un appel à vérifier."],
-    [/(?:^|[\s,.!?])(ça va|ca va|cv|comment (tu )?vas|comment allez)(?=$|[\s,.!?])/i, "Ça va bien, merci ! Et toi ? Si quelque chose te paraît louche (un SMS, un appel, un message WhatsApp), montre-le-moi."],
+    [/(?:^|[\s,.!?])(ça va|ca va|cv|comment (tu )?vas|comment allez)(?=$|[\s,.!?])/i, null], // bavardage : fenêtre « non conversationnel »
     [/\b(qui es[- ]tu|tu es qui|t'es qui|c'est quoi kora|tu sers à quoi|que sais[- ]tu faire)\b/i, "Je suis KORA, ton assistant contre les arnaques Mobile Money. Envoie-moi une capture d'écran, suis un appel avec moi, ou touche « Vérifier un message » : je te dis si c'est une arnaque et quoi faire."],
     [/^(ok|okay|d'accord|dac|super|cool|top|parfait|bien)\b[ !.]*$/i, "Parfait ! Je suis là si tu as besoin de vérifier quelque chose."],
 ]
 async function discuter(fr) {
     const petite = fr.length < 60 && PETITES_PHRASES.find(([rx]) => rx.test(fr.trim()))
+    if (petite && !petite[1]) return pasConversationnel()
     if (petite) {
         const corps = await nouveauTour([petite[1]])
         dire(corps, petite[1])

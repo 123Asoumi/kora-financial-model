@@ -465,6 +465,38 @@
   .maj { position: fixed; z-index: 78; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); max-width: 520px; margin: 0 auto; background: #fff; color: var(--titre); border-radius: 18px; padding: 14px 16px; box-shadow: 0 18px 40px -16px rgba(30,21,53,.45), inset 0 0 0 1.5px var(--bois); display: grid; gap: 10px; }
   .maj p { margin: 0; display: grid; gap: 2px; }
   .maj p span { color: var(--texte-doux); font-size: 14px; }
+  /* connexion et nature du modèle, sous « Prêt à vérifier » */
+  .sous-etat { font-size: 11.5px; font-weight: 700; color: var(--texte-doux); white-space: nowrap; }
+  .reseau { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: var(--texte-doux); }
+  .reseau i { width: 7px; height: 7px; border-radius: 50%; background: var(--discret); flex: none; }
+  .reseau[data-etat="en-ligne"] i { background: #1f9d55; }
+  .reseau[data-etat="hors-ligne"] { color: #b4231a; }
+  .reseau[data-etat="hors-ligne"] i { background: #d93025; }
+  .hors-ligne.service i { background: var(--bois); }
+  /* « KORA-lite n'est pas un modèle conversationnel » : petite scène animée qui se rejoue en boucle */
+  .voile-nc { position: fixed; inset: 0; z-index: 88; background: rgba(27, 35, 39, .45); display: flex; align-items: center; justify-content: center; padding: 18px; }
+  .voile-nc[hidden] { display: none; }
+  .carte-nc { background: #fff; color: var(--titre); border-radius: 22px; padding: 18px 18px 16px; max-width: 380px; width: 100%; box-shadow: 0 24px 60px -20px rgba(30,21,53,.55); display: grid; gap: 10px; }
+  .carte-nc h2 { margin: 2px 0 0; font-size: 18px; line-height: 1.25; }
+  .carte-nc p { margin: 0; font-size: 14.5px; line-height: 1.4; color: var(--texte-doux); }
+  .nc-scene { background: var(--creme, #fff8ea); border-radius: 16px; padding: 14px 12px 12px; display: grid; gap: 10px; min-height: 112px; overflow: hidden; }
+  .nc-moi { justify-self: end; position: relative; background: var(--bois); color: #fff; font-weight: 600; font-size: 14px; padding: 9px 13px; border-radius: 16px 16px 4px 16px; max-width: 92%; }
+  .nc-tape { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; max-width: 100%; animation: nc-taper 6s steps(34, end) infinite; }
+  .nc-barre { position: absolute; left: -4px; right: -4px; top: 50%; height: 4px; border-radius: 4px; background: #d93025; transform-origin: left; animation: nc-barrer 6s ease-out infinite; }
+  .nc-kora { display: flex; align-items: center; gap: 8px; animation: nc-apparaitre 6s ease-out infinite; }
+  .nc-kora img { border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
+  .nc-croix { width: 26px; height: 26px; border-radius: 50%; background: #d93025; display: grid; place-items: center; flex: none; animation: nc-croix 6s cubic-bezier(.3, 1.6, .5, 1) infinite; }
+  .nc-etiquette { font-weight: 800; font-size: 13.5px; color: #b4231a; animation: nc-etiquette 6s ease-out infinite; }
+  @keyframes nc-taper { 0% { max-width: 0; } 30%, 100% { max-width: 100%; } }
+  @keyframes nc-apparaitre { 0%, 34% { opacity: 0; transform: translateY(8px); } 42%, 100% { opacity: 1; transform: none; } }
+  @keyframes nc-barrer { 0%, 46% { transform: scaleX(0); } 54%, 100% { transform: scaleX(1); } }
+  @keyframes nc-croix { 0%, 52% { transform: scale(0); } 60%, 100% { transform: scale(1); } }
+  @keyframes nc-etiquette { 0%, 58% { opacity: 0; } 66%, 100% { opacity: 1; } }
+  body.calme .nc-scene *, body.calme .nc-scene { animation: none !important; }
+  @media (prefers-reduced-motion: reduce) { .nc-scene * { animation: none !important; } }
+  .nc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .nc-actions button { border: 0; border-radius: 14px; padding: 11px 10px; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; background: var(--brun-2); color: var(--titre); }
+  .nc-actions .nc-compris { background: var(--bois); color: #fff; }
   .maj-actions { display: flex; gap: 8px; justify-content: flex-end; }
   .maj-actions button { border: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-weight: 700; cursor: pointer; background: var(--bois); color: #fff; }
   .maj-actions button.discret { background: var(--brun-2); color: var(--titre); }
@@ -523,6 +555,8 @@
     <div class="identite">
       <span class="marque">KORA<small>lite</small></span>
       <span class="etat" id="etat" data-ton="pret" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="etat-txt">Prêt à vérifier</span></span>
+      <span class="sous-etat">Modèle non conversationnel</span>
+      <span class="reseau" id="reseau" data-etat="inconnu" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="reseau-txt">Connexion…</span></span>
     </div>
     <div class="tete-actions">
       <button type="button" class="langue-btn" id="langue" aria-pressed="false" title="Écrire en fon">
@@ -598,7 +632,7 @@
       <button type="button" class="ton" data-ton="&#x30C;" aria-label="Ton montant sur la lettre précédente" title="Ton montant">ǎ</button>
       <button type="button" data-car="Ɛ">Ɛ</button><button type="button" data-car="Ɔ">Ɔ</button><button type="button" data-car="Ɖ">Ɖ</button>
     </div>
-    <p class="hors-ligne" id="hors-ligne" role="status" hidden><i aria-hidden="true"></i>Hors ligne : la vérification marche. Fon et assistant disponibles avec internet.</p>
+    <p class="hors-ligne" id="hors-ligne" role="status" hidden><i aria-hidden="true"></i><span id="hors-ligne-txt">Hors connexion : la vérification marche quand même. Le fon revient avec internet.</span></p>
     <form class="barre-chat" id="formulaire">
       <button type="button" class="icone-btn" id="joindre" aria-label="Envoyer une capture d'écran" title="Envoyer une capture d'écran">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.8"/><path d="m21 15-4.5-4.5L6 21"/></svg>
@@ -708,6 +742,27 @@
 <div class="maj" id="maj" role="status" aria-live="polite" hidden>
   <p><b id="maj-titre">Nouvelle version de KORA-lite</b><span id="maj-texte"></span></p>
   <div class="maj-actions"><button type="button" class="discret" id="maj-tard">Plus tard</button><button type="button" id="maj-installer">Mettre à jour</button></div>
+</div>
+
+<div class="voile-nc" id="non-conv" hidden>
+  <section class="carte-nc" role="dialog" aria-modal="true" aria-labelledby="nc-titre" aria-describedby="nc-texte">
+    <div class="nc-scene" aria-hidden="true">
+      <div class="nc-moi"><span class="nc-tape">Coucou, bonjour, comment tu vas ?</span><b class="nc-barre"></b></div>
+      <div class="nc-kora">
+        <img src="icone-192.png" alt="" width="34" height="34">
+        <span class="nc-croix"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <span class="nc-etiquette">Modèle non conversationnel</span>
+      </div>
+    </div>
+    <h2 id="nc-titre">KORA-lite n'est pas un modèle conversationnel</h2>
+    <p id="nc-texte">Tu ne peux pas discuter avec lui. Pour l'utiliser, montre-lui ce qui ressemble à une arnaque : une capture d'écran, un message reçu ou un appel.</p>
+    <div class="nc-actions">
+      <button type="button" data-nc="capture">Envoyer une capture</button>
+      <button type="button" data-nc="message">Coller un message reçu</button>
+      <button type="button" data-nc="appel">Suivre un appel</button>
+      <button type="button" class="nc-compris" data-nc="ok">Compris</button>
+    </div>
+  </section>
 </div>
 
 <div class="voile" id="voile-histo" hidden>

@@ -91,7 +91,7 @@ const v2 = await page.evaluate(() => [...document.querySelectorAll("article.verd
 verifier(/KORA-lite/.test(v2), "après « Retirer » : KORA-lite analyse seul")
 
 // sans rapport avec le cerveau : les polices de la page et la vérification hebdomadaire de KORA-lite (lot 3)
-const autres = exterieur.filter((u) => !/fonts\.(googleapis|gstatic)\.com|\/web\/modele\.json$/.test(u))
+const autres = exterieur.filter((u) => !/fonts\.(googleapis|gstatic)\.com|\/web\/modele\.json$|huggingface\.co\/favicon\.ico/.test(u)) // + sonde de connexion, sans donnée
 verifier(autres.length === 0, `aucune autre requête vers l'extérieur (polices et mise à jour de KORA-lite mises à part) (${autres.length}${autres.length ? " : " + autres.slice(0, 3).join(", ") : ""})`)
 verifier(erreurs.length === 0, `aucune erreur JavaScript${erreurs.length ? " : " + erreurs.join(" | ") : ""}`)
 await navigateur.close()
