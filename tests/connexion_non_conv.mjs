@@ -86,7 +86,9 @@ async function envoyer(texte) {
 }
 await envoyer("Coucou, bonjour, comment tu vas ?")
 const carte = page.locator("#non-conv")
-verifier(await carte.isVisible(), "« Coucou, bonjour, comment tu vas ? » → carte superposée")
+// attendre la carte (pas un délai fixe : sous charge, la réponse de KORA peut prendre plus d'une seconde)
+const carteVisible = () => carte.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false)
+verifier(await carteVisible(), "« Coucou, bonjour, comment tu vas ? » → carte superposée")
 verifier(/Modèle non conversationnel/.test(await carte.innerText()) && /pas un modèle conversationnel/.test(await carte.innerText()), "carte : « Modèle non conversationnel » et l'explication")
 verifier(await page.evaluate(() => ["nc-tape", "nc-kora", "nc-barre", "nc-croix"].every((c) => getComputedStyle(document.querySelector("#non-conv ." + c)).animationName !== "none")), "carte : mini-animation (message tapé, KORA, barre et croix rouges)")
 verifier(await page.evaluate(() => getComputedStyle(document.querySelector("#non-conv .nc-croix")).backgroundColor === "rgb(217, 48, 37)"), "croix rouge")
@@ -94,11 +96,11 @@ verifier(await page.evaluate(() => document.activeElement?.classList.contains("n
 await page.click("#non-conv .nc-compris")
 verifier(await carte.isHidden(), "« Compris » ferme la carte")
 await envoyer("ça va ?")
-verifier(await carte.isVisible(), "deuxième essai (« ça va ? ») : la carte revient")
+verifier(await carteVisible(), "deuxième essai (« ça va ? ») : la carte revient")
 await page.keyboard.press("Escape")
 verifier(await carte.isHidden(), "Échap ferme la carte")
 await envoyer("Raconte-moi une blague")
-verifier(await carte.isVisible(), "question hors sujet : la carte revient")
+verifier(await carteVisible(), "question hors sujet : la carte revient")
 await page.click('#non-conv [data-nc="message"]')
 verifier(await carte.isHidden() && (await page.getAttribute("#saisie", "placeholder")) === "Colle le message à vérifier…", "« Coller un message reçu » : prêt à vérifier")
 await page.evaluate(() => { document.getElementById("saisie").placeholder = "" })
@@ -116,6 +118,7 @@ verifier(versLeSpace.length === 0, `aucun appel au Space pour bavarder (${versLe
 // 6. mouvements réduits : la carte reste lisible, sans animation
 await page.emulateMedia({ reducedMotion: "reduce" })
 await envoyer("salut")
+await carteVisible()
 verifier(await page.evaluate(() => getComputedStyle(document.querySelector("#non-conv .nc-tape")).animationName === "none"), "mouvements réduits : pas d'animation, image finale affichée")
 
 verifier(erreurs.length === 0, `aucune erreur JavaScript${erreurs.length ? " : " + erreurs.join(" | ") : ""}`)

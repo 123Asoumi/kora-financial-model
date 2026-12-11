@@ -1003,6 +1003,7 @@ let modeVerif = false // le prochain message tapé sera vérifié
 function activerVerif(oui = true) {
     modeVerif = oui
     saisie.placeholder = oui ? "Colle le message à vérifier…" : modeFon() ? "Écris en fon…" : "Écris à KORA…"
+    ajusterSaisie() // un texte d'aide plus court ou plus long : la barre reprend sa hauteur (avant : elle restait haute)
     if (oui) saisie.focus()
 }
 function ressembleMessageRecu(fr) {

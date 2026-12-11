@@ -4,6 +4,15 @@ Une seule version pour tout le projet : celle de `package.json`. L'application w
 
 Pour publier une nouvelle version : changer le numéro dans `package.json`, `desktop/package.json`, `web/kora_lite.json`, `web/sw.js` et `web/index.html`, puis lancer `python lite/empreinte_modele.py` (le test indique ce qui manque), ajouter une section ici, puis envoyer sur `main`. Le workflow GitHub **« Publier une version »** se lance tout seul et crée la version GitHub avec l'APK Android signée et l'installateur Windows. Les téléphones la proposent ensuite à la mise à jour.
 
+## [Non publié]
+
+### Finition du design (méthode « polish » du design-toolkit)
+- **Bug corrigé : après une vérification, la barre de saisie restait haute** (deux lignes vides) : le texte d'aide passait de « Colle le message à vérifier… » à « Écris à KORA… » sans que la hauteur soit recalculée.
+- Menu de la mascotte : un voile sombre derrière ses boutons, qui ne se mêlent plus aux messages du fil ; boutons de 48 px.
+- Carte de verdict : la couleur du risque fait tout le tour de la carte, au lieu d'une bande en haut qui se heurtait aux coins arrondis.
+- « Comment KORA a décidé » : chevron aux couleurs de l'appli au lieu du triangle du navigateur, zone tactile de 44 px ; bouton « Écouter » à 44 px (avant 34).
+- Accueil de bienvenue : seulement « Modèle non conversationnel » sous le nom, sans l'état ni le réseau ; textes de l'en-tête à 12 px minimum ; chiffres alignés.
+
 ## [1.0.16] — 2026-12-11
 
 ### La connexion est vraiment détectée

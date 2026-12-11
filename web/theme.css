@@ -125,7 +125,8 @@ body.s-chat:has(.app.vide) .perso { transition: opacity .25s; }
 /* carte de verdict */
 .verdict {
   background: #fff; color: var(--encre); border-radius: 28px; padding: 16px 18px 16px; max-width: 620px; box-sizing: border-box;
-  border-top: 10px solid var(--c, #5B2FD6); box-shadow: 0 16px 30px -18px rgba(30,21,53,.45);
+  /* la couleur du risque fait tout le tour de la carte (avant : une bande de 10 px en haut, qui se heurtait aux coins arrondis) */
+  border: 2px solid var(--c, #5B2FD6); box-shadow: 0 16px 30px -18px rgba(30,21,53,.45);
 }
 .verdict h2 { font-size: 24px; margin: 12px 0 12px; }
 .statut { background: var(--c); color: #fff; }
@@ -251,3 +252,29 @@ body.grand .fil, body.grand .feuille { zoom: 1.14; }
   .nav-aide button { min-height: 0; padding: 0; color: var(--bois); font-size: 13px; font-weight: 800; }
   .nav-aide button:hover { background: none; }
 }
+
+/* ============================================================
+   Passe de finition (méthode « polish » du design-toolkit, impeccable)
+   ============================================================ */
+/* menu de la mascotte : un voile derrière, pour que ses boutons ne se mêlent plus au fil */
+body.s-chat::after {
+  content: ""; position: fixed; inset: 0; z-index: 69; background: rgba(30, 21, 53, .36);
+  opacity: 0; pointer-events: none; transition: opacity .2s ease-out;
+}
+body.s-chat.menu-ouvert::after { opacity: 1; }
+.menu-bulle button { min-height: 48px; }
+/* « Écouter la réponse » : cible tactile de 44 px au lieu de 34 */
+.msg-kora > .lire { width: 44px; height: 44px; }
+/* « Comment KORA a décidé » : un chevron du thème au lieu du triangle du navigateur */
+details.curieux summary { list-style: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--bois-fonce); }
+details.curieux summary::-webkit-details-marker { display: none; }
+details.curieux summary::before {
+  content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: rotate(-45deg); transition: transform .2s ease-out; flex: none;
+}
+details.curieux[open] summary::before { transform: rotate(45deg); }
+/* accueil de bienvenue : on garde la nature du modèle, sans l'état de vérification ni du réseau */
+.app.onb .etat, .app.onb .reseau { display: none; }
+/* chiffres et pourcentages alignés */
+.etat, .proba, .chiffres strong, .appel-direct { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { body.s-chat::after, details.curieux summary::before { transition: none; } }
