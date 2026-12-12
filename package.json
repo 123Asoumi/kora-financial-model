@@ -2,7 +2,7 @@
   "name": "kora-lite",
   "version": "1.0.16",
   "private": true,
-  "description": "KORA-lite : le bouclier anti-arnaque Mobile Money (appli web + appli Android Capacitor)",
+  "description": "KORA-lite : le bouclier contre les arnaques numériques (appli web + appli Android Capacitor)",
   "scripts": {
     "android:sync": "cap sync android",
     "android:apk": "cap sync android && cd android && ./gradlew assembleDebug",

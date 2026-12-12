@@ -1,4 +1,4 @@
-# KORA-lite — le bouclier anti-arnaque Mobile Money
+# KORA-lite — le bouclier contre les arnaques numériques
 
 **Version 1.0.0** · [journal des versions](CHANGELOG.md)
 

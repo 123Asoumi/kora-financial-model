@@ -1031,7 +1031,7 @@ async function proposerVerif(fr, original) {
 const PETITES_PHRASES = [
     [/^(merci|mrc|thanks|thank you)\b/i, "Avec plaisir ! Je reste là si tu as un message, une capture ou un appel à vérifier."],
     [/(?:^|[\s,.!?])(ça va|ca va|cv|comment (tu )?vas|comment allez)(?=$|[\s,.!?])/i, null], // bavardage : fenêtre « non conversationnel »
-    [/\b(qui es[- ]tu|tu es qui|t'es qui|c'est quoi kora|tu sers à quoi|que sais[- ]tu faire)\b/i, "Je suis KORA, ton assistant contre les arnaques Mobile Money. Envoie-moi une capture d'écran, suis un appel avec moi, ou touche « Vérifier un message » : je te dis si c'est une arnaque et quoi faire."],
+    [/\b(qui es[- ]tu|tu es qui|t'es qui|c'est quoi kora|tu sers à quoi|que sais[- ]tu faire)\b/i, "Je suis KORA, ton assistant contre les arnaques numériques et les comportements suspects. Envoie-moi une capture d'écran, suis un appel avec moi, ou touche « Vérifier un message » : je te dis si c'est une arnaque et quoi faire."],
     [/^(ok|okay|d'accord|dac|super|cool|top|parfait|bien)\b[ !.]*$/i, "Parfait ! Je suis là si tu as besoin de vérifier quelque chose."],
 ]
 async function discuter(fr) {
@@ -1069,7 +1069,7 @@ const IDEES = [
     ["sms", "Vérifier un message", "Colle le SMS ou le message WhatsApp", () => { if (!document.body.classList.contains("s-chat")) entrerDiscussion(); activerVerif() }],
     ["capture", "Envoyer une capture", "KORA lit le texte de l'image", () => $("fichier").click()],
     ["urgence", "J'ai déjà payé", "Les gestes à faire tout de suite", () => urgenceDirecte()],
-    ["question", "Reconnaître un faux agent", "Les signes qui ne trompent pas", () => envoyer("Comment reconnaître un faux agent Mobile Money ?")],
+    ["question", "Reconnaître un faux agent", "Les signes qui ne trompent pas", () => envoyer("Comment reconnaître un faux agent ?")],
 ]
 for (const [ic, titre, sous, action] of IDEES) {
     const b = el("button")

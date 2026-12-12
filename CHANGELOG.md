@@ -10,6 +10,10 @@ Pour publier une nouvelle version : changer le numéro dans `package.json`, `des
 - **Après le mode avion, l'indicateur pouvait rester sur « Hors ligne »** : une vérification de connexion terminée tout de suite restait marquée « en cours » et bloquait les suivantes. Corrigé.
 - Quand le téléphone signale lui-même qu'il n'a aucun réseau (mode avion), KORA le croit sans faire de requête ; seul « connecté » est vérifié.
 
+### KORA se présente comme un détecteur d'arnaques numériques
+- Les textes de l'appli ne parlent plus seulement de Mobile Money : KORA repère **les arnaques numériques et les comportements suspects** (message, capture, appel). Changés : la carte d'accueil, « qui es-tu ? », le catalogue des arnaques, « À propos », la description de l'appli (page, manifeste, `package.json`, README).
+- Les exemples et la détection restent les mêmes : faux agents, faux dépôts, faux gains, demandes de code, comptes « bloqués ».
+
 ### Retour au design d'origine, en-tête et discussion allégés
 - Le thème violet d'origine revient (le « design épuré » est retiré).
 - **En-tête** : plus aucun texte ; les lignes « KORA lite », « Prêt à vérifier », « Modèle non conversationnel » et « En ligne » ne s'affichent plus (elles restent lues par les lecteurs d'écran). La connexion reste signalée par les messages « Connexion rétablie… » / « Tu es hors connexion… » et par le bandeau « Hors connexion » au-dessus de la saisie.
