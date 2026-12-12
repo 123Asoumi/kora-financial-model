@@ -316,7 +316,7 @@ body.s-chat .compo { padding-left: 12px; }
    Couleurs, police et mascotte restent celles de KORA.
    ============================================================ */
 @media (max-width: 1099px) {
-  body.s-chat { background: #ECE5FC; --tete-h: calc(64px + env(safe-area-inset-top)); --nav-h: 86px; }
+  body.s-chat { background: #ECE5FC; --tete-h: calc(64px + env(safe-area-inset-top)); --nav-h: 0px; }
   body.s-chat:not(:has(.app.vide)) { --tete-h: calc(96px + env(safe-area-inset-top)); }
   body.s-chat .tete { min-height: var(--tete-h); padding: env(safe-area-inset-top) 14px 0; align-items: center; justify-content: space-between; }
   body.s-chat:not(:has(.app.vide)) .tete { min-height: var(--tete-h); }
@@ -354,27 +354,8 @@ body.s-chat .compo { padding-left: 12px; }
   }
   body.s-chat.menu-ouvert .menu-bulle { transform: none; }
 
-  /* barre d'onglets : quatre icônes dans un cadre arrondi ; l'onglet actif dans une pastille */
-  body.s-chat .nav-bas {
-    left: 12px; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); height: 70px; padding: 0 8px;
-    border-radius: 28px; background: #fff; justify-content: space-around;
-    box-shadow: inset 0 0 0 1px var(--ligne), 0 10px 26px -18px rgba(30,21,53,.5);
-  }
-  .nav-bas .fab { display: none; }
-  .nav-bas button { font-size: 0; gap: 0; width: 76px; min-height: 52px; border-radius: 999px; align-content: center; color: var(--discret); }
-  .nav-bas button[aria-current="page"] { background: var(--brun-2); color: var(--bois); }
-  .nav-bas button svg { width: 25px; height: 25px; }
-
-  /* discussion vide : la mascotte au centre de la feuille, la salutation dessous */
-  body.s-chat:has(.app.vide) { --pw: 128px; --ph: 166px; }
-  body.s-chat:has(.app.vide) .perso {
-    left: calc(50% - var(--pw) / 2); right: auto; bottom: auto; top: calc(var(--tete-h) + 6vh); z-index: 62;
-  }
-  .app.vide .accueil { padding-top: calc(6vh + var(--ph) - 18px); margin: 0; }
-  .app.vide .accueil .salut { text-align: center; font-size: 28px; margin: 0; color: var(--titre); }
-  .app.vide .accueil .accroche { text-align: center; color: var(--texte-doux); font-size: 15.5px; line-height: 1.45; margin: 0 auto 10px; max-width: 32ch; }
-  .app.vide .accueil .hero, .app.vide .accueil .rubrique { display: none; }
-  .app.vide .idees button { min-height: 104px; }
+  /* plus de barre du bas : Historique, Arnaques, Paramètres et À propos sont dans le menu (bouton en haut à gauche),
+     « Nouvelle conversation » (le crayon) ramène à l'accueil */
+  body.s-chat .nav-bas { display: none; }
+  body.s-chat .compo { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 }
-.accueil .accroche { display: none; }
-@media (max-width: 1099px) { .app.vide .accueil .accroche { display: block; } }
