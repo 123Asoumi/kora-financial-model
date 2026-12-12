@@ -305,13 +305,76 @@ body.s-chat:not(:has(.app.vide)) .perso-bulle { display: none; }
   }
 }
 body.s-chat .compo { padding-left: 12px; }
-/* le « + » du bas ouvre le menu (capture, appel, message…), juste au-dessus de lui */
-body.s-chat .menu-bulle {
-  left: 50%; bottom: calc(var(--nav-h) + 22px + env(safe-area-inset-bottom)); align-items: center;
-  transform: translate(-50%, 8px) scale(.97);
-}
-body.s-chat.menu-ouvert .menu-bulle { transform: translate(-50%, 0); }
 @media (min-width: 1100px) {
   body.s-chat .menu-bulle { left: calc(var(--nav-l) + 16px); top: 96px; bottom: auto; align-items: flex-start; transform: translateY(-6px); }
   body.s-chat.menu-ouvert .menu-bulle { transform: none; }
 }
+
+/* ============================================================
+   Disposition : bouton menu à gauche, une grande feuille arrondie pour la discussion,
+   barre de saisie avec le « + » intégré, barre d'onglets à icônes dans un cadre arrondi.
+   Couleurs, police et mascotte restent celles de KORA.
+   ============================================================ */
+@media (max-width: 1099px) {
+  body.s-chat { background: #ECE5FC; --tete-h: calc(64px + env(safe-area-inset-top)); --nav-h: 86px; }
+  body.s-chat:not(:has(.app.vide)) { --tete-h: calc(96px + env(safe-area-inset-top)); }
+  body.s-chat .tete { min-height: var(--tete-h); padding: env(safe-area-inset-top) 14px 0; align-items: center; justify-content: space-between; }
+  body.s-chat:not(:has(.app.vide)) .tete { min-height: var(--tete-h); }
+  body.s-chat .tete .icone-btn, body.s-chat .langue-btn {
+    height: 48px; min-width: 48px; background: #fff; box-shadow: 0 1px 2px rgba(30,21,53,.08), inset 0 0 0 1px var(--ligne);
+  }
+  body.s-chat .langue-btn { border-radius: 999px; padding: 0 14px; }
+  body.s-chat .tete-actions { gap: 6px; }
+
+  /* la feuille : la discussion se pose sur une grande carte blanche aux coins arrondis */
+  body.s-chat .app { isolation: isolate; }
+  body.s-chat .app::before {
+    content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: var(--tete-h);
+    bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); background: #fff; border-radius: 32px;
+    box-shadow: inset 0 0 0 1px var(--ligne);
+  }
+  body.s-chat .fil { padding-top: 18px; border-radius: 32px 32px 0 0; }
+
+  /* barre de saisie : une pilule, le « + » à gauche (capture, appel, message…), micro et envoi à droite */
+  body.s-chat .compo { padding: 6px 14px 12px; }
+  body.s-chat .barre-chat {
+    align-items: center; gap: 6px; padding: 7px; border-radius: 999px; background: #fff;
+    box-shadow: inset 0 0 0 1.5px var(--brun-3), 0 8px 24px -16px rgba(30,21,53,.45);
+  }
+  body.s-chat .barre-chat:focus-within { box-shadow: inset 0 0 0 2px var(--bois), 0 8px 24px -16px rgba(30,21,53,.45); }
+  .barre-chat .icone-btn.plus, .barre-chat .micro { width: 44px; height: 44px; flex: none; background: var(--brun-2); box-shadow: none; color: var(--titre); }
+  .barre-chat .icone-btn.plus[aria-expanded="true"] { background: var(--bois); color: #fff; }
+  .barre-chat .envoyer { width: 46px; height: 46px; }
+  body.s-chat .barre-chat textarea { align-self: center; }
+
+  /* menu du « + » : juste au-dessus de la barre de saisie, à gauche */
+  body.s-chat .menu-bulle {
+    left: 16px; right: auto; bottom: calc(var(--nav-h) + 84px + env(safe-area-inset-bottom)); align-items: flex-start;
+    transform: translateY(8px) scale(.97); transform-origin: left bottom;
+  }
+  body.s-chat.menu-ouvert .menu-bulle { transform: none; }
+
+  /* barre d'onglets : quatre icônes dans un cadre arrondi ; l'onglet actif dans une pastille */
+  body.s-chat .nav-bas {
+    left: 12px; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); height: 70px; padding: 0 8px;
+    border-radius: 28px; background: #fff; justify-content: space-around;
+    box-shadow: inset 0 0 0 1px var(--ligne), 0 10px 26px -18px rgba(30,21,53,.5);
+  }
+  .nav-bas .fab { display: none; }
+  .nav-bas button { font-size: 0; gap: 0; width: 76px; min-height: 52px; border-radius: 999px; align-content: center; color: var(--discret); }
+  .nav-bas button[aria-current="page"] { background: var(--brun-2); color: var(--bois); }
+  .nav-bas button svg { width: 25px; height: 25px; }
+
+  /* discussion vide : la mascotte au centre de la feuille, la salutation dessous */
+  body.s-chat:has(.app.vide) { --pw: 128px; --ph: 166px; }
+  body.s-chat:has(.app.vide) .perso {
+    left: calc(50% - var(--pw) / 2); right: auto; bottom: auto; top: calc(var(--tete-h) + 6vh); z-index: 62;
+  }
+  .app.vide .accueil { padding-top: calc(6vh + var(--ph) - 18px); margin: 0; }
+  .app.vide .accueil .salut { text-align: center; font-size: 28px; margin: 0; color: var(--titre); }
+  .app.vide .accueil .accroche { text-align: center; color: var(--texte-doux); font-size: 15.5px; line-height: 1.45; margin: 0 auto 10px; max-width: 32ch; }
+  .app.vide .accueil .hero, .app.vide .accueil .rubrique { display: none; }
+  .app.vide .idees button { min-height: 104px; }
+}
+.accueil .accroche { display: none; }
+@media (max-width: 1099px) { .app.vide .accueil .accroche { display: block; } }

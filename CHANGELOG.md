@@ -13,8 +13,13 @@ Pour publier une nouvelle version : changer le numéro dans `package.json`, `des
 ### Retour au design d'origine, en-tête et discussion allégés
 - Le thème violet d'origine revient (le « design épuré » est retiré).
 - **En-tête** : plus aucun texte ; les lignes « KORA lite », « Prêt à vérifier », « Modèle non conversationnel » et « En ligne » ne s'affichent plus (elles restent lues par les lecteurs d'écran). La connexion reste signalée par les messages « Connexion rétablie… » / « Tu es hors connexion… » et par le bandeau « Hors connexion » au-dessus de la saisie.
-- **Discussion** : la mascotte quitte le bas à gauche et se place **en haut, au centre** de l'en-tête ; la toucher ouvre toujours son menu. La barre de saisie prend toute la largeur. Sur l'accueil, la mascotte reste dans la carte d'accroche.
-- Le bouton **« + »** de la barre du bas ouvre maintenant le menu Envoyer une capture / Partager mon écran / Suivre un appel / Écrire un message / Partager depuis une autre appli (en plus de la mascotte). « Nouvelle conversation » reste le crayon de l'en-tête.
+- **Discussion** : la mascotte quitte le bas à gauche et se place **en haut, au centre** de l'en-tête ; la toucher ouvre toujours son menu. La barre de saisie prend toute la largeur. Sur l'accueil, elle est au centre de la feuille.
+- **Nouvelle disposition** (couleurs, police et mascotte de KORA inchangées) :
+  - en haut : le bouton menu à gauche ; la langue et « Nouvelle conversation » à droite, en boutons ronds ;
+  - la discussion se pose sur une grande feuille blanche aux coins arrondis ;
+  - accueil : la mascotte au centre, « Bonjour » et une phrase d'accroche dessous, puis les quatre cartes « Par où commencer » ; la grande carte violette disparaît ;
+  - barre de saisie en pilule avec un **« + »** à gauche, qui ouvre le menu Envoyer une capture / Partager mon écran / Suivre un appel / Écrire un message / Partager depuis une autre appli (la mascotte l'ouvre aussi) ;
+  - barre du bas : quatre icônes (Accueil, Historique, Arnaques, Profil) dans un cadre arrondi, l'onglet actif dans une pastille ; le gros bouton « + » central est retiré (il reste dans la barre latérale sur grand écran).
 
 ### Finition du design (méthode « polish » du design-toolkit)
 - **Bug corrigé : après une vérification, la barre de saisie restait haute** (deux lignes vides) : le texte d'aide passait de « Colle le message à vérifier… » à « Écris à KORA… » sans que la hauteur soit recalculée.

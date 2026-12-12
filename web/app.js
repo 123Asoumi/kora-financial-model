@@ -96,15 +96,17 @@ function basculerMenu() {
     const ouvert = document.body.classList.toggle("menu-ouvert")
     $("poignee").setAttribute("aria-expanded", String(ouvert))
     document.querySelector(".nav-bas .fab")?.setAttribute("aria-expanded", String(ouvert))
+    $("joindre").setAttribute("aria-expanded", String(ouvert))
     if (ouvert) { bulles.cacher(); envoyerMascotte({ emotion: "surpris" }); $("menu-bulle").querySelector("button:not([hidden])")?.focus() }
 }
 function fermerMenu() {
     document.body.classList.remove("menu-ouvert")
     $("poignee")?.setAttribute("aria-expanded", "false")
     document.querySelector(".nav-bas .fab")?.setAttribute("aria-expanded", "false")
+    $("joindre")?.setAttribute("aria-expanded", "false")
 }
 document.addEventListener("pointerdown", (e) => {
-    if (document.body.classList.contains("menu-ouvert") && !e.target.closest("#menu-bulle, #poignee, .nav-bas .fab")) fermerMenu()
+    if (document.body.classList.contains("menu-ouvert") && !e.target.closest("#menu-bulle, #poignee, .nav-bas .fab, #joindre")) fermerMenu()
 })
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermerMenu() })
 if (navigator.mediaDevices?.getDisplayMedia && !matchMedia("(pointer: coarse)").matches && !estAppli)
@@ -1155,7 +1157,7 @@ async function lireImage(fichier, etiquette = "Capture d'écran") {
             etat("Prêt à vérifier", "pret")
     }
 }
-$("joindre").addEventListener("click", () => $("fichier").click())
+$("joindre").addEventListener("click", () => basculerMenu())
 $("fichier").addEventListener("change", (e) => { lireImage(e.target.files[0]); e.target.value = "" })
 document.addEventListener("paste", (e) => {
     const img = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"))

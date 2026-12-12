@@ -552,6 +552,9 @@
 
 <div class="app onb" id="app">
   <header class="tete">
+      <button class="icone-btn" id="menu-btn" type="button" aria-label="Menu" title="Menu" aria-expanded="false" aria-controls="tiroir">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+      </button>
     <div class="identite">
       <span class="marque">KORA<small>lite</small></span>
       <span class="etat" id="etat" data-ton="pret" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="etat-txt">Prêt à vérifier</span></span>
@@ -563,9 +566,6 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 3.8 6 3.8 9.5s-1.2 6.9-3.8 9.5c-2.6-2.6-3.8-6-3.8-9.5S9.4 5.1 12 2.5Z"/></svg><span id="langue-txt">FR</span></button>
       <button class="icone-btn" id="nouveau" type="button" aria-label="Nouvelle conversation" title="Nouvelle conversation">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-      </button>
-      <button class="icone-btn" id="menu-btn" type="button" aria-label="Menu" title="Menu" aria-expanded="false" aria-controls="tiroir">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
       </button>
     </div>
   </header>
@@ -610,6 +610,7 @@
   <main class="fil" id="fil" aria-live="polite" aria-label="Discussion avec KORA">
     <div class="accueil" id="accueil">
       <p class="salut" id="salut">Bonjour 👋</p>
+      <p class="accroche">Un message te paraît louche ? Montre-le à KORA : il te dit si c'est une arnaque, et quoi faire.</p>
       <section class="hero" aria-label="Vérifier un message">
         <h1>Un message te paraît louche ?</h1>
         <p>Envoie-le à KORA : il te dit si c'est une arnaque Mobile Money, et quoi faire.</p>
@@ -634,8 +635,8 @@
     </div>
     <p class="hors-ligne" id="hors-ligne" role="status" hidden><i aria-hidden="true"></i><span id="hors-ligne-txt">Hors connexion : la vérification marche quand même. Le fon revient avec internet.</span></p>
     <form class="barre-chat" id="formulaire">
-      <button type="button" class="icone-btn" id="joindre" aria-label="Envoyer une capture d'écran" title="Envoyer une capture d'écran">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.8"/><path d="m21 15-4.5-4.5L6 21"/></svg>
+      <button type="button" class="icone-btn plus" id="joindre" aria-label="Montrer quelque chose à KORA : capture, appel ou message" title="Capture, appel ou message" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-bulle">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
       <input type="file" id="fichier" accept="image/*" class="sr" tabindex="-1">
       <label class="sr" for="saisie">Message à vérifier</label>
