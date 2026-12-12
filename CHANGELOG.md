@@ -10,11 +10,11 @@ Pour publier une nouvelle version : changer le numéro dans `package.json`, `des
 - **Après le mode avion, l'indicateur pouvait rester sur « Hors ligne »** : une vérification de connexion terminée tout de suite restait marquée « en cours » et bloquait les suivantes. Corrigé.
 - Quand le téléphone signale lui-même qu'il n'a aucun réseau (mode avion), KORA le croit sans faire de requête ; seul « connecté » est vérifié.
 
-### Design épuré (design-toolkit : impeccable « distill » et « quieter »)
-- Une appli de discussion calme : fond clair chaud, surfaces blanches à filet fin, **une seule couleur d'accent** (le violet KORA) pour l'action principale.
-- Plus de dégradés ni de grandes ombres : la carte d'accroche, les tuiles « Par où commencer », le conseil du jour et le catalogue des arnaques deviennent des cartes blanches au lieu de cartes violettes, vertes, orange et rouges.
-- Ma bulle en gris clair ; réponses à choisir en contour neutre ; icônes de l'en-tête sans pastilles ; barre du bas plate avec un bouton « + » plus petit.
-- Les couleurs de risque (rouge, orange, vert) restent sur le verdict : elles portent une information. Mascotte, textes et fonctionnement inchangés.
+### Retour au design d'origine, en-tête et discussion allégés
+- Le thème violet d'origine revient (le « design épuré » est retiré).
+- **En-tête** : seulement « KORA », centré en haut ; les lignes « KORA lite », « Prêt à vérifier », « Modèle non conversationnel » et « En ligne » ne s'affichent plus (elles restent lues par les lecteurs d'écran). La connexion reste signalée par les messages « Connexion rétablie… » / « Tu es hors connexion… » et par le bandeau « Hors connexion » au-dessus de la saisie.
+- **Discussion** : plus de mascotte en bas à gauche ; la barre de saisie prend toute la largeur. La mascotte reste sur l'accueil.
+- Le bouton **« + »** de la barre du bas ouvre maintenant le menu Envoyer une capture / Partager mon écran / Suivre un appel / Écrire un message / Partager depuis une autre appli (avant : via la mascotte). « Nouvelle conversation » reste le crayon de l'en-tête.
 
 ### Finition du design (méthode « polish » du design-toolkit)
 - **Bug corrigé : après une vérification, la barre de saisie restait haute** (deux lignes vides) : le texte d'aide passait de « Colle le message à vérifier… » à « Écris à KORA… » sans que la hauteur soit recalculée.

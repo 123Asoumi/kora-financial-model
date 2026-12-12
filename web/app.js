@@ -95,14 +95,16 @@ $("poignee").addEventListener("click", () => basculerMenu())
 function basculerMenu() {
     const ouvert = document.body.classList.toggle("menu-ouvert")
     $("poignee").setAttribute("aria-expanded", String(ouvert))
+    document.querySelector(".nav-bas .fab")?.setAttribute("aria-expanded", String(ouvert))
     if (ouvert) { bulles.cacher(); envoyerMascotte({ emotion: "surpris" }); $("menu-bulle").querySelector("button:not([hidden])")?.focus() }
 }
 function fermerMenu() {
     document.body.classList.remove("menu-ouvert")
     $("poignee")?.setAttribute("aria-expanded", "false")
+    document.querySelector(".nav-bas .fab")?.setAttribute("aria-expanded", "false")
 }
 document.addEventListener("pointerdown", (e) => {
-    if (document.body.classList.contains("menu-ouvert") && !e.target.closest("#menu-bulle, #poignee")) fermerMenu()
+    if (document.body.classList.contains("menu-ouvert") && !e.target.closest("#menu-bulle, #poignee, .nav-bas .fab")) fermerMenu()
 })
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermerMenu() })
 if (navigator.mediaDevices?.getDisplayMedia && !matchMedia("(pointer: coarse)").matches && !estAppli)
@@ -1637,7 +1639,8 @@ document.addEventListener("keydown", (e) => {
 
 const ALLER = {
     accueil: () => { fil.scrollTo({ top: 0, behavior: calme() ? "auto" : "smooth" }); majNav("accueil") },
-    nouveau: () => { $("nouveau").click(); saisie.focus() },
+    // le « + » ouvre le menu des façons de montrer quelque chose à KORA (avant : celui de la mascotte)
+    nouveau: () => basculerMenu(),
     discussion: () => saisie.focus(),
     verifier: () => activerVerif(),
     historique: () => { afficherHisto(); ouvrirFeuille($("voile-histo")) },
