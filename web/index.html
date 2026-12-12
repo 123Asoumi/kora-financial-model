@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>KORA — Vérifie un message avant de payer</title>
-<meta name="description" content="KORA repère les arnaques Mobile Money dans un SMS, un message ou une capture d'écran (français, fon) et t'explique quoi faire. L'analyse se fait sur ton téléphone.">
+<meta name="description" content="KORA repère les arnaques numériques et les comportements suspects dans un SMS, un message, une capture d'écran ou un appel (français, fon) et t'explique quoi faire. L'analyse se fait sur ton téléphone.">
 <meta name="theme-color" content="#F6F3FF">
 <meta property="og:title" content="KORA — Vérifie un message avant de payer">
-<meta property="og:description" content="Envoie un SMS, un message ou une capture à KORA : il te dit si c'est une arnaque Mobile Money et quoi faire.">
+<meta property="og:description" content="Envoie un SMS, un message ou une capture à KORA : il te dit si c'est une arnaque numérique et quoi faire.">
 <meta property="og:image" content="https://kora-0-01.vercel.app/apercu.png">
 <meta property="og:url" content="https://kora-0-01.vercel.app/">
 <meta name="twitter:card" content="summary_large_image">
@@ -56,7 +56,7 @@
     background: radial-gradient(640px 480px at 50% 42%, #fbf1df 0%, var(--noir) 72%);
     transition: opacity .55s ease, visibility .55s;
   }
-  .splash.fini { opacity: 0; visibility: hidden; }
+  .splash.fini { opacity: 0; visibility: hidden; pointer-events: none; } /* pendant le fondu, les touchers passent déjà à l'appli */
   .splash-coeur { display: grid; justify-items: center; gap: 10px; width: min(300px, 78vw); }
   .cordes { display: flex; gap: 14px; height: 132px; margin-bottom: 8px; }
   .cordes i {
@@ -466,8 +466,8 @@
   .maj p { margin: 0; display: grid; gap: 2px; }
   .maj p span { color: var(--texte-doux); font-size: 14px; }
   /* connexion et nature du modèle, sous « Prêt à vérifier » */
-  .sous-etat { font-size: 11.5px; font-weight: 700; color: var(--texte-doux); white-space: nowrap; }
-  .reseau { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: var(--texte-doux); }
+  .sous-etat { font-size: 12px; font-weight: 700; color: var(--texte-doux); white-space: nowrap; }
+  .reseau { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--texte-doux); }
   .reseau i { width: 7px; height: 7px; border-radius: 50%; background: var(--discret); flex: none; }
   .reseau[data-etat="en-ligne"] i { background: #1f9d55; }
   .reseau[data-etat="hors-ligne"] { color: #b4231a; }
@@ -552,6 +552,9 @@
 
 <div class="app onb" id="app">
   <header class="tete">
+      <button class="icone-btn" id="menu-btn" type="button" aria-label="Menu" title="Menu" aria-expanded="false" aria-controls="tiroir">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+      </button>
     <div class="identite">
       <span class="marque">KORA<small>lite</small></span>
       <span class="etat" id="etat" data-ton="pret" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="etat-txt">Prêt à vérifier</span></span>
@@ -563,9 +566,6 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 3.8 6 3.8 9.5s-1.2 6.9-3.8 9.5c-2.6-2.6-3.8-6-3.8-9.5S9.4 5.1 12 2.5Z"/></svg><span id="langue-txt">FR</span></button>
       <button class="icone-btn" id="nouveau" type="button" aria-label="Nouvelle conversation" title="Nouvelle conversation">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-      </button>
-      <button class="icone-btn" id="menu-btn" type="button" aria-label="Menu" title="Menu" aria-expanded="false" aria-controls="tiroir">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
       </button>
     </div>
   </header>
@@ -612,7 +612,7 @@
       <p class="salut" id="salut">Bonjour 👋</p>
       <section class="hero" aria-label="Vérifier un message">
         <h1>Un message te paraît louche ?</h1>
-        <p>Envoie-le à KORA : il te dit si c'est une arnaque Mobile Money, et quoi faire.</p>
+        <p>Envoie-le à KORA : il te dit si c'est une arnaque ou un comportement suspect, et quoi faire.</p>
         <div class="hero-actions">
           <button type="button" class="clair" data-nav="verifier">Écrire ou coller</button>
           <button type="button" class="verre" id="hero-capture"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.8"/><path d="m21 15-4.5-4.5L6 21"/></svg>Capture</button>
@@ -634,9 +634,10 @@
     </div>
     <p class="hors-ligne" id="hors-ligne" role="status" hidden><i aria-hidden="true"></i><span id="hors-ligne-txt">Hors connexion : la vérification marche quand même. Le fon revient avec internet.</span></p>
     <form class="barre-chat" id="formulaire">
-      <button type="button" class="icone-btn" id="joindre" aria-label="Envoyer une capture d'écran" title="Envoyer une capture d'écran">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.8"/><path d="m21 15-4.5-4.5L6 21"/></svg>
+      <button type="button" class="icone-btn plus" id="joindre" aria-label="Montrer quelque chose à KORA : capture, appel ou message" title="Capture, appel ou message" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-bulle">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
+      <button type="button" class="modele-puce" id="modele-puce" title="Le modèle d'IA de KORA">KORA-lite</button>
       <input type="file" id="fichier" accept="image/*" class="sr" tabindex="-1">
       <label class="sr" for="saisie">Message à vérifier</label>
       <textarea id="saisie" rows="1" placeholder="Écris à KORA…" enterkeyhint="send"></textarea>
@@ -655,7 +656,7 @@
   <div class="nav-marque grand-ecran" aria-hidden="true">KORA<small>lite</small></div>
   <button type="button" data-nav="accueil" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>Accueil</button>
   <button type="button" data-nav="historique"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Historique</button>
-  <button type="button" class="fab" data-nav="nouveau" aria-label="Nouvelle vérification"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="grand-ecran">Nouvelle vérification</span></button>
+  <button type="button" class="fab" data-nav="nouveau" aria-label="Nouvelle vérification : capture, appel ou message" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-bulle"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="grand-ecran">Nouvelle vérification</span></button>
   <button type="button" data-nav="arnaques"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>Arnaques</button>
   <button type="button" data-nav="reglages"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Profil</button>
   <div class="nav-aide grand-ecran">
@@ -691,7 +692,7 @@
       <h2 id="arnaques-titre">Les arnaques courantes</h2>
       <button class="icone-btn" data-fermer type="button" aria-label="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
-    <p>Les pièges les plus fréquents sur Mobile Money au Bénin. Touche une carte pour voir KORA analyser un exemple.</p>
+    <p>Les pièges numériques les plus fréquents au Bénin : faux agents, faux dépôts, faux gains, comptes « bloqués », faux emplois, argent qui double, faux proches, faux colis, chantage. Touche une carte pour voir KORA analyser un exemple.</p>
     <div class="catalogue" id="catalogue"></div>
   </section>
 </div>
@@ -787,11 +788,11 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
     </div>
-    <p>KORA est une IA anti-arnaque Mobile Money. Elle lit un message, regarde qui l'envoie, dit s'il s'agit d'une arnaque, explique pourquoi et donne le bon réflexe.</p>
+    <p>KORA est une IA de détection des arnaques numériques et des comportements suspects. Elle lit un message, regarde qui l'envoie, suit un appel, dit s'il s'agit d'une arnaque, explique pourquoi et donne le bon réflexe.</p>
     <div class="chiffres">
-      <div><strong>90 %</strong><span>des arnaques signalées, testé sur de vrais messages</span></div>
-      <div><strong>3× plus</strong><span>d'arnaques repérées qu'une liste de mots-clés</span></div>
-      <div><strong>472 Ko</strong><span>le modèle tient dans ton téléphone</span></div>
+      <div><strong>87 %</strong><span>des arnaques signalées, testé sur de vrais messages</span></div>
+      <div><strong>2,7× plus</strong><span>d'arnaques repérées qu'une liste de mots-clés</span></div>
+      <div><strong>484 Ko</strong><span>le modèle tient dans ton téléphone</span></div>
     </div>
     <h3>Comment KORA décide</h3>
     <ul>
@@ -809,7 +810,7 @@
       <button class="secondaire" id="installer" type="button" hidden>Installer l'appli</button>
       <a class="secondaire" id="telecharger" href="https://github.com/123Asoumi/kora-financial-model/releases/latest" target="_blank" rel="noopener">Télécharger l'appli Android</a>
     </div>
-    <p class="aide" id="version">KORA-lite version 1.0.16</p>
+    <p class="aide" id="version">KORA-lite version 1.0.17</p>
     <p class="aide" id="modele-info"></p>
   </section>
 </div>

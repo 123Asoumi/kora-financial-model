@@ -12,16 +12,26 @@
     "1": "demande_code",
     "2": "faux_depot",
     "3": "faux_gain",
-    "4": "compte_bloque"
+    "4": "compte_bloque",
+    "5": "faux_emploi",
+    "6": "faux_investissement",
+    "7": "faux_proche",
+    "8": "faux_colis",
+    "9": "chantage"
   },
   "initializer_range": 0.02,
   "intermediate_size": 64,
   "is_decoder": false,
   "label2id": {
+    "chantage": 9,
     "compte_bloque": 4,
     "demande_code": 1,
+    "faux_colis": 8,
     "faux_depot": 2,
+    "faux_emploi": 5,
     "faux_gain": 3,
+    "faux_investissement": 6,
+    "faux_proche": 7,
     "legitime": 0
   },
   "layer_norm_eps": 1e-12,
@@ -34,5 +44,5 @@
   "transformers_version": "5.27.0",
   "type_vocab_size": 2,
   "use_cache": true,
-  "vocab_size": 3892
+  "vocab_size": 4913
 }

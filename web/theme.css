@@ -125,7 +125,8 @@ body.s-chat:has(.app.vide) .perso { transition: opacity .25s; }
 /* carte de verdict */
 .verdict {
   background: #fff; color: var(--encre); border-radius: 28px; padding: 16px 18px 16px; max-width: 620px; box-sizing: border-box;
-  border-top: 10px solid var(--c, #5B2FD6); box-shadow: 0 16px 30px -18px rgba(30,21,53,.45);
+  /* la couleur du risque fait tout le tour de la carte (avant : une bande de 10 px en haut, qui se heurtait aux coins arrondis) */
+  border: 2px solid var(--c, #5B2FD6); box-shadow: 0 16px 30px -18px rgba(30,21,53,.45);
 }
 .verdict h2 { font-size: 24px; margin: 12px 0 12px; }
 .statut { background: var(--c); color: #fff; }
@@ -250,4 +251,169 @@ body.grand .fil, body.grand .feuille { zoom: 1.14; }
   .nav-aide p { font-size: 13px; color: var(--texte-doux); line-height: 1.5; margin: 6px 0 8px; }
   .nav-aide button { min-height: 0; padding: 0; color: var(--bois); font-size: 13px; font-weight: 800; }
   .nav-aide button:hover { background: none; }
+}
+
+/* ============================================================
+   Passe de finition (méthode « polish » du design-toolkit, impeccable)
+   ============================================================ */
+/* menu de la mascotte : un voile derrière, pour que ses boutons ne se mêlent plus au fil */
+body.s-chat::after {
+  content: ""; position: fixed; inset: 0; z-index: 69; background: rgba(30, 21, 53, .36);
+  opacity: 0; pointer-events: none; transition: opacity .2s ease-out;
+}
+body.s-chat.menu-ouvert::after { opacity: 1; }
+.menu-bulle button { min-height: 48px; }
+/* « Écouter la réponse » : cible tactile de 44 px au lieu de 34 */
+.msg-kora > .lire { width: 44px; height: 44px; }
+/* « Comment KORA a décidé » : un chevron du thème au lieu du triangle du navigateur */
+details.curieux summary { list-style: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--bois-fonce); }
+details.curieux summary::-webkit-details-marker { display: none; }
+details.curieux summary::before {
+  content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: rotate(-45deg); transition: transform .2s ease-out; flex: none;
+}
+details.curieux[open] summary::before { transform: rotate(45deg); }
+/* accueil de bienvenue : on garde la nature du modèle, sans l'état de vérification ni du réseau */
+.app.onb .etat, .app.onb .reseau { display: none; }
+/* chiffres et pourcentages alignés */
+.etat, .proba, .chiffres strong, .appel-direct { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { body.s-chat::after, details.curieux summary::before { transition: none; } }
+
+/* ============================================================
+   En-tête et discussion allégés (retours de l'équipe)
+   ============================================================ */
+/* en-tête : la mascotte au centre (en discussion), sans texte. Le nom, l'état, « Modèle non
+   conversationnel » et le réseau restent lus par les lecteurs d'écran ; la connexion s'annonce par un
+   message à chaque changement et par le bandeau « Hors connexion » au-dessus de la saisie. */
+.tete { position: relative; justify-content: flex-end; min-height: 58px; box-sizing: border-box; }
+.identite > * {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+/* en discussion : la mascotte quitte le bas à gauche et se place en haut, au centre ;
+   la barre de saisie prend toute la largeur. La toucher ouvre toujours son menu. */
+body.s-chat:not(:has(.app.vide)) { --pw: 74px; --ph: 94px; }
+body.s-chat:not(:has(.app.vide)) .tete { min-height: calc(96px + env(safe-area-inset-top)); }
+body.s-chat:not(:has(.app.vide)) .perso, body.s-chat:not(:has(.app.vide)) .poignee {
+  left: calc(50% - var(--pw) / 2); bottom: auto; top: calc(2px + env(safe-area-inset-top));
+}
+body.s-chat:not(:has(.app.vide)) .perso { z-index: 75; }
+body.s-chat:not(:has(.app.vide)) .poignee { z-index: 76; }
+body.s-chat:not(:has(.app.vide)) .perso-bulle { display: none; }
+@media (min-width: 1100px) {
+  body.s-chat:not(:has(.app.vide)) .perso, body.s-chat:not(:has(.app.vide)) .poignee {
+    left: calc(var(--nav-l) + (100vw - var(--nav-l)) / 2 - var(--pw) / 2);
+  }
+}
+body.s-chat .compo { padding-left: 12px; }
+@media (min-width: 1100px) {
+  body.s-chat .menu-bulle { left: calc(var(--nav-l) + 16px); top: 96px; bottom: auto; align-items: flex-start; transform: translateY(-6px); }
+  body.s-chat.menu-ouvert .menu-bulle { transform: none; }
+}
+
+/* ============================================================
+   Disposition : bouton menu à gauche, une grande feuille arrondie pour la discussion,
+   barre de saisie avec le « + » intégré, barre d'onglets à icônes dans un cadre arrondi.
+   Couleurs, police et mascotte restent celles de KORA.
+   ============================================================ */
+@media (max-width: 1099px) {
+  body.s-chat { background: #ECE5FC; --tete-h: calc(64px + env(safe-area-inset-top)); --nav-h: 0px; }
+  body.s-chat:not(:has(.app.vide)) { --tete-h: calc(96px + env(safe-area-inset-top)); }
+  body.s-chat .tete { min-height: var(--tete-h); padding: env(safe-area-inset-top) 14px 0; align-items: center; justify-content: space-between; }
+  body.s-chat:not(:has(.app.vide)) .tete { min-height: var(--tete-h); }
+  body.s-chat .tete .icone-btn, body.s-chat .langue-btn {
+    height: 48px; min-width: 48px; background: #fff; box-shadow: 0 1px 2px rgba(30,21,53,.08), inset 0 0 0 1px var(--ligne);
+  }
+  body.s-chat .langue-btn { border-radius: 999px; padding: 0 14px; }
+  body.s-chat .tete-actions { gap: 6px; }
+
+  /* la feuille : la discussion se pose sur une grande carte blanche aux coins arrondis */
+  body.s-chat .app { isolation: isolate; }
+  body.s-chat .app::before {
+    content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: var(--tete-h);
+    bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); background: #fff; border-radius: 32px;
+    box-shadow: inset 0 0 0 1px var(--ligne);
+  }
+  body.s-chat .fil { padding-top: 18px; border-radius: 32px 32px 0 0; }
+
+  /* barre de saisie : une pilule, le « + » à gauche (capture, appel, message…), micro et envoi à droite */
+  body.s-chat .compo { padding: 6px 14px 12px; }
+  body.s-chat .barre-chat {
+    align-items: center; gap: 6px; padding: 7px; border-radius: 999px; background: #fff;
+    box-shadow: inset 0 0 0 1.5px var(--brun-3), 0 8px 24px -16px rgba(30,21,53,.45);
+  }
+  body.s-chat .barre-chat:focus-within { box-shadow: inset 0 0 0 2px var(--bois), 0 8px 24px -16px rgba(30,21,53,.45); }
+  .barre-chat .icone-btn.plus, .barre-chat .micro { width: 44px; height: 44px; flex: none; background: var(--brun-2); box-shadow: none; color: var(--titre); }
+  .barre-chat .icone-btn.plus[aria-expanded="true"] { background: var(--bois); color: #fff; }
+  .barre-chat .envoyer { width: 46px; height: 46px; }
+  body.s-chat .barre-chat textarea { align-self: center; }
+
+  /* menu du « + » : juste au-dessus de la barre de saisie, à gauche */
+  body.s-chat .menu-bulle {
+    left: 16px; right: auto; bottom: calc(var(--nav-h) + 84px + env(safe-area-inset-bottom)); align-items: flex-start;
+    transform: translateY(8px) scale(.97); transform-origin: left bottom;
+  }
+  body.s-chat.menu-ouvert .menu-bulle { transform: none; }
+
+  /* plus de barre du bas : Historique, Arnaques, Paramètres et À propos sont dans le menu (bouton en haut à gauche),
+     « Nouvelle conversation » (le crayon) ramène à l'accueil */
+  body.s-chat .nav-bas { display: none; }
+  body.s-chat .compo { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
+
+/* ============================================================
+   Accueil : Korachoupi en grand en haut, il regarde la barre de saisie ;
+   dessous « Un message te paraît louche ? » et les propositions en pilules.
+   ============================================================ */
+.modele-puce {
+  flex: none; align-self: center; height: 34px; padding: 0 12px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--brun-2); color: var(--bois-fonce); font: inherit; font-size: 13px; font-weight: 800; white-space: nowrap;
+}
+.modele-puce:hover { background: var(--brun-3); }
+@media (max-width: 1099px) {
+  body.s-chat:has(.app.vide) { --pw: 190px; --ph: 236px; }
+  body.s-chat:has(.app.vide) .perso {
+    left: calc(50% - var(--pw) / 2); right: auto; bottom: auto; top: calc(var(--tete-h) + 2vh); z-index: 62;
+  }
+  /* calé en haut, sous la mascotte : rien ne bouge quand la barre de saisie change de hauteur (bandeau hors connexion) */
+  .app.vide .accueil { margin: 0; padding-top: calc(var(--ph) + 2vh); gap: 12px; }
+  .app.vide .accueil .salut, .app.vide .accueil .rubrique, .app.vide .accueil .conseil-jour,
+  .app.vide .hero > p, .app.vide .hero-actions { display: none; }
+  .app.vide .hero { background: none; box-shadow: none; padding: 0 4px; min-height: 0; border-radius: 0; }
+  .app.vide .hero::before, .app.vide .hero::after { display: none; }
+  .app.vide .hero h1 { color: var(--titre); max-width: none; font-size: 26px; line-height: 1.2; }
+  .app.vide .idees { grid-template-columns: 1fr; gap: 10px; justify-items: start; }
+  .app.vide .idees button, .app.vide .idees button:nth-child(n) {
+    min-height: 56px; width: auto; max-width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 20px 8px 10px;
+    border-radius: 999px; background: #fff; color: var(--titre); box-shadow: inset 0 0 0 1.5px var(--brun-3); text-align: left;
+  }
+  .app.vide .idees button:hover { background: var(--brun-2); filter: none; }
+  .app.vide .idees button b { font-size: 16px; }
+  .app.vide .idees button small { display: none; }
+  .app.vide .idees .ic { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff; margin: 0; }
+  .app.vide .idees button:nth-child(4n+1) .ic { background: #6A3BEA; }
+  .app.vide .idees button:nth-child(4n+2) .ic { background: #0B7A43; }
+  .app.vide .idees button:nth-child(4n+3) .ic { background: #FF8A2B; }
+  .app.vide .idees button:nth-child(4n+4) .ic { background: #D92D20; }
+}
+/* le texte d'aide reste sur une ligne (la puce KORA-lite prend de la place) */
+.barre-chat textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ============================================================
+   Barre de saisie : compacte au repos (+, texte, micro, envoi) ;
+   dès qu'on la touche (ou qu'il y a du texte), elle s'ouvre sur deux lignes :
+   le texte en haut sur toute la largeur, dessous +, KORA-lite, micro et envoi.
+   ============================================================ */
+@media (max-width: 1099px) {
+  body.s-chat .barre-chat { flex-wrap: wrap; transition: border-radius .2s ease; }
+  body.s-chat .barre-chat .modele-puce { display: none; }
+  body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) {
+    border-radius: 28px; padding: 10px 8px 8px; row-gap: 8px;
+  }
+  body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) textarea {
+    order: -1; flex: 1 0 100%; min-height: 44px; padding: 8px 10px 0;
+  }
+  body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) .modele-puce { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; }
+  body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) .modele-puce + * ~ .micro,
+  body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) .micro { margin-left: auto; }
+  body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) .micro[hidden] + .envoyer { margin-left: auto; }
 }

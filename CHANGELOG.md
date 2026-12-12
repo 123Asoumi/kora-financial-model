@@ -4,6 +4,45 @@ Une seule version pour tout le projet : celle de `package.json`. L'application w
 
 Pour publier une nouvelle version : changer le numéro dans `package.json`, `desktop/package.json`, `web/kora_lite.json`, `web/sw.js` et `web/index.html`, puis lancer `python lite/empreinte_modele.py` (le test indique ce qui manque), ajouter une section ici, puis envoyer sur `main`. Le workflow GitHub **« Publier une version »** se lance tout seul et crée la version GitHub avec l'APK Android signée et l'installateur Windows. Les téléphones la proposent ensuite à la mise à jour.
 
+## [1.0.17] — 2026-12-12
+
+### Connexion : deux corrections
+- **Après le mode avion, l'indicateur pouvait rester sur « Hors ligne »** : une vérification de connexion terminée tout de suite restait marquée « en cours » et bloquait les suivantes. Corrigé.
+- Quand le téléphone signale lui-même qu'il n'a aucun réseau (mode avion), KORA le croit sans faire de requête ; seul « connecté » est vérifié.
+
+### KORA se présente comme un détecteur d'arnaques numériques
+- Les textes de l'appli ne parlent plus seulement de Mobile Money : KORA repère **les arnaques numériques et les comportements suspects** (message, capture, appel). Changés : la carte d'accueil, « qui es-tu ? », le catalogue des arnaques, « À propos », la description de l'appli (page, manifeste, `package.json`, README).
+- Les exemples et le catalogue ajoutent les nouvelles arnaques (voir ci-dessous) aux faux agents, faux dépôts, faux gains, demandes de code et comptes « bloqués ».
+
+### KORA-lite réentraîné sur les arnaques numériques (10 catégories)
+- **Cinq nouvelles catégories** : fausse offre d'emploi / mission payée, faux investissement / argent qui double, faux proche / compte piraté qui demande de l'argent, faux colis / fausse vente en ligne, arnaque sentimentale / chantage. Chacune a son nom, son conseil (le chantage renvoie vers la police) et ses signaux dans `kora_lib.py`.
+- **Arnaques aux comptes en ligne**, ajoutées aux catégories existantes : vol de compte WhatsApp/Facebook en demandant le code reçu par SMS (demande de code), faux liens de connexion Facebook, Netflix, banque, Gmail (compte bloqué), faux cadeaux de marque et faux forfaits internet gratuits (faux gain). Avec leurs contreparties normales : vrais SMS de code, alertes de connexion, forfaits activés.
+- Nouvelles données : `data/kora_numerique.csv` (4 566 messages, 172 phrases à trous), produites par `python lite/generer_arnaques_numeriques.py`. Au total 9 908 messages synthétiques, 314 modèles.
+- Entraînement : la classe « normal » pèse 2 fois plus (`KORA_POIDS_NORMAL`), sinon les fausses alertes doublaient sur les vrais messages ; modèle élagué à 6 000 n-grammes (`KORA_NGRAMMES`) : **484 Ko**, toujours sous 500 Ko.
+- **Vrais messages** (validation croisée groupée) : 87,4 % des arnaques détectées pour 6,1 % de fausses alertes au seuil 50 %, 70,1 % pour 2,2 % au seuil 70 %, AUC 0,970. Version 1.0.16 : 90,8 % / 6,1 % et 72,4 % / 1,7 %, AUC 0,965. Les vrais messages sont surtout des arnaques Mobile Money ; sur les nouvelles arnaques (formulations jamais vues), la détection passe par exemple de 70 % à 100 % pour le chantage et de 81 % à 96 % pour les faux colis (seuil 50 %). Seuils 0,5 / 0,7 inchangés.
+- Distillation : `paquet.py` lit les catégories dans la configuration du modèle, `commun.py` inclut les nouvelles données ; le cerveau de test (`tests/cerveau_test`) est régénéré avec les 10 catégories.
+
+### Retour au design d'origine, en-tête et discussion allégés
+- Le thème violet d'origine revient (le « design épuré » est retiré).
+- **En-tête** : plus aucun texte ; les lignes « KORA lite », « Prêt à vérifier », « Modèle non conversationnel » et « En ligne » ne s'affichent plus (elles restent lues par les lecteurs d'écran). La connexion reste signalée par les messages « Connexion rétablie… » / « Tu es hors connexion… » et par le bandeau « Hors connexion » au-dessus de la saisie.
+- **Discussion** : la mascotte quitte le bas à gauche et se place **en haut, au centre** de l'en-tête ; la toucher ouvre toujours son menu. La barre de saisie prend toute la largeur.
+- **Nouvel accueil** : la mascotte, en grand en haut, regarde la barre de saisie ; dessous, « Un message te paraît louche ? » et les propositions (vérifier un message, une capture…) en pilules.
+- **Barre de saisie qui s'agrandit** : compacte au repos ; quand on écrit, le texte passe en haut et les boutons « + », **KORA-lite** (le modèle d'IA, toucher pour une explication), micro et envoyer passent en dessous.
+- **Mascotte plus vivante** : plus d'ombre noire sous elle dans l'appli ; au repos, elle enchaîne des gestes et expressions (regarde d'un côté puis de l'autre, penche la tête, sautille, sourit, s'étonne, petit cœur, danse) et tourne la tête **à gauche comme à droite**. Rien de tout ça si « moins d'animations » ou mouvements réduits.
+- Bug corrigé : pendant son fondu, l'écran de démarrage captait encore les touchers (le premier toucher sur une proposition pouvait être perdu).
+- **Nouvelle disposition** (couleurs, police et mascotte de KORA inchangées) :
+  - en haut : le bouton menu à gauche ; la langue et « Nouvelle conversation » à droite, en boutons ronds ;
+  - la discussion se pose sur une grande feuille blanche aux coins arrondis ;
+  - barre de saisie en pilule avec un **« + »** à gauche, qui ouvre le menu Envoyer une capture / Partager mon écran / Suivre un appel / Écrire un message / Partager depuis une autre appli (la mascotte l'ouvre aussi) ;
+  - **plus de barre du bas** sur téléphone : Mes vérifications, Les arnaques courantes, Paramètres et À propos sont dans le menu (bouton en haut à gauche) ; le crayon « Nouvelle conversation » ramène à l'accueil. La barre latérale reste sur grand écran.
+
+### Finition du design (méthode « polish » du design-toolkit)
+- **Bug corrigé : après une vérification, la barre de saisie restait haute** (deux lignes vides) : le texte d'aide passait de « Colle le message à vérifier… » à « Écris à KORA… » sans que la hauteur soit recalculée.
+- Menu de la mascotte : un voile sombre derrière ses boutons, qui ne se mêlent plus aux messages du fil ; boutons de 48 px.
+- Carte de verdict : la couleur du risque fait tout le tour de la carte, au lieu d'une bande en haut qui se heurtait aux coins arrondis.
+- « Comment KORA a décidé » : chevron aux couleurs de l'appli au lieu du triangle du navigateur, zone tactile de 44 px ; bouton « Écouter » à 44 px (avant 34).
+- Accueil de bienvenue : seulement « Modèle non conversationnel » sous le nom, sans l'état ni le réseau ; textes de l'en-tête à 12 px minimum ; chiffres alignés.
+
 ## [1.0.16] — 2026-12-11
 
 ### La connexion est vraiment détectée

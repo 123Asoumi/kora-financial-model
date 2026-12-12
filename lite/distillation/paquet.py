@@ -68,9 +68,13 @@ def fabriquer(eleve, sortie, adopte=False, version="1.0.0", mesures=None):
         shutil.copyfile(source, os.path.join(sortie, chemin))
         fichiers.append({"chemin": chemin, "taille": os.path.getsize(source), "sha256": empreinte(source)})
     seuils = json.load(open(os.path.join(RACINE, "web", "kora_lite.json")))["seuils"]
+    # les catégories du paquet sont celles que le modèle sort vraiment (son config.json), pas la liste
+    # courante de kora_lib : l'appli refuse un cerveau dont les catégories diffèrent des siennes
+    id2label = json.load(open(os.path.join(eleve, "config.json"))).get("id2label")
+    categories = [id2label[str(i)] for i in range(len(id2label))] if id2label else CATEGORIES
     m = {
         "nom": "KORA-eleve", "version": version, "format": 1, "adopte": bool(adopte),
-        "categories": CATEGORIES, "seuils": seuils, "longueur_max": LONGUEUR_MAX,
+        "categories": categories, "seuils": seuils, "longueur_max": LONGUEUR_MAX,
         "moteur": {"js": "moteur/transformers.min.js", "mjs": "moteur/ort-wasm-simd-threaded.asyncify.mjs",
                    "wasm": "moteur/ort-wasm-simd-threaded.asyncify.wasm"},
         "versions_moteur": {k: v[1] for k, v in MOTEUR.items()},

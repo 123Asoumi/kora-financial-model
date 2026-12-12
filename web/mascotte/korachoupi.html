@@ -432,6 +432,7 @@ function We() {
     M.background && M.background.dispose && M.background.dispose(), M.background = ue.get("fond") === "transparent" ? null : it(G), z.material.opacity = X[G].ground, document.body.dataset.theme = G
 }
 We();
+ue.get("fond") === "transparent" && (z.visible = !1); // dans l'appli : pas d'ombre au sol sous Korachoupi
 document.getElementById("theme").addEventListener("click", e => {
     G = G === "dark" ? "light" : "dark", e.currentTarget.textContent = G === "dark" ? "Fond clair" : "Fond sombre", We()
 });
@@ -809,7 +810,7 @@ function ot(e) {
     ke = e, u += n;
     let o = Se ? 0 : 1;
     Ct(e);
-    let s = tt,
+    let s = tt * KORA_AMB.cote, // trois quarts : vers la droite (1) ou vers la gauche (-1), il change de côté de temps en temps
         r = nt,
         l = 0,
         c = 0;
@@ -818,6 +819,7 @@ function ot(e) {
     se += (s - se) * T, re += (r - re) * T;
     let f = 1 - Math.exp(-n / .4);
     ie += (l - ie) * f, ce += (c - ce) * f, Y = y === "auto" ? bt(e) : y;
+    Y = ambiance(u, Y);
     let S = 1 - Math.exp(-n / .14),
         p = 0;
     for (let i in h) h[i] += ((i === Y ? 1 : 0) - h[i]) * S, p += h[i];
@@ -858,8 +860,12 @@ function ot(e) {
         const T = KORA_TOUR
         T.angle += (T.cible - T.angle) * (1 - Math.exp(-n * 3.2))
         T.interro += (T.interroCible - T.interro) * (1 - Math.exp(-n * 6))
-        E.rotation.y = T.angle
-        E.rotation.z = T.interro * (.1 + .05 * Math.sin(u * 2.6)) // la tête penchée de celui qui se demande
+        const G2 = KORA_AMB
+        E.rotation.y = T.angle + G2.yaw
+        E.rotation.z = T.interro * (.1 + .05 * Math.sin(u * 2.6)) + G2.roll // la tête penchée de celui qui se demande
+        T.regard += (T.regardCible - T.regard) * (1 - Math.exp(-n * 2.4))
+        E.rotation.x = T.regard + G2.pitch // > 0 : il se penche vers l'avant et regarde vers le bas (la barre de saisie)
+        E.position.y += G2.saut
         const q = T.interro, mat = KORA_INTERRO.material
         mat.opacity = Math.min(1, q * 1.4)
         KORA_INTERRO.visible = q > .02
@@ -876,8 +882,47 @@ function ot(e) {
 }
 Je();
 window.KORA_EMBED && document.body.classList.add("embed");
+// Quand il est calme, Korachoupi ne reste pas figé : toutes les 3 à 7 s, un petit geste (il regarde de côté,
+// penche la tête, saute, sourit, s'étonne, envoie un cœur, lève les yeux, danse), avec une montée et une
+// descente douces. Jamais pendant une émotion forte (verdict), quand il parle, ni si « moins d'animations ».
+var KORA_AMB = { geste: null, debut: 0, duree: 0, prochain: 2.5, sens: 1, precedent: null, yaw: 0, roll: 0, pitch: 0, saut: 0, cote: 1, coteCible: 1, dernierU: 0 };
+var GESTES_CALMES = [
+    { nom: "regarde", duree: 2.4 }, { nom: "penche", duree: 2.2 }, { nom: "saute", duree: 1.1, emo: "joyeux" },
+    { nom: "sourit", duree: 2, emo: "joyeux" }, { nom: "etonne", duree: 1.5, emo: "surpris" },
+    { nom: "coeur", duree: 2.4, emo: "amoureux" }, { nom: "leve", duree: 2 }, { nom: "danse", duree: 2.6, emo: "joyeux" }
+];
+function ambiance(u, Y) {
+    const A = KORA_AMB;
+    A.yaw = A.roll = A.pitch = A.saut = 0;
+    const dt = Math.min(.1, Math.max(0, u - A.dernierU)); A.dernierU = u;
+    A.cote += (A.coteCible - A.cote) * (1 - Math.exp(-dt * 1.1)); // il tourne la tête d'un côté à l'autre, sans à-coup
+    const calme = !Se && !KORA_PAROLE.actif && KORA_TOUR.interroCible === 0 && (y === "auto" ? Y === "content" : y === "content");
+    if (!calme) { A.geste = null; A.prochain = Math.max(A.prochain, u + 2); return Y }
+    if (!A.geste) {
+        if (u < A.prochain) return Y;
+        const choix = GESTES_CALMES.filter(g => g.nom !== A.precedent);
+        A.geste = choix[Math.floor(Math.random() * choix.length)];
+        A.precedent = A.geste.nom; A.debut = u; A.duree = A.geste.duree;
+        if (Math.random() < .45) A.coteCible = -A.coteCible; // regarder à gauche, puis à droite
+        A.sens = A.geste.nom === "regarde" ? -A.coteCible : (Math.random() < .5 ? -1 : 1); // « regarde » : vers l'autre côté
+    }
+    const p = (u - A.debut) / A.duree;
+    if (p >= 1) { A.geste = null; A.prochain = u + 3 + Math.random() * 4; return Y }
+    const env = .5 - .5 * Math.cos(2 * Math.PI * p), s = A.sens;
+    switch (A.geste.nom) {
+        case "regarde": A.yaw = s * .45 * env; A.pitch = -.05 * env; break;
+        case "penche": A.roll = s * .17 * env; A.yaw = s * .12 * env; break;
+        case "saute": A.saut = .32 * Math.sin(Math.PI * p); A.roll = s * .05 * Math.sin(2 * Math.PI * p); break;
+        case "sourit": A.roll = s * .07 * env; A.pitch = -.06 * env; break;
+        case "etonne": A.saut = .1 * env; A.pitch = -.1 * env; break;
+        case "coeur": A.roll = .1 * Math.sin(4 * Math.PI * p) * env; A.yaw = s * .15 * env; break;
+        case "leve": A.pitch = -.24 * env; A.yaw = s * .1 * env; break;
+        case "danse": A.yaw = .32 * Math.sin(4 * Math.PI * p) * env; A.saut = .12 * Math.abs(Math.sin(4 * Math.PI * p)) * env; A.roll = .08 * Math.sin(4 * Math.PI * p + 1) * env; break;
+    }
+    return A.geste.emo && env > .2 ? A.geste.emo : Y;
+}
 var KORA_PAROLE = { actif: !1, niveau: 0, ouvert: 0 }; // KORA parle (voir le message « parle »)
-var KORA_TOUR = { cible: 0, angle: 0, interro: 0, interroCible: 0 }; // se tourner et s'interroger (messages « tourne » et « interroge »)
+var KORA_TOUR = { cible: 0, angle: 0, interro: 0, interroCible: 0, regard: 0, regardCible: 0 }; // se tourner, s'interroger, regarder vers le bas (messages « tourne », « interroge », « regarde »)
 var KORA_INTERRO = (() => { // le « ? » : un sprite orange cerclé de blanc, qui reste visible par-dessus le corps
     const c = document.createElement("canvas"); c.width = c.height = 160
     const g = c.getContext("2d")
@@ -897,6 +942,7 @@ window.addEventListener("message", e => {
             o.textContent = n.bulle, o.classList.toggle("on", n.bulle.length > 0)
         }
         if (typeof n.tourne == "number") { KORA_TOUR.cible = n.tourne; if (n.instant) KORA_TOUR.angle = n.tourne }
+        if (typeof n.regarde == "number") KORA_TOUR.regardCible = n.regarde;
         if (typeof n.interroge == "boolean") KORA_TOUR.interroCible = n.interroge ? 1 : 0;
         if (typeof n.parle == "boolean") KORA_PAROLE.actif = n.parle, KORA_PAROLE.niveau = 0;
         if (typeof n.niveau == "number") KORA_PAROLE.niveau = n.niveau;

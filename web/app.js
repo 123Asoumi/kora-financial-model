@@ -36,6 +36,11 @@ const EXEMPLES = [
     ["J'ai gagné au tirage Moov ?", "Félicitations ! Votre numéro a gagné 500 000 FCFA au tirage Moov. Pour retirer, envoyez 5 000 FCFA de frais au 01 97 12 34 56."],
     ["Mon compte serait bloqué", "Moov Money : votre compte a été bloqué pour activité suspecte. Cliquez sur moov-securite.top pour le réactiver."],
     ["Un SMS de dépôt : vrai ou faux ?", "Vous avez reçu 25 000 FCFA de DOSSOU Koffi (01 97 00 00 00). Nouveau solde : 31 500 FCFA. ID transaction : 7A3F9C21B0."],
+    ["Un travail payé en ligne", "Salut, j'ai un petit job pour toi : tu likes des vidéos TikTok et tu gagnes 15 000 FCFA par jour. Il faut juste activer ton compte avec 5 000 F."],
+    ["Mon argent doublé en 7 jours", "Investis 50 000 F aujourd'hui et reçois le double dans 7 jours. Placement 100 % garanti, déjà 3 000 membres au Bénin !"],
+    ["Un proche avec un nouveau numéro", "Salut c'est moi Codjo, j'ai changé de numéro. Enregistre celui-ci. Tu peux m'envoyer 20 000 F ? Je te rembourse demain."],
+    ["Un colis bloqué en douane", "DHL : votre colis 8F3A21C0D9 est bloqué en douane. Payez 7 500 FCFA de frais de dédouanement sur dhl-suivi-bj.xyz"],
+    ["On menace de publier mes photos", "J'ai enregistré notre appel vidéo. Si tu n'envoies pas 50 000 F au 01 66 12 34 56 avant ce soir, j'envoie la vidéo à tous tes contacts WhatsApp."],
 ]
 
 const echapper = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])
@@ -50,6 +55,7 @@ function memoire(cle, valeur) {
 
 /* ================= mascotte (en bas à gauche de chaque écran) ================= */
 let mascottePrete = false
+let regardActuel = null
 let messageEnAttente = null
 const bulles = creerBulles($("perso-bulle"))  // bulles de texte : voir bulles.js (désactivées pour l'instant)
 // Korachoupi peut avoir fini de charger AVANT ce script (il se charge vite depuis la 1.0.7) : on vérifie
@@ -58,7 +64,16 @@ function mascotteChargee() {
     if (mascottePrete) return
     mascottePrete = true
     if (messageEnAttente) { const m = messageEnAttente; messageEnAttente = null; envoyerMascotte(m) }
+    majRegard()
 }
+// sur l'accueil, Korachoupi est en haut et regarde la barre de saisie ; en discussion, il regarde devant lui
+function majRegard() {
+    const r = $("app").classList.contains("vide") ? 0.32 : 0
+    if (r === regardActuel || !mascottePrete) return
+    regardActuel = r
+    try { mascotte.contentWindow.postMessage({ kora: { regarde: r } }, "*") } catch (_) {}
+}
+new MutationObserver(majRegard).observe($("app"), { attributes: true, attributeFilter: ["class"] })
 mascotte.addEventListener("load", mascotteChargee)
 try { if (mascotte.contentDocument?.readyState === "complete" && mascotte.contentWindow.location.href !== "about:blank") mascotteChargee() } catch (_) {}
 function mascotteRendue() { mascotte.classList.add("pret"); mascotteChargee() } // l'image d'attente s'efface
@@ -95,14 +110,18 @@ $("poignee").addEventListener("click", () => basculerMenu())
 function basculerMenu() {
     const ouvert = document.body.classList.toggle("menu-ouvert")
     $("poignee").setAttribute("aria-expanded", String(ouvert))
+    document.querySelector(".nav-bas .fab")?.setAttribute("aria-expanded", String(ouvert))
+    $("joindre").setAttribute("aria-expanded", String(ouvert))
     if (ouvert) { bulles.cacher(); envoyerMascotte({ emotion: "surpris" }); $("menu-bulle").querySelector("button:not([hidden])")?.focus() }
 }
 function fermerMenu() {
     document.body.classList.remove("menu-ouvert")
     $("poignee")?.setAttribute("aria-expanded", "false")
+    document.querySelector(".nav-bas .fab")?.setAttribute("aria-expanded", "false")
+    $("joindre")?.setAttribute("aria-expanded", "false")
 }
 document.addEventListener("pointerdown", (e) => {
-    if (document.body.classList.contains("menu-ouvert") && !e.target.closest("#menu-bulle, #poignee")) fermerMenu()
+    if (document.body.classList.contains("menu-ouvert") && !e.target.closest("#menu-bulle, #poignee, .nav-bas .fab, #joindre")) fermerMenu()
 })
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermerMenu() })
 if (navigator.mediaDevices?.getDisplayMedia && !matchMedia("(pointer: coarse)").matches && !estAppli)
@@ -249,19 +268,22 @@ let connecte = navigator.onLine !== false, connexionConnue = false, minuterieSon
 function sonderConnexion() {
     if (sondeEnCours) return sondeEnCours
     clearTimeout(minuterieSonde)
-    sondeEnCours = (async () => {
+    const sonde = (async () => {
         let ok = false
-        try {
+        // « pas de réseau du tout » (mode avion) est fiable : on le croit sans sonder ; seul « connecté » doit être vérifié
+        if (navigator.onLine !== false) try {
             const ctrl = new AbortController(), arret = setTimeout(() => ctrl.abort(), 6000)
             await fetch(`${SONDE_CONNEXION}?t=${Date.now()}`, { mode: "no-cors", cache: "no-store", signal: ctrl.signal })
             clearTimeout(arret)
             ok = true
         } catch (_) {}
-        sondeEnCours = null
         majConnexion(ok)
         minuterieSonde = setTimeout(sonderConnexion, ok ? 60000 : 15000)
         return ok
     })()
+    // libérée après l'affectation : une sonde qui finit tout de suite (mode avion) ne bloque plus les suivantes
+    sondeEnCours = sonde.finally(() => { if (sondeEnCours === suivie) sondeEnCours = null })
+    const suivie = sondeEnCours
     return sondeEnCours
 }
 function majConnexion(ok) {
@@ -1003,6 +1025,7 @@ let modeVerif = false // le prochain message tapé sera vérifié
 function activerVerif(oui = true) {
     modeVerif = oui
     saisie.placeholder = oui ? "Colle le message à vérifier…" : modeFon() ? "Écris en fon…" : "Écris à KORA…"
+    ajusterSaisie() // un texte d'aide plus court ou plus long : la barre reprend sa hauteur (avant : elle restait haute)
     if (oui) saisie.focus()
 }
 function ressembleMessageRecu(fr) {
@@ -1023,7 +1046,7 @@ async function proposerVerif(fr, original) {
 const PETITES_PHRASES = [
     [/^(merci|mrc|thanks|thank you)\b/i, "Avec plaisir ! Je reste là si tu as un message, une capture ou un appel à vérifier."],
     [/(?:^|[\s,.!?])(ça va|ca va|cv|comment (tu )?vas|comment allez)(?=$|[\s,.!?])/i, null], // bavardage : fenêtre « non conversationnel »
-    [/\b(qui es[- ]tu|tu es qui|t'es qui|c'est quoi kora|tu sers à quoi|que sais[- ]tu faire)\b/i, "Je suis KORA, ton assistant contre les arnaques Mobile Money. Envoie-moi une capture d'écran, suis un appel avec moi, ou touche « Vérifier un message » : je te dis si c'est une arnaque et quoi faire."],
+    [/\b(qui es[- ]tu|tu es qui|t'es qui|c'est quoi kora|tu sers à quoi|que sais[- ]tu faire)\b/i, "Je suis KORA, ton assistant contre les arnaques numériques et les comportements suspects. Envoie-moi une capture d'écran, suis un appel avec moi, ou touche « Vérifier un message » : je te dis si c'est une arnaque et quoi faire."],
     [/^(ok|okay|d'accord|dac|super|cool|top|parfait|bien)\b[ !.]*$/i, "Parfait ! Je suis là si tu as besoin de vérifier quelque chose."],
 ]
 async function discuter(fr) {
@@ -1061,7 +1084,7 @@ const IDEES = [
     ["sms", "Vérifier un message", "Colle le SMS ou le message WhatsApp", () => { if (!document.body.classList.contains("s-chat")) entrerDiscussion(); activerVerif() }],
     ["capture", "Envoyer une capture", "KORA lit le texte de l'image", () => $("fichier").click()],
     ["urgence", "J'ai déjà payé", "Les gestes à faire tout de suite", () => urgenceDirecte()],
-    ["question", "Reconnaître un faux agent", "Les signes qui ne trompent pas", () => envoyer("Comment reconnaître un faux agent Mobile Money ?")],
+    ["question", "Reconnaître un faux agent", "Les signes qui ne trompent pas", () => envoyer("Comment reconnaître un faux agent ?")],
 ]
 for (const [ic, titre, sous, action] of IDEES) {
     const b = el("button")
@@ -1149,7 +1172,9 @@ async function lireImage(fichier, etiquette = "Capture d'écran") {
             etat("Prêt à vérifier", "pret")
     }
 }
-$("joindre").addEventListener("click", () => $("fichier").click())
+$("joindre").addEventListener("click", () => basculerMenu())
+$("modele-puce").addEventListener("click", () =>
+    toast("KORA-lite : le modèle d'IA de KORA. Il vérifie tes messages sur ton téléphone, même sans internet."))
 $("fichier").addEventListener("change", (e) => { lireImage(e.target.files[0]); e.target.value = "" })
 document.addEventListener("paste", (e) => {
     const img = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"))
@@ -1633,7 +1658,8 @@ document.addEventListener("keydown", (e) => {
 
 const ALLER = {
     accueil: () => { fil.scrollTo({ top: 0, behavior: calme() ? "auto" : "smooth" }); majNav("accueil") },
-    nouveau: () => { $("nouveau").click(); saisie.focus() },
+    // le « + » ouvre le menu des façons de montrer quelque chose à KORA (avant : celui de la mascotte)
+    nouveau: () => basculerMenu(),
     discussion: () => saisie.focus(),
     verifier: () => activerVerif(),
     historique: () => { afficherHisto(); ouvrirFeuille($("voile-histo")) },
@@ -1658,6 +1684,11 @@ const CATALOGUE = [
     ["Le faux gain", "Tu aurais gagné à un tirage : il faut payer pour retirer.", 3],
     ["Le compte « bloqué »", "Un lien pour « réactiver » ton compte, qui vole tes accès.", 4],
     ["Le faux SMS de dépôt", "Un message imite un vrai dépôt, mais vient d'un numéro ordinaire.", 5],
+    ["Le faux emploi", "Un travail ou des « missions » en ligne… à condition de payer d'abord.", 6],
+    ["L'argent qui double", "Crypto, trading, tontine en ligne : un gain garanti qui n'arrive jamais.", 7],
+    ["Le faux proche", "« C'est moi, j'ai changé de numéro » : et il te demande de l'argent en urgence.", 8],
+    ["Le faux colis", "Des frais de douane ou de livraison à payer, ou un article payé d'avance qui n'arrive pas.", 9],
+    ["Le chantage", "Un faux amoureux qui demande de l'argent, ou des menaces de publier tes photos.", 10],
 ]
 for (const [titre, desc, i] of CATALOGUE) {
     const b = el("button")

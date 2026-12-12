@@ -1,130 +1,131 @@
 {
   "donnees": [
     "data/kora_fr.csv",
+    "data/kora_numerique.csv",
     "data/externes/stop_arnaque_237.csv"
   ],
-  "messages": 5609,
+  "messages": 10175,
   "poids_vrais_messages": 5,
   "synthetiques": {
-    "messages": 5342,
-    "arnaques": 3308,
-    "auc_arnaque_vs_normal": 0.9826,
-    "f1_macro_5_categories": 0.8921,
+    "messages": 9908,
+    "arnaques": 6610,
+    "auc_arnaque_vs_normal": 0.9737,
+    "f1_macro_categories": 0.5989,
     "par_seuil": {
       "0.3": {
-        "detection": 1.0,
-        "fausses_alertes": 0.5477
+        "detection": 0.9991,
+        "fausses_alertes": 0.4042
       },
       "0.4": {
-        "detection": 0.9964,
-        "fausses_alertes": 0.354
+        "detection": 0.9862,
+        "fausses_alertes": 0.2808
       },
       "0.5": {
-        "detection": 0.9797,
-        "fausses_alertes": 0.1883
+        "detection": 0.9625,
+        "fausses_alertes": 0.1986
       },
       "0.6": {
-        "detection": 0.9471,
-        "fausses_alertes": 0.0816
+        "detection": 0.9316,
+        "fausses_alertes": 0.1316
       },
       "0.7": {
-        "detection": 0.8727,
-        "fausses_alertes": 0.0398
+        "detection": 0.8871,
+        "fausses_alertes": 0.0782
       },
       "0.8": {
-        "detection": 0.7591,
-        "fausses_alertes": 0.0128
+        "detection": 0.7974,
+        "fausses_alertes": 0.0282
       }
     }
   },
   "vrais_messages": {
     "messages": 267,
     "arnaques": 87,
-    "auc_arnaque_vs_normal": 0.9653,
-    "f1_macro_5_categories": 0.5895,
+    "auc_arnaque_vs_normal": 0.9696,
+    "f1_macro_categories": 0.4233,
     "par_seuil": {
       "0.3": {
         "detection": 0.954,
         "fausses_alertes": 0.1556
       },
       "0.4": {
-        "detection": 0.9195,
-        "fausses_alertes": 0.0889
+        "detection": 0.908,
+        "fausses_alertes": 0.1111
       },
       "0.5": {
-        "detection": 0.908,
+        "detection": 0.8736,
         "fausses_alertes": 0.0611
       },
       "0.6": {
-        "detection": 0.8391,
+        "detection": 0.7931,
         "fausses_alertes": 0.0389
       },
       "0.7": {
-        "detection": 0.7241,
-        "fausses_alertes": 0.0167
+        "detection": 0.7011,
+        "fausses_alertes": 0.0222
       },
       "0.8": {
-        "detection": 0.6207,
-        "fausses_alertes": 0.0056
+        "detection": 0.5632,
+        "fausses_alertes": 0.0167
       }
     }
   },
   "vrais_messages_fr": {
     "messages": 81,
     "arnaques": 59,
-    "auc_arnaque_vs_normal": 0.9438,
-    "f1_macro_5_categories": 0.6214,
+    "auc_arnaque_vs_normal": 0.9276,
+    "f1_macro_categories": 0.4302,
     "par_seuil": {
       "0.3": {
         "detection": 0.9831,
-        "fausses_alertes": 0.6818
+        "fausses_alertes": 0.8182
       },
       "0.4": {
-        "detection": 0.9661,
-        "fausses_alertes": 0.4545
+        "detection": 0.9831,
+        "fausses_alertes": 0.5909
       },
       "0.5": {
         "detection": 0.9661,
-        "fausses_alertes": 0.3182
+        "fausses_alertes": 0.4091
       },
       "0.6": {
         "detection": 0.9322,
-        "fausses_alertes": 0.2727
+        "fausses_alertes": 0.3182
       },
       "0.7": {
-        "detection": 0.8983,
-        "fausses_alertes": 0.1364
+        "detection": 0.8814,
+        "fausses_alertes": 0.1818
       },
       "0.8": {
-        "detection": 0.8136,
-        "fausses_alertes": 0.0455
+        "detection": 0.7458,
+        "fausses_alertes": 0.1364
       }
     }
   },
   "vrais_messages_en": {
     "messages": 181,
     "arnaques": 25,
-    "auc_arnaque_vs_normal": 0.9385,
-    "f1_macro_5_categories": 0.3843,
+    "auc_arnaque_vs_normal": 0.9708,
+    "f1_macro_categories": 0.3571,
     "par_seuil": {
       "0.3": {
         "detection": 0.88,
-        "fausses_alertes": 0.0705
+        "fausses_alertes": 0.0513
       },
       "0.4": {
-        "detection": 0.8,
+        "detection": 0.76,
         "fausses_alertes": 0.0321
       },
       "0.5": {
-        "detection": 0.76,
-        "fausses_alertes": 0.0192
+        "detection": 0.68,
+        "fausses_alertes": 0.0064
       },
       "0.6": {
-        "detection": 0.6,
+        "detection": 0.52,
         "fausses_alertes": 0.0
       },
       "0.7": {
-        "detection": 0.32,
+        "detection": 0.36,
         "fausses_alertes": 0.0
       },
       "0.8": {
@@ -136,18 +137,18 @@
   "reference_regles_seules": {
     "synthetiques": {
       "au_moins_1_signal": {
-        "detection": 0.87,
-        "fausses_alertes": 0.2085
+        "detection": 0.808,
+        "fausses_alertes": 0.1938
       },
       "au_moins_2_signaux": {
-        "detection": 0.4643,
-        "fausses_alertes": 0.0182
+        "detection": 0.3983,
+        "fausses_alertes": 0.013
       }
     },
     "vrais_messages": {
       "au_moins_1_signal": {
-        "detection": 0.3103,
-        "fausses_alertes": 0.2167
+        "detection": 0.3218,
+        "fausses_alertes": 0.2222
       },
       "au_moins_2_signaux": {
         "detection": 0.0575,

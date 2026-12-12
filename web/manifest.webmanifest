@@ -1,7 +1,7 @@
 {
   "name": "KORA — Vérifie un message avant de payer",
   "short_name": "KORA",
-  "description": "Repère les arnaques Mobile Money dans un SMS, un message ou une capture d'écran. Partage-lui un message depuis n'importe quelle appli.",
+  "description": "Repère les arnaques numériques et les comportements suspects dans un SMS, un message ou une capture d'écran. Partage-lui un message depuis n'importe quelle appli.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#ffffff",
