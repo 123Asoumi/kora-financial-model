@@ -51,7 +51,7 @@ Message en fon  → traduction en français (Space) ─────────�
 - **5 catégories** : message normal, demande de code secret (faux agent), faux dépôt et renvoi d'argent, faux gain et **fausse offre de crédit**, faux blocage de compte et lien piégé.
 - **Explications vérifiables** : la décision vient du modèle ; les raisons affichées viennent de règles transparentes (`kora_lib.SIGNAUX`). Elles n'inventent jamais de raison.
 - **Deux tailles de modèle** :
-  - **KORA-lite** : n-grammes de caractères et régression logistique, 472 Ko (10 000 n-grammes gardés), **tourne hors ligne dans le téléphone**, mis à jour chaque semaine en Wi-Fi sans changer d'appli (empreinte SHA-256 vérifiée, retour automatique à l'ancien modèle en cas de problème). C'est le modèle de l'application ;
+  - **KORA-lite** : n-grammes de caractères et régression logistique, 484 Ko (6 000 n-grammes gardés, 10 catégories), **tourne hors ligne dans le téléphone**, mis à jour chaque semaine en Wi-Fi sans changer d'appli (empreinte SHA-256 vérifiée, retour automatique à l'ancien modèle en cas de problème). C'est le modèle de l'application ;
   - **KORA AfroXLMR** : `Davlan/afro-xlmr-large-76L` affiné sur GPU (connaît le fon et le français), dans les notebooks.
 - **KORA parle et écoute** (depuis la 1.0.4) :
   - **Voix** : bouton haut-parleur sous chaque réponse, et réglage « KORA parle ». En français, c'est la voix du téléphone ; en fon, celle du service en ligne (`facebook/mms-tts-fon`). La bouche de Korachoupi bouge pendant qu'il parle.
@@ -62,7 +62,7 @@ Message en fon  → traduction en français (Space) ─────────�
 ## Résultats
 
 ### Données
-- **5 342 messages synthétiques** générés à partir de **142 modèles de messages** inspirés d'arnaques réelles au Bénin (2 034 normaux, 3 308 arnaques), avec des variations réalistes (abréviations, fautes, absence d'accents, emojis) et des **messages légitimes pièges** (vrais SMS de code, « félicitations pour ton diplôme », tirage de la tontine, vraies promos d'opérateur…).
+- **9 908 messages synthétiques** générés à partir de **314 modèles de messages** inspirés d'arnaques réelles au Bénin (3 298 normaux, 6 610 arnaques) : `data/kora_fr.csv` (paiement mobile : faux agent, faux dépôt, faux gain, compte bloqué) et `data/kora_numerique.csv` (`python lite/generer_arnaques_numeriques.py` : faux emploi, faux investissement, faux proche, faux colis, chantage, et arnaques aux comptes en ligne : vol de compte WhatsApp/Facebook par code, faux liens de connexion, faux cadeaux de marque), avec des variations réalistes (abréviations, fautes, absence d'accents, emojis) et des **messages légitimes pièges** (vrais SMS de code, « félicitations pour ton diplôme », tirage de la tontine, vraies promos d'opérateur…).
 - **267 vrais messages** de [stop-arnaque-237](https://huggingface.co/datasets/kadian-arch/stop-arnaque-237) (Cameroun, CC-BY-4.0 : Kum, D. A., 2026) : de vraies arnaques à côté des vrais SMS MTN et Orange qu'elles imitent, en français (81) et en anglais (181). Ils comptent **5 fois** plus que les messages synthétiques à l'entraînement. Préparation : `python data/externes/preparer.py`.
 
 **Découpage sans fuite** : par modèle de message pour le synthétique, par formulation pour les vrais messages (deux messages presque identiques ne sont jamais l'un en entraînement et l'autre en test) et, pour la voix, **par locuteur**.
@@ -73,16 +73,18 @@ Message en fon  → traduction en français (Space) ─────────�
 
 | Seuil de risque | Arnaques détectées | Fausses alertes |
 |---|---|---|
-| ≥ 50 % (« suspect ») | **90,8 %** | 6,1 % |
-| ≥ 70 % (« arnaque probable ») | **72,4 %** | **1,7 %** |
+| ≥ 50 % (« suspect ») | **87,4 %** | 6,1 % |
+| ≥ 70 % (« arnaque probable ») | **70,1 %** | **2,2 %** |
 
-AUC arnaque / normal : **0,965** (français seul : 0,944 ; anglais seul : 0,939).
+AUC arnaque / normal : **0,970** (français seul : 0,928 ; anglais seul : 0,971).
 
-Sur les messages synthétiques : 98,0 % détectées pour 18,8 % de fausses alertes au seuil 50 %, 87,3 % pour 4,0 % au seuil 70 % ; AUC 0,983.
+Sur les messages synthétiques : 96,3 % détectées pour 19,9 % de fausses alertes au seuil 50 %, 88,7 % pour 7,8 % au seuil 70 % ; AUC 0,974.
 
-Ces chiffres sont ceux du modèle livré (1.0.15), élagué à 10 000 n-grammes et arrondi à 3 décimales. Avant l'élagage (18 262 n-grammes, 965 Ko) : sur les vrais messages, 89,7 % / 6,1 % au seuil 50 %, 71,3 % / 1,1 % au seuil 70 %, AUC 0,964 ; sur les synthétiques, 12,8 % de fausses alertes au seuil 50 % et AUC 0,988. L'élagage améliore un peu les vrais messages mais augmente les fausses alertes sur les messages synthétiques (voir CHANGELOG 1.0.15).
+Les nouvelles arnaques numériques (mesuré avant l'ajout des arnaques aux comptes en ligne), sur des formulations jamais vues (alerte au seuil 50 % / « arnaque probable » au seuil 70 %) : faux emploi 95,6 % / 77,5 %, faux investissement 100 % / 88,7 %, faux proche 99,0 % / 89,3 %, faux colis 95,6 % / 72,1 %, chantage 100 % / 81,7 %. L'ancien modèle (5 catégories), sur les mêmes messages : 91 / 78, 95 / 80, 80 / 67, 81 / 47, 70 / 46.
 
-**Sur les vrais messages, KORA-lite repère 3 fois plus d'arnaques que les règles seules (90,8 % contre 31,0 %) avec 3,5 fois moins de fausses alertes (6,1 % contre 21,7 %).** Détails : `resultats/kora_lite_validation_croisee.json`.
+Ces chiffres sont ceux du modèle livré (10 catégories, poids 2 pour la classe « normal »), élagué à 6 000 n-grammes pour rester sous 500 Ko et arrondi à 3 décimales. Avec 10 000 n-grammes, le modèle dépasse 800 Ko. Ancien modèle à 5 catégories (1.0.16) : 90,8 % / 6,1 % et 72,4 % / 1,7 %, AUC 0,965. Avant l'élagage (18 262 n-grammes, 965 Ko) : sur les vrais messages, 89,7 % / 6,1 % au seuil 50 %, 71,3 % / 1,1 % au seuil 70 %, AUC 0,964 ; sur les synthétiques, 12,8 % de fausses alertes au seuil 50 % et AUC 0,988. L'élagage améliore un peu les vrais messages mais augmente les fausses alertes sur les messages synthétiques (voir CHANGELOG 1.0.15).
+
+**Sur les vrais messages, KORA-lite repère 2,7 fois plus d'arnaques que les règles seules (87,4 % contre 32,2 %) avec 3,6 fois moins de fausses alertes (6,1 % contre 22,2 %).** Détails : `resultats/kora_lite_validation_croisee.json`.
 
 ### Quelles données font progresser KORA ?
 

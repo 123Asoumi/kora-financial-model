@@ -359,3 +359,61 @@ body.s-chat .compo { padding-left: 12px; }
   body.s-chat .nav-bas { display: none; }
   body.s-chat .compo { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 }
+
+/* ============================================================
+   Accueil : Korachoupi en grand en haut, il regarde la barre de saisie ;
+   dessous « Un message te paraît louche ? » et les propositions en pilules.
+   ============================================================ */
+.modele-puce {
+  flex: none; align-self: center; height: 34px; padding: 0 12px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--brun-2); color: var(--bois-fonce); font: inherit; font-size: 13px; font-weight: 800; white-space: nowrap;
+}
+.modele-puce:hover { background: var(--brun-3); }
+@media (max-width: 1099px) {
+  body.s-chat:has(.app.vide) { --pw: 190px; --ph: 236px; }
+  body.s-chat:has(.app.vide) .perso {
+    left: calc(50% - var(--pw) / 2); right: auto; bottom: auto; top: calc(var(--tete-h) + 2vh); z-index: 62;
+  }
+  /* calé en haut, sous la mascotte : rien ne bouge quand la barre de saisie change de hauteur (bandeau hors connexion) */
+  .app.vide .accueil { margin: 0; padding-top: calc(var(--ph) + 2vh); gap: 12px; }
+  .app.vide .accueil .salut, .app.vide .accueil .rubrique, .app.vide .accueil .conseil-jour,
+  .app.vide .hero > p, .app.vide .hero-actions { display: none; }
+  .app.vide .hero { background: none; box-shadow: none; padding: 0 4px; min-height: 0; border-radius: 0; }
+  .app.vide .hero::before, .app.vide .hero::after { display: none; }
+  .app.vide .hero h1 { color: var(--titre); max-width: none; font-size: 26px; line-height: 1.2; }
+  .app.vide .idees { grid-template-columns: 1fr; gap: 10px; justify-items: start; }
+  .app.vide .idees button, .app.vide .idees button:nth-child(n) {
+    min-height: 56px; width: auto; max-width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 20px 8px 10px;
+    border-radius: 999px; background: #fff; color: var(--titre); box-shadow: inset 0 0 0 1.5px var(--brun-3); text-align: left;
+  }
+  .app.vide .idees button:hover { background: var(--brun-2); filter: none; }
+  .app.vide .idees button b { font-size: 16px; }
+  .app.vide .idees button small { display: none; }
+  .app.vide .idees .ic { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff; margin: 0; }
+  .app.vide .idees button:nth-child(4n+1) .ic { background: #6A3BEA; }
+  .app.vide .idees button:nth-child(4n+2) .ic { background: #0B7A43; }
+  .app.vide .idees button:nth-child(4n+3) .ic { background: #FF8A2B; }
+  .app.vide .idees button:nth-child(4n+4) .ic { background: #D92D20; }
+}
+/* le texte d'aide reste sur une ligne (la puce KORA-lite prend de la place) */
+.barre-chat textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ============================================================
+   Barre de saisie : compacte au repos (+, texte, micro, envoi) ;
+   dès qu'on la touche (ou qu'il y a du texte), elle s'ouvre sur deux lignes :
+   le texte en haut sur toute la largeur, dessous +, KORA-lite, micro et envoi.
+   ============================================================ */
+@media (max-width: 1099px) {
+  body.s-chat .barre-chat { flex-wrap: wrap; transition: border-radius .2s ease; }
+  body.s-chat .barre-chat .modele-puce { display: none; }
+  body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) {
+    border-radius: 28px; padding: 10px 8px 8px; row-gap: 8px;
+  }
+  body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) textarea {
+    order: -1; flex: 1 0 100%; min-height: 44px; padding: 8px 10px 0;
+  }
+  body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) .modele-puce { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; }
+  body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) .modele-puce + * ~ .micro,
+  body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) .micro { margin-left: auto; }
+  body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) .micro[hidden] + .envoyer { margin-left: auto; }
+}

@@ -28,6 +28,7 @@ from kora_lib import CATEGORIES  # noqa: E402
 
 ID = {c: i for i, c in enumerate(CATEGORIES)}
 SYNTH = os.path.join(RACINE, "data", "kora_fr.csv")
+NUMERIQUE = os.path.join(RACINE, "data", "kora_numerique.csv")  # lite/generer_arnaques_numeriques.py
 VRAIS = os.path.join(RACINE, "data", "externes", "stop_arnaque_237.csv")
 POIDS_VRAIS_MESSAGES = 5
 LONGUEUR_MAX = 128
@@ -49,7 +50,8 @@ def vers(x):
 
 def lire(mode):
     """Renvoie (entraînement, vrais messages) ; en mode « mesure », aucun vrai message à l'entraînement."""
-    s = pd.read_csv(SYNTH).dropna(subset=["texte"])
+    # synthétiques : paiement mobile (kora_fr.csv) + arnaques numériques (kora_numerique.csv, s'il existe)
+    s = pd.concat([pd.read_csv(f) for f in (SYNTH, NUMERIQUE) if os.path.exists(f)], ignore_index=True).dropna(subset=["texte"])
     s["poids"] = 1.0
     v = pd.read_csv(VRAIS).dropna(subset=["texte"]) if os.path.exists(VRAIS) else s.iloc[:0]
     v["poids"] = float(POIDS_VRAIS_MESSAGES)

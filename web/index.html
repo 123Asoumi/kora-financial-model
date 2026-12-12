@@ -56,7 +56,7 @@
     background: radial-gradient(640px 480px at 50% 42%, #fbf1df 0%, var(--noir) 72%);
     transition: opacity .55s ease, visibility .55s;
   }
-  .splash.fini { opacity: 0; visibility: hidden; }
+  .splash.fini { opacity: 0; visibility: hidden; pointer-events: none; } /* pendant le fondu, les touchers passent déjà à l'appli */
   .splash-coeur { display: grid; justify-items: center; gap: 10px; width: min(300px, 78vw); }
   .cordes { display: flex; gap: 14px; height: 132px; margin-bottom: 8px; }
   .cordes i {
@@ -637,6 +637,7 @@
       <button type="button" class="icone-btn plus" id="joindre" aria-label="Montrer quelque chose à KORA : capture, appel ou message" title="Capture, appel ou message" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-bulle">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
+      <button type="button" class="modele-puce" id="modele-puce" title="Le modèle d'IA de KORA">KORA-lite</button>
       <input type="file" id="fichier" accept="image/*" class="sr" tabindex="-1">
       <label class="sr" for="saisie">Message à vérifier</label>
       <textarea id="saisie" rows="1" placeholder="Écris à KORA…" enterkeyhint="send"></textarea>
@@ -691,7 +692,7 @@
       <h2 id="arnaques-titre">Les arnaques courantes</h2>
       <button class="icone-btn" data-fermer type="button" aria-label="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
-    <p>Les pièges numériques les plus fréquents au Bénin : faux agents, faux dépôts, faux gains, comptes « bloqués ». Touche une carte pour voir KORA analyser un exemple.</p>
+    <p>Les pièges numériques les plus fréquents au Bénin : faux agents, faux dépôts, faux gains, comptes « bloqués », faux emplois, argent qui double, faux proches, faux colis, chantage. Touche une carte pour voir KORA analyser un exemple.</p>
     <div class="catalogue" id="catalogue"></div>
   </section>
 </div>
@@ -789,9 +790,9 @@
     </div>
     <p>KORA est une IA de détection des arnaques numériques et des comportements suspects. Elle lit un message, regarde qui l'envoie, suit un appel, dit s'il s'agit d'une arnaque, explique pourquoi et donne le bon réflexe.</p>
     <div class="chiffres">
-      <div><strong>90 %</strong><span>des arnaques signalées, testé sur de vrais messages</span></div>
-      <div><strong>3× plus</strong><span>d'arnaques repérées qu'une liste de mots-clés</span></div>
-      <div><strong>472 Ko</strong><span>le modèle tient dans ton téléphone</span></div>
+      <div><strong>87 %</strong><span>des arnaques signalées, testé sur de vrais messages</span></div>
+      <div><strong>2,7× plus</strong><span>d'arnaques repérées qu'une liste de mots-clés</span></div>
+      <div><strong>484 Ko</strong><span>le modèle tient dans ton téléphone</span></div>
     </div>
     <h3>Comment KORA décide</h3>
     <ul>

@@ -1,9 +1,9 @@
 {
  "nom": "KORA-lite",
  "version": "1.0.16",
- "date": "2026-12-09",
+ "date": "2026-12-12",
  "format": 1,
  "fichier": "kora_lite.json",
- "taille": 483340,
- "sha256": "b650fc98b4c570305ebc5826801b92decb8f9fb26d204aa0c6d4d7e235873556"
+ "taille": 495789,
+ "sha256": "072b57bb40b34a31bc11e952414081b8b7dbabf65c8aea1d0b4179fe659f2285"
 }

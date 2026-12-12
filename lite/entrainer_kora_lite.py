@@ -2,7 +2,8 @@
 Entraîne KORA-lite et l'exporte pour l'application web (web/kora_lite.json).
 
     python data/externes/preparer.py      # une fois : télécharge les vrais messages (stop-arnaque-237)
-    python lite/entrainer_kora_lite.py    # données : data/kora_fr.csv + data/externes/stop_arnaque_237.csv
+    python lite/generer_arnaques_numeriques.py   # une fois : les arnaques numériques (emploi, investissement, proche, colis, chantage)
+    python lite/entrainer_kora_lite.py    # données : data/kora_fr.csv + data/kora_numerique.csv + data/externes/stop_arnaque_237.csv
     python lite/entrainer_kora_lite.py data/kora_fr.csv data/kora_fon_brouillon.csv   # autres fichiers
 
 Vrais messages du Bénin : tout fichier data/vrais_messages*.csv (même format que
@@ -45,13 +46,15 @@ import kora_lib  # noqa: E402
 from kora_lib import CATEGORIES, normaliser  # noqa: E402
 
 POIDS_VRAIS_MESSAGES = 5  # choisi par lite/comparer_sources.py
-NGRAMMES_GARDES = 10000   # choisi au lot 3 : sous 500 Ko, AUC des vrais messages ≥ 0,964 (voir CHANGELOG 1.0.15)
+NGRAMMES_GARDES = int(os.environ.get("KORA_NGRAMMES", 6000))   # sous 500 Ko avec 10 catégories (10 000 au lot 3 avec 5 catégories ; voir CHANGELOG)
 DECIMALES = 3
+POIDS_NORMAL = float(os.environ.get("KORA_POIDS_NORMAL", 2))  # choisi par validation croisée (voir CHANGELOG)
 SEUILS_TESTES = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
 
 VRAIS = os.path.join(RACINE, "data", "externes", "stop_arnaque_237.csv")
 BENIN = sorted(f for f in glob.glob(os.path.join(RACINE, "data", "vrais_messages*.csv")) if not f.endswith("_MODELE.csv"))
-fichiers = sys.argv[1:] or [os.path.join(RACINE, "data", "kora_fr.csv")] + ([VRAIS] if os.path.exists(VRAIS) else []) + BENIN
+NUMERIQUE = os.path.join(RACINE, "data", "kora_numerique.csv")  # lite/generer_arnaques_numeriques.py
+fichiers = sys.argv[1:] or [os.path.join(RACINE, "data", "kora_fr.csv"), NUMERIQUE] + ([VRAIS] if os.path.exists(VRAIS) else []) + BENIN
 if not sys.argv[1:] and not os.path.exists(VRAIS):
     print("⚠️  data/externes/stop_arnaque_237.csv absent : lance d'abord python data/externes/preparer.py")
 
@@ -81,21 +84,30 @@ print(f"{len(df)} messages ({int(df['vrai'].sum())} vrais) · {df['modele_id'].n
       f"{[os.path.relpath(os.path.abspath(f), RACINE) for f in fichiers]}")
 
 
-def nouveau_modele(vocabulaire=None):
+def poids_classes(y):
+    """« balanced », puis la classe « message normal » pèse POIDS_NORMAL fois plus : avec 9 sortes d'arnaques,
+    l'équilibre par classe ne lui laisserait qu'un dixième du poids, et les fausses alertes doubleraient."""
+    classes, n = np.unique(y, return_counts=True)
+    w = {int(c): len(y) / (len(classes) * k) for c, k in zip(classes, n)}
+    w[ID["legitime"]] *= POIDS_NORMAL
+    return w
+
+
+def nouveau_modele(vocabulaire=None, y=None):
     return make_pipeline(
         TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), min_df=2, sublinear_tf=True, vocabulary=vocabulaire),
-        LogisticRegression(max_iter=4000, C=1, class_weight="balanced"),
+        LogisticRegression(max_iter=4000, C=1, class_weight=poids_classes(y)),
     )
 
 
 def entrainer(d):
     """Entraîne, garde les NGRAMMES_GARDES n-grammes de plus fort poids, réentraîne, arrondit."""
-    complet = nouveau_modele().fit(d["x"], d["y"], logisticregression__sample_weight=d["poids"].values)
+    complet = nouveau_modele(y=d["y"].values).fit(d["x"], d["y"], logisticregression__sample_weight=d["poids"].values)
     vec, clf = complet.named_steps["tfidfvectorizer"], complet.named_steps["logisticregression"]
     if NGRAMMES_GARDES and len(vec.vocabulary_) > NGRAMMES_GARDES:
         noms = vec.get_feature_names_out()
         gardes = sorted(noms[np.argsort(-np.abs(clf.coef_).max(axis=0), kind="stable")[:NGRAMMES_GARDES]])
-        complet = nouveau_modele(gardes).fit(d["x"], d["y"], logisticregression__sample_weight=d["poids"].values)
+        complet = nouveau_modele(gardes, y=d["y"].values).fit(d["x"], d["y"], logisticregression__sample_weight=d["poids"].values)
         vec, clf = complet.named_steps["tfidfvectorizer"], complet.named_steps["logisticregression"]
     # le modèle évalué et livré est exactement celui du JSON : mêmes arrondis
     vec.idf_ = np.round(vec.idf_, DECIMALES)
@@ -112,7 +124,7 @@ def mesurer(masque, risque, P):
         "messages": int(masque.sum()),
         "arnaques": int(a.sum()),
         "auc_arnaque_vs_normal": round(float(roc_auc_score(a, r)), 4),
-        "f1_macro_5_categories": round(float(f1_score(df["y"].values[masque], P[masque].argmax(1), average="macro")), 4),
+        "f1_macro_categories": round(float(f1_score(df["y"].values[masque], P[masque].argmax(1), average="macro")), 4),
         "par_seuil": {str(s): {"detection": round(float((r[a] >= s).mean()), 4),
                                "fausses_alertes": round(float((r[~a] >= s).mean()), 4)} for s in SEUILS_TESTES},
     }

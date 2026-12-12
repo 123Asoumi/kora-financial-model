@@ -54,7 +54,7 @@ const inst = await page.evaluate(async (adresse) => {
     const etapes = []
     const debut = performance.now()
     const e = await c.installerCerveau({ adresse, accord: true, stockage: c.stockageCerveau(), forcer: true,
-        categories: ["legitime", "demande_code", "faux_depot", "faux_gain", "compte_bloque"], seuils: { suspect: 0.5, arnaque: 0.7 },
+        categories: ["legitime", "demande_code", "faux_depot", "faux_gain", "compte_bloque", "faux_emploi", "faux_investissement", "faux_proche", "faux_colis", "chantage"], seuils: { suspect: 0.5, arnaque: 0.7 },
         progression: (f, t) => etapes.push(Math.round((100 * f) / t)) })
     return { e, etapes, ms: performance.now() - debut }
 }, `${ORIGINE}/paquet/`)

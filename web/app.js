@@ -36,6 +36,11 @@ const EXEMPLES = [
     ["J'ai gagné au tirage Moov ?", "Félicitations ! Votre numéro a gagné 500 000 FCFA au tirage Moov. Pour retirer, envoyez 5 000 FCFA de frais au 01 97 12 34 56."],
     ["Mon compte serait bloqué", "Moov Money : votre compte a été bloqué pour activité suspecte. Cliquez sur moov-securite.top pour le réactiver."],
     ["Un SMS de dépôt : vrai ou faux ?", "Vous avez reçu 25 000 FCFA de DOSSOU Koffi (01 97 00 00 00). Nouveau solde : 31 500 FCFA. ID transaction : 7A3F9C21B0."],
+    ["Un travail payé en ligne", "Salut, j'ai un petit job pour toi : tu likes des vidéos TikTok et tu gagnes 15 000 FCFA par jour. Il faut juste activer ton compte avec 5 000 F."],
+    ["Mon argent doublé en 7 jours", "Investis 50 000 F aujourd'hui et reçois le double dans 7 jours. Placement 100 % garanti, déjà 3 000 membres au Bénin !"],
+    ["Un proche avec un nouveau numéro", "Salut c'est moi Codjo, j'ai changé de numéro. Enregistre celui-ci. Tu peux m'envoyer 20 000 F ? Je te rembourse demain."],
+    ["Un colis bloqué en douane", "DHL : votre colis 8F3A21C0D9 est bloqué en douane. Payez 7 500 FCFA de frais de dédouanement sur dhl-suivi-bj.xyz"],
+    ["On menace de publier mes photos", "J'ai enregistré notre appel vidéo. Si tu n'envoies pas 50 000 F au 01 66 12 34 56 avant ce soir, j'envoie la vidéo à tous tes contacts WhatsApp."],
 ]
 
 const echapper = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])
@@ -50,6 +55,7 @@ function memoire(cle, valeur) {
 
 /* ================= mascotte (en bas à gauche de chaque écran) ================= */
 let mascottePrete = false
+let regardActuel = null
 let messageEnAttente = null
 const bulles = creerBulles($("perso-bulle"))  // bulles de texte : voir bulles.js (désactivées pour l'instant)
 // Korachoupi peut avoir fini de charger AVANT ce script (il se charge vite depuis la 1.0.7) : on vérifie
@@ -58,7 +64,16 @@ function mascotteChargee() {
     if (mascottePrete) return
     mascottePrete = true
     if (messageEnAttente) { const m = messageEnAttente; messageEnAttente = null; envoyerMascotte(m) }
+    majRegard()
 }
+// sur l'accueil, Korachoupi est en haut et regarde la barre de saisie ; en discussion, il regarde devant lui
+function majRegard() {
+    const r = $("app").classList.contains("vide") ? 0.32 : 0
+    if (r === regardActuel || !mascottePrete) return
+    regardActuel = r
+    try { mascotte.contentWindow.postMessage({ kora: { regarde: r } }, "*") } catch (_) {}
+}
+new MutationObserver(majRegard).observe($("app"), { attributes: true, attributeFilter: ["class"] })
 mascotte.addEventListener("load", mascotteChargee)
 try { if (mascotte.contentDocument?.readyState === "complete" && mascotte.contentWindow.location.href !== "about:blank") mascotteChargee() } catch (_) {}
 function mascotteRendue() { mascotte.classList.add("pret"); mascotteChargee() } // l'image d'attente s'efface
@@ -1158,6 +1173,8 @@ async function lireImage(fichier, etiquette = "Capture d'écran") {
     }
 }
 $("joindre").addEventListener("click", () => basculerMenu())
+$("modele-puce").addEventListener("click", () =>
+    toast("KORA-lite : le modèle d'IA de KORA. Il vérifie tes messages sur ton téléphone, même sans internet."))
 $("fichier").addEventListener("change", (e) => { lireImage(e.target.files[0]); e.target.value = "" })
 document.addEventListener("paste", (e) => {
     const img = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"))
@@ -1667,6 +1684,11 @@ const CATALOGUE = [
     ["Le faux gain", "Tu aurais gagné à un tirage : il faut payer pour retirer.", 3],
     ["Le compte « bloqué »", "Un lien pour « réactiver » ton compte, qui vole tes accès.", 4],
     ["Le faux SMS de dépôt", "Un message imite un vrai dépôt, mais vient d'un numéro ordinaire.", 5],
+    ["Le faux emploi", "Un travail ou des « missions » en ligne… à condition de payer d'abord.", 6],
+    ["L'argent qui double", "Crypto, trading, tontine en ligne : un gain garanti qui n'arrive jamais.", 7],
+    ["Le faux proche", "« C'est moi, j'ai changé de numéro » : et il te demande de l'argent en urgence.", 8],
+    ["Le faux colis", "Des frais de douane ou de livraison à payer, ou un article payé d'avance qui n'arrive pas.", 9],
+    ["Le chantage", "Un faux amoureux qui demande de l'argent, ou des menaces de publier tes photos.", 10],
 ]
 for (const [titre, desc, i] of CATALOGUE) {
     const b = el("button")

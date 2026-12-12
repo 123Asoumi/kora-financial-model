@@ -24,7 +24,8 @@ import unicodedata
 # 1. Les catégories
 # ---------------------------------------------------------------------------
 # L'ordre compte : le modèle prédit un numéro (0, 1, 2...) et on retrouve le nom ici.
-CATEGORIES = ["legitime", "demande_code", "faux_depot", "faux_gain", "compte_bloque"]
+CATEGORIES = ["legitime", "demande_code", "faux_depot", "faux_gain", "compte_bloque",
+              "faux_emploi", "faux_investissement", "faux_proche", "faux_colis", "chantage"]
 
 NOMS = {
     "legitime": "Message normal",
@@ -32,6 +33,11 @@ NOMS = {
     "faux_depot": "Faux dépôt / renvoi d'argent",
     "faux_gain": "Faux gain / fausse offre de crédit",
     "compte_bloque": "Faux blocage de compte / lien piégé",
+    "faux_emploi": "Fausse offre d'emploi / mission payée",
+    "faux_investissement": "Faux investissement / argent qui double",
+    "faux_proche": "Faux proche / compte piraté qui demande de l'argent",
+    "faux_colis": "Faux colis / fausse vente en ligne",
+    "chantage": "Arnaque sentimentale / chantage",
 }
 
 CONSEILS = {
@@ -47,6 +53,16 @@ CONSEILS = {
                  "N'envoie pas d'argent et ne clique pas.",
     "compte_bloque": "Ne clique pas sur le lien et n'envoie aucun document. Pour vérifier ton compte, "
                      "passe par l'application officielle ou une agence de ton opérateur.",
+    "faux_emploi": "Un vrai employeur ne te demande jamais de payer pour être embauché, ni pour une « mission » "
+                   "en ligne (likes, avis, tâches). N'envoie pas d'argent ni tes papiers : vérifie l'entreprise par toi-même.",
+    "faux_investissement": "Personne ne peut doubler ton argent en quelques jours. Les placements « garantis » en crypto, "
+                           "trading ou tontine en ligne sont des pièges : n'envoie rien, même un petit montant pour essayer.",
+    "faux_proche": "Avant d'envoyer de l'argent, appelle la personne sur son numéro habituel et parle-lui de vive voix. "
+                   "Un « nouveau numéro » ou un compte piraté peut se faire passer pour un proche.",
+    "faux_colis": "Ne paie pas de frais de douane ou de livraison à un inconnu, et ne paie jamais un article avant de l'avoir vu. "
+                  "Vérifie ton colis auprès du transporteur, sans cliquer sur le lien du message.",
+    "chantage": "N'envoie ni argent ni photos intimes à quelqu'un que tu n'as jamais rencontré. En cas de chantage, ne paie pas : "
+                "arrête de répondre, garde les captures et signale-le à la police (OCRC) ou à une personne de confiance.",
 }
 
 # ---------------------------------------------------------------------------
@@ -125,6 +141,25 @@ SIGNAUX = [
      r"(service client|agent|conseiller|technicien|responsable).{0,30}(mtn|moov|celtiis|momo|money|banque)|"
      r"(mtn|moov|celtiis).{0,20}(service|agent)",
      "La personne se présente comme un agent de l'opérateur ou de la banque."),
+    ("emploi",
+     r"(recrut|embauch|offre d'emploi|candidature|\bposte\b|\bjob\b|travail (a domicile|en ligne)|mission|taches?\b|stage).{0,80}"
+     r"(frais|payer|paie[sz]?|depose[rz]?|recharge|caution|inscription|activation)",
+     "On te propose un travail ou une mission, mais il faut payer d'abord."),
+    ("investissement",
+     r"(investi|placement|trading|crypto|bitcoin|forex|tontine en ligne|plateforme).{0,80}(garanti|double|x\d|\d+ ?%|benefice|rendement|interets)|"
+     r"doubl(er|ez|e) (ton|votre|l') ?argent|sans (aucun )?risque",
+     "On te promet de faire grossir ton argent vite et sans risque."),
+    ("nouveau_numero",
+     r"(change|nouveau|autre) (de )?(numero|whatsapp|telephone)|enregistre (ce|celui-ci|mon)|(telephone|phone) (est )?(gate|perdu|vole|en panne)|"
+     r"numero (d'un ami|d'un voisin|de mon ami)|ne (dis|dites) rien a",
+     "Quelqu'un se présente comme un proche avec un autre numéro ou un autre compte."),
+    ("colis",
+     r"(colis|paquet|livraison|livreur|douane|dedouan|commande).{0,60}(frais|payer|paie[sz]?|bloque|retenu|attente|stockage)",
+     "On te demande de payer pour débloquer un colis ou une commande."),
+    ("chantage",
+     r"(photo|video|image|capture|webcam|messages)s?.{0,50}(intime|sans habits|publi|diffus|contacts|famille|tout le monde)|"
+     r"(publi|diffus|montre|envoie).{0,40}(photo|video)s?|porte plainte",
+     "On te menace de publier des photos, des vidéos ou des messages."),
 ]
 _SIGNAUX_COMPILES = [(n, re.compile(rx), e) for n, rx, e in SIGNAUX]
 
