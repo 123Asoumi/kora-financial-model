@@ -12,9 +12,9 @@ Pour publier une nouvelle version : changer le numéro dans `package.json`, `des
 
 ### Retour au design d'origine, en-tête et discussion allégés
 - Le thème violet d'origine revient (le « design épuré » est retiré).
-- **En-tête** : seulement « KORA », centré en haut ; les lignes « KORA lite », « Prêt à vérifier », « Modèle non conversationnel » et « En ligne » ne s'affichent plus (elles restent lues par les lecteurs d'écran). La connexion reste signalée par les messages « Connexion rétablie… » / « Tu es hors connexion… » et par le bandeau « Hors connexion » au-dessus de la saisie.
-- **Discussion** : plus de mascotte en bas à gauche ; la barre de saisie prend toute la largeur. La mascotte reste sur l'accueil.
-- Le bouton **« + »** de la barre du bas ouvre maintenant le menu Envoyer une capture / Partager mon écran / Suivre un appel / Écrire un message / Partager depuis une autre appli (avant : via la mascotte). « Nouvelle conversation » reste le crayon de l'en-tête.
+- **En-tête** : plus aucun texte ; les lignes « KORA lite », « Prêt à vérifier », « Modèle non conversationnel » et « En ligne » ne s'affichent plus (elles restent lues par les lecteurs d'écran). La connexion reste signalée par les messages « Connexion rétablie… » / « Tu es hors connexion… » et par le bandeau « Hors connexion » au-dessus de la saisie.
+- **Discussion** : la mascotte quitte le bas à gauche et se place **en haut, au centre** de l'en-tête ; la toucher ouvre toujours son menu. La barre de saisie prend toute la largeur. Sur l'accueil, la mascotte reste dans la carte d'accroche.
+- Le bouton **« + »** de la barre du bas ouvre maintenant le menu Envoyer une capture / Partager mon écran / Suivre un appel / Écrire un message / Partager depuis une autre appli (en plus de la mascotte). « Nouvelle conversation » reste le crayon de l'en-tête.
 
 ### Finition du design (méthode « polish » du design-toolkit)
 - **Bug corrigé : après une vérification, la barre de saisie restait haute** (deux lignes vides) : le texte d'aide passait de « Colle le message à vérifier… » à « Écris à KORA… » sans que la hauteur soit recalculée.

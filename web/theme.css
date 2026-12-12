@@ -282,21 +282,28 @@ details.curieux[open] summary::before { transform: rotate(45deg); }
 /* ============================================================
    En-tête et discussion allégés (retours de l'équipe)
    ============================================================ */
-/* en-tête : seulement « KORA », au centre. L'état, « Modèle non conversationnel » et le réseau
-   restent lus par les lecteurs d'écran ; la connexion s'annonce par un message à chaque changement
-   et par le bandeau « Hors connexion » au-dessus de la saisie. */
+/* en-tête : la mascotte au centre (en discussion), sans texte. Le nom, l'état, « Modèle non
+   conversationnel » et le réseau restent lus par les lecteurs d'écran ; la connexion s'annonce par un
+   message à chaque changement et par le bandeau « Hors connexion » au-dessus de la saisie. */
 .tete { position: relative; justify-content: flex-end; min-height: 58px; box-sizing: border-box; }
-.identite {
-  position: absolute; left: 50%; transform: translateX(-50%);
-  top: calc(8px + env(safe-area-inset-top)); bottom: 8px; display: flex; align-items: center;
-}
-.identite .marque small { display: none; }
-.identite > .etat, .identite > .sous-etat, .identite > .reseau {
+.identite > * {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
-/* en discussion : plus de mascotte à gauche, la barre de saisie prend toute la largeur */
-body.s-chat:not(:has(.app.vide)) .perso, body.s-chat:not(:has(.app.vide)) .poignee,
+/* en discussion : la mascotte quitte le bas à gauche et se place en haut, au centre ;
+   la barre de saisie prend toute la largeur. La toucher ouvre toujours son menu. */
+body.s-chat:not(:has(.app.vide)) { --pw: 74px; --ph: 94px; }
+body.s-chat:not(:has(.app.vide)) .tete { min-height: calc(96px + env(safe-area-inset-top)); }
+body.s-chat:not(:has(.app.vide)) .perso, body.s-chat:not(:has(.app.vide)) .poignee {
+  left: calc(50% - var(--pw) / 2); bottom: auto; top: calc(2px + env(safe-area-inset-top));
+}
+body.s-chat:not(:has(.app.vide)) .perso { z-index: 75; }
+body.s-chat:not(:has(.app.vide)) .poignee { z-index: 76; }
 body.s-chat:not(:has(.app.vide)) .perso-bulle { display: none; }
+@media (min-width: 1100px) {
+  body.s-chat:not(:has(.app.vide)) .perso, body.s-chat:not(:has(.app.vide)) .poignee {
+    left: calc(var(--nav-l) + (100vw - var(--nav-l)) / 2 - var(--pw) / 2);
+  }
+}
 body.s-chat .compo { padding-left: 12px; }
 /* le « + » du bas ouvre le menu (capture, appel, message…), juste au-dessus de lui */
 body.s-chat .menu-bulle {
