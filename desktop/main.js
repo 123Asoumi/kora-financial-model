@@ -1,11 +1,12 @@
 // KORA-lite pour Windows : la même appli que sur le téléphone (le dossier web/), dans une fenêtre,
 // plus la bulle KORA : la mascotte flotte par-dessus les autres programmes ; on la touche dans WhatsApp Web,
 // dans un mail ou dans un SMS affiché à l'écran, elle capture l'écran et KORA dit si le message est une arnaque.
-const { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, ipcMain, nativeImage, protocol, screen, session, shell } = require("electron")
+const { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, dialog, ipcMain, nativeImage, protocol, screen, session, shell } = require("electron")
 const fs = require("fs")
 const path = require("path")
 const { Readable } = require("stream")
 const { aimanter, cheminSur, typeMime } = require("./outils")
+const { demarrerMiseAJour } = require("./mise-a-jour")
 
 const SCHEMA = "kora"
 const ORIGINE = `${SCHEMA}://app`
@@ -178,6 +179,29 @@ ipcMain.on("page:prete", (e) => {
     for (const c of enAttente.splice(0)) fenetre.webContents.send("capture", c)
 })
 
+/* ---------- mise à jour automatique (versions GitHub, voir mise-a-jour.js) ---------- */
+function lancerMiseAJour() {
+    if (!app.isPackaged) return
+    let updater
+    try { updater = require("electron-updater").autoUpdater } catch (e) { console.warn("KORA : mise à jour indisponible", e); return }
+    demarrerMiseAJour({
+        updater,
+        emballee: app.isPackaged,
+        journal: (t) => console.info("KORA :", t),
+        notifier: (texte) => { if (Notification.isSupported()) new Notification({ title: "KORA-lite", body: texte, icon: image("icone.png") }).show() },
+        demander: async (version) => {
+            const options = {
+                type: "info", title: "KORA-lite", buttons: ["Redémarrer maintenant", "Plus tard"], defaultId: 0, cancelId: 1, noLink: true,
+                message: `La version ${version} de KORA-lite est prête.`,
+                detail: "Redémarre KORA pour l'installer (quelques secondes). Si tu choisis « Plus tard », elle s'installera quand tu quitteras KORA.",
+            }
+            const { response } = fenetre && !fenetre.isDestroyed() ? await dialog.showMessageBox(fenetre, options) : await dialog.showMessageBox(options)
+            if (response === 0) quitter = true
+            return response === 0
+        },
+    })
+}
+
 /* ---------- démarrage ---------- */
 if (!app.requestSingleInstanceLock()) {
     app.quit()
@@ -197,5 +221,6 @@ if (!app.requestSingleInstanceLock()) {
             deKora(origine) && (permission === "media" || permission === "clipboard-sanitized-write"))
         creerFenetre()
         app.on("activate", () => { if (!fenetre) creerFenetre() })
+        lancerMiseAJour()
     })
 }

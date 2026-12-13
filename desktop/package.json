@@ -27,7 +27,8 @@
       "preload-kora.js",
       "preload-bulle.js",
       "bulle.html",
-      "assets/**"
+      "assets/**",
+      "mise-a-jour.js"
     ],
     "extraResources": [
       {
@@ -52,6 +53,17 @@
       "perMachine": false,
       "shortcutName": "KORA-lite",
       "deleteAppDataOnUninstall": false
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "123Asoumi",
+        "repo": "kora-financial-model",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }

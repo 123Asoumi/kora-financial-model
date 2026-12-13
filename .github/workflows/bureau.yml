@@ -24,8 +24,22 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
+      # la mise à jour automatique lit latest.yml : il doit exister, nommer l'installateur et contenir la version de package.json
+      - name: Fichier de mise à jour
+        shell: bash
+        run: |
+          V=$(node -p "require('./package.json').version")
+          cat dist/latest.yml
+          grep -q "^version: $V$" dist/latest.yml
+          grep -q "KORA-lite-$V-Windows.exe" dist/latest.yml
+          grep -q "sha512:" dist/latest.yml
+          test -f "dist/KORA-lite-$V-Windows.exe.blockmap"
+          npx asar list dist/win-unpacked/resources/app.asar | grep -q "node_modules/electron-updater/package.json"
+          npx asar list dist/win-unpacked/resources/app.asar | grep -q "/mise-a-jour.js"
       - uses: actions/upload-artifact@v4
         with:
           name: KORA-lite-Windows
-          path: desktop/dist/*.exe
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/latest.yml
           if-no-files-found: error
