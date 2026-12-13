@@ -1,8 +1,21 @@
-# KORA Dev : l'agent de développement de KORA pour PC
+# KORA Dev : l'éditeur de code de KORA pour PC, avec son agent
 
-Sur PC, KORA n'est plus le détecteur d'arnaques (qui reste sur le téléphone et le web) : c'est **KORA Dev**, un agent de développement. On choisit un dossier de projet, on lui écrit ce qu'on veut (« explique-moi ce projet », « corrige les tests qui échouent », « ajoute un bouton… ») ; il lit le code, cherche, modifie les fichiers et lance des commandes jusqu'à ce que ce soit fait, puis explique ce qu'il a fait.
+Sur PC, KORA n'est plus le détecteur d'arnaques (qui reste sur le téléphone et le web) : c'est **KORA Dev**, un éditeur de code avec un agent de développement intégré. On ouvre un dossier de projet, on code soi-même ou on écrit à l'agent ce qu'on veut (« explique-moi ce projet », « corrige les tests qui échouent », « ajoute un bouton… ») ; il lit le code, cherche, modifie les fichiers et lance des commandes jusqu'à ce que ce soit fait, puis explique ce qu'il a fait.
 
 Tout le code est en **Rust** (dossier `desktop/`), la fenêtre avec **egui**. Un seul fichier `KORA-dev-<version>-Windows.exe`, sans installation, attaché à chaque version GitHub.
+
+## L'écran
+
+| Zone | Ce qu'on y fait |
+|---|---|
+| **Fichiers** (à gauche) | L'arbre du projet ; un clic ouvre le fichier. Les dossiers lourds (`.git`, `target`, `node_modules`…) sont grisés. Rafraîchi toutes les secondes |
+| **Éditeur** (au centre) | Onglets, coloration syntaxique (Rust, Python, JS/TS, HTML, CSS, JSON, TOML, YAML, C/C++, Java, Go, PHP, SQL…), numéros de ligne. **Ctrl+S** enregistre ; ● = modifié non enregistré ; clic du milieu ou × ferme (on demande s'il faut enregistrer). Fichiers texte UTF-8 jusqu'à 2 Mo |
+| **Terminal** (en bas) | Une commande lancée dans le dossier du projet (`cmd /C` sous Windows), sortie affichée à la fin, **Arrêter**, `cls`/`clear` |
+| **Agent KORA** (à droite) | La conversation avec l'agent, les demandes d'accord, **Nouvelle conversation** |
+
+Les trois panneaux se masquent (boutons *Fichiers*, *Terminal*, *Agent* en haut) et se redimensionnent.
+
+**L'éditeur suit ce que fait l'agent** : un fichier que l'agent écrit ou modifie s'ouvre dans un onglet ; un onglet ouvert se recharge tout seul quand le fichier change sur le disque. Si tu modifiais ce fichier en même temps, rien n'est écrasé : un bandeau propose **Reprendre la version du disque** ou **Garder ma version**. L'agent lit les fichiers sur le disque : un bandeau rappelle les fichiers non enregistrés, avec **Tout enregistrer**. Chaque outil de la conversation qui vise un fichier a son lien **Ouvrir dans l'éditeur**.
 
 ## Le modèle
 
@@ -31,12 +44,13 @@ Sécurité : tout chemin est relatif au dossier de travail ; un chemin qui en so
 
 | Fichier | Rôle |
 |---|---|
-| `desktop/src/main.rs` | La fenêtre : dossier de travail, conversation, demandes d'accord, réglages. Rendu wgpu (DirectX 12 / Vulkan), et OpenGL si la carte graphique ne le permet pas (`KORA_RENDU=gl` le force) |
+| `desktop/src/main.rs` | La fenêtre : fichiers, éditeur, terminal, conversation, demandes d'accord, réglages. Rendu wgpu (DirectX 12 / Vulkan), et OpenGL si la carte graphique ne le permet pas (`KORA_RENDU=gl` le force) |
 | `desktop/src/agent.rs` | La boucle de l'agent (dans un fil à part) : modèle → outils → résultats → modèle… |
 | `desktop/src/outils.rs` | Les six outils, le contrôle des chemins, l'arrêt des commandes |
 | `desktop/src/modele.rs` | Le client compatible OpenAI, et un faux modèle pour les tests |
+| `desktop/src/projet.rs` | L'arbre des fichiers, les onglets (ouvrir, enregistrer, suivre le disque, conflits), le langage d'un fichier |
 | `desktop/src/reglages.rs` | Les réglages |
-| `desktop/tests/` | Tests : outils, boucle complète avec un faux modèle (accord, refus, « toujours », erreurs), vraie requête HTTP vers un faux serveur |
+| `desktop/tests/` | Tests : outils, onglets et arbre, boucle complète avec un faux modèle (accord, refus, « toujours », erreurs), vraie requête HTTP vers un faux serveur |
 
 ```bash
 cd desktop && cargo test && cargo run --release
@@ -49,3 +63,4 @@ La CI (`.github/workflows/bureau.yml`) teste et construit l'exécutable sous Win
 - Pas de mise à jour automatique (celle préparée pour l'ancienne appli Electron est gardée dans l'historique git, commit `1ef040f`).
 - Les réponses du modèle arrivent d'un coup, pas mot à mot.
 - Une seule conversation à la fois ; elle n'est pas gardée quand on ferme KORA Dev.
+- L'éditeur n'a pas encore : recherche / remplacement dans le fichier, recherche dans tout le projet, complétion de code. Le terminal affiche la sortie d'une commande quand elle est finie (pas de programme interactif).
