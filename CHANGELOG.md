@@ -2,7 +2,17 @@
 
 Une seule version pour tout le projet : celle de `package.json`. L'application web, l'application Android, le modèle (`web/kora_lite.json`) et le cache hors ligne portent le même numéro. `tests/test_version_unique.py` vérifie qu'aucun fichier n'a été oublié.
 
-Pour publier une nouvelle version : changer le numéro dans `package.json`, `desktop/package.json`, `web/kora_lite.json`, `web/sw.js` et `web/index.html`, puis lancer `python lite/empreinte_modele.py` (le test indique ce qui manque), ajouter une section ici, puis envoyer sur `main`. Le workflow GitHub **« Publier une version »** se lance tout seul et crée la version GitHub avec l'APK Android signée et l'installateur Windows. Les téléphones la proposent ensuite à la mise à jour.
+Pour publier une nouvelle version : changer le numéro dans `package.json`, `desktop/Cargo.toml`, `web/kora_lite.json`, `web/sw.js` et `web/index.html`, puis lancer `python lite/empreinte_modele.py` (le test indique ce qui manque), ajouter une section ici, puis envoyer sur `main`. Le workflow GitHub **« Publier une version »** se lance tout seul et crée la version GitHub avec l'APK Android signée et KORA Dev pour Windows. Les téléphones la proposent ensuite à la mise à jour.
+
+## [Non publié]
+
+### Sur PC, KORA devient KORA Dev, un agent de développement en Rust
+- **L'appli Windows est entièrement réécrite en Rust** (`desktop/`, fenêtre egui) et change de rôle : ce n'est plus le détecteur d'arnaques (retiré du PC, il reste sur le téléphone et le web), mais **un agent de développement**. On choisit un dossier de projet et on lui écrit ce qu'on veut ; il lit, cherche, modifie les fichiers et lance des commandes jusqu'à ce que ce soit fait.
+- **Six outils** : lire, lister, chercher (sans accord) ; écrire, modifier, lancer une commande (avec l'accord de la personne à chaque fois : Autoriser, Toujours pour cette session, Refuser). Le changement d'un fichier est montré en rouge / vert avant d'accepter. Bouton **Arrêter** (coupe aussi la commande en cours et ce qu'elle a lancé). Les chemins qui sortent du dossier de travail sont refusés.
+- **Le modèle** : protocole compatible OpenAI avec outils ; par défaut le modèle **`kora`** sur `http://localhost:11434/v1` (Ollama). Adresse, modèle, clé d'API et test de connexion dans Réglages. KORA-lite ne sait pas coder : il faut un modèle de langage pour le code servi sous le nom « kora ».
+- Un seul exécutable `KORA-dev-<version>-Windows.exe`, sans installation, runtime C intégré. Rendu par la carte graphique, avec repli automatique en OpenGL.
+- Tests Rust (`cargo test`, 12 tests) : outils, boucle complète de l'agent avec un faux modèle, vraie requête HTTP. Construit et testé sous Windows par la CI.
+- La bulle KORA et la vérification d'écran sur PC sont retirées avec l'appli Electron. La mise à jour automatique préparée pour celle-ci est gardée dans l'historique (commit `1ef040f`), non publiée.
 
 ## [1.0.17] — 2026-12-12
 

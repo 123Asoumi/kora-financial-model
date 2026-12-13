@@ -4,6 +4,7 @@ Ce test échoue si un fichier a été oublié lors d'un changement de version.
 (L'appli Android lit directement package.json : voir android/app/build.gradle.)
 """
 import json
+import tomllib
 import os
 import re
 
@@ -36,7 +37,8 @@ def test_page_a_propos():
 
 
 def test_appli_windows():
-    assert json.loads(lire("desktop", "package.json"))["version"] == VERSION
+    # KORA Dev (agent de développement pour PC, en Rust)
+    assert tomllib.loads(lire("desktop", "Cargo.toml"))["package"]["version"] == VERSION
 
 
 def test_journal_des_versions():

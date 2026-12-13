@@ -1,45 +1,37 @@
-# Fabrique l'installateur Windows de KORA-lite (dossier desktop/) pour le tester : à chaque changement de
-# desktop/ ou web/, et à la demande. Le fichier est téléchargeable dans l'onglet Actions (rubrique Artifacts).
-# La publication sur la version GitHub se fait dans publier.yml.
+# Construit et teste KORA Dev, l'agent de développement pour PC (dossier desktop/, en Rust), sous Windows :
+# à chaque changement de desktop/, et à la demande. L'exécutable est téléchargeable dans l'onglet Actions
+# (rubrique Artifacts). La publication sur la version GitHub se fait dans publier.yml.
 name: Appli Windows
 
 on:
   push:
-    paths: ["desktop/**", "web/**", ".github/workflows/bureau.yml"]
+    paths: ["desktop/**", ".github/workflows/bureau.yml"]
   pull_request:
-    paths: ["desktop/**", "web/**", ".github/workflows/bureau.yml"]
+    paths: ["desktop/**", ".github/workflows/bureau.yml"]
   workflow_dispatch:
 
 jobs:
-  installateur:
+  kora-dev:
     runs-on: windows-latest
     defaults:
       run:
         working-directory: desktop
+        shell: bash
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: Swatinem/rust-cache@v2
         with:
-          node-version: 22
-      - run: npm ci
-      - run: npm test
-      - run: npm run dist
-      # la mise à jour automatique lit latest.yml : il doit exister, nommer l'installateur et contenir la version de package.json
-      - name: Fichier de mise à jour
-        shell: bash
+          workspaces: desktop
+      - run: cargo test --release
+      - run: cargo build --release
+      - name: Exécutable
         run: |
-          V=$(node -p "require('./package.json').version")
-          cat dist/latest.yml
-          grep -q "^version: $V$" dist/latest.yml
-          grep -q "KORA-lite-$V-Windows.exe" dist/latest.yml
-          grep -q "sha512:" dist/latest.yml
-          test -f "dist/KORA-lite-$V-Windows.exe.blockmap"
-          npx asar list dist/win-unpacked/resources/app.asar | grep -q "node_modules/electron-updater/package.json"
-          npx asar list dist/win-unpacked/resources/app.asar | grep -q "/mise-a-jour.js"
+          V=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          mkdir -p dist
+          cp target/release/KORA-dev.exe "dist/KORA-dev-$V-Windows.exe"
+          ls -l dist
       - uses: actions/upload-artifact@v4
         with:
-          name: KORA-lite-Windows
-          path: |
-            desktop/dist/*.exe
-            desktop/dist/latest.yml
+          name: KORA-dev-Windows
+          path: desktop/dist/*.exe
           if-no-files-found: error
