@@ -21,6 +21,8 @@ KORA Dev est d'abord **une conversation**, aux couleurs de KORA (thème clair la
 
 **L'éditeur suit ce que fait l'agent** : un fichier que l'agent écrit ou modifie s'ouvre dans un onglet ; un onglet ouvert se recharge tout seul quand le fichier change sur le disque. Si tu modifiais ce fichier en même temps, rien n'est écrasé : un bandeau propose **Reprendre la version du disque** ou **Garder ma version**. L'agent lit les fichiers sur le disque : un bandeau rappelle les fichiers non enregistrés, avec **Tout enregistrer**.
 
+**Elle bouge comme KORA** (`desktop/src/mouvement.rs`, repris de l'appli web) : la courbe signature `cubic-bezier(.2, .8, .2, 1)` et les mêmes durées (0,15 s survol, 0,2 s bascules, 0,3 s panneaux, 0,35 s messages, 0,45 s carte importante). Chaque message **monte** dans le fil en apparaissant, la demande d'accord arrive d'un seul mouvement comme le verdict sur le web, les panneaux Fichiers et Terminal **glissent** depuis leur bord, « KORA réfléchit » a les **trois points** de l'appli, le point d'attente **bat** (pouls), une action en cours fait **tourner sa roue**. Sur l'accueil, **Korachoupi respire, se balance**, et toutes les quelques secondes regarde de côté, penche la tête ou fait un petit saut. **Réglages → Moins d'animations** arrête tout (mascotte immobile, interface sans mouvement), comme sur le web.
+
 Polices embarquées (licence SIL OFL, dans `desktop/assets/polices/`) : Plus Jakarta Sans et JetBrains Mono.
 
 ## Le modèle
@@ -56,8 +58,9 @@ Sécurité : tout chemin est relatif au dossier de travail ; un chemin qui en so
 | `desktop/src/modele.rs` | Le client compatible OpenAI, et un faux modèle pour les tests |
 | `desktop/src/projet.rs` | L'arbre des fichiers, les onglets (ouvrir, enregistrer, suivre le disque, conflits), le langage d'un fichier |
 | `desktop/src/conversations.rs` | Les conversations gardées sur le disque, et le fil affiché reconstruit depuis l'historique |
-| `desktop/src/reglages.rs` | Les réglages (et la liste des projets) |
-| `desktop/tests/` | Tests : outils, onglets et arbre, conversations gardées, boucle complète avec un faux modèle (accord, refus, « toujours », erreurs), vraie requête HTTP vers un faux serveur |
+| `desktop/src/mouvement.rs` | Le système d'animation de KORA : courbes, durées, entrées (monte, glisse, fondu), boucles (points, pouls, roue), gestes de la mascotte |
+| `desktop/src/reglages.rs` | Les réglages (la liste des projets, « Moins d'animations ») |
+| `desktop/tests/` | Tests : outils, onglets et arbre, conversations gardées, animations, boucle complète avec un faux modèle (accord, refus, « toujours », erreurs), vraie requête HTTP vers un faux serveur |
 
 ```bash
 cd desktop && cargo test && cargo run --release

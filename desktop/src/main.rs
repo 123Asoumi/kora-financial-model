@@ -8,6 +8,7 @@ use egui_extras::syntax_highlighting::{highlight, CodeTheme};
 use kora_dev::agent::{self, Decision, Evenement, Session};
 use kora_dev::conversations::{self, Conversation, Ligne};
 use kora_dev::modele::{Message, Modele, ServeurCompatible};
+use kora_dev::mouvement::{self, duree, Etat as Allure};
 use kora_dev::outils::{self, Outil};
 use kora_dev::projet::{self, Element, Etat, Onglet};
 use kora_dev::reglages::Reglages;
@@ -95,6 +96,10 @@ struct App {
     // les panneaux
     voir_fichiers: bool,
     voir_terminal: bool,
+    // les animations (mouvement.rs) : quand chaque ligne du fil, la demande d'accord et l'accueil sont apparus
+    apparitions: Vec<f64>,
+    accord_depuis: Option<f64>,
+    accueil_depuis: Option<f64>,
 }
 
 impl App {
@@ -141,7 +146,11 @@ impl App {
             terminal_arret: Arc::new(AtomicBool::new(false)),
             voir_fichiers: false,
             voir_terminal: false,
+            apparitions: vec![],
+            accord_depuis: None,
+            accueil_depuis: None,
         };
+        calmer(&cc.egui_ctx, app.reglages.calme);
         // les projets des conversations gardées s'ajoutent à la liste
         for c in app.toutes.clone() {
             if !app.reglages.projets.contains(&c.projet) {
@@ -216,6 +225,7 @@ impl App {
         let systeme = Message::systeme(agent::consignes(&projet.to_string_lossy()));
         self.conv = Some(Conversation::nouvelle(projet, vec![systeme]));
         self.lignes.clear();
+        self.apparitions.clear();
         self.details_ouverts.clear();
     }
 
@@ -226,6 +236,8 @@ impl App {
         }
         self.session = Some(Arc::new(Session::new(c.projet.clone())));
         self.lignes = conversations::fil(&c.historique);
+        // une conversation rouverte s'affiche d'un coup : seules les nouvelles lignes montent
+        self.apparitions = vec![f64::MIN; self.lignes.len()];
         self.conv = Some(c);
         self.details_ouverts.clear();
     }
@@ -523,11 +535,24 @@ impl App {
     }
 
     fn mascotte_ui(&self, ui: &mut egui::Ui, largeur: f32) {
-        if let Some(t) = &self.mascotte {
-            let [w, h] = t.resolution();
-            let taille = egui::vec2(largeur, largeur * h as f32 / w as f32);
-            ui.add(egui::Image::from_texture(egui::load::SizedTexture::new(t.id(), taille)));
+        self.mascotte_vivante(ui, largeur, false);
+    }
+
+    /// Korachoupi ; « vivant », il respire, se balance et fait ses petits gestes (mouvement::pose_mascotte).
+    fn mascotte_vivante(&self, ui: &mut egui::Ui, largeur: f32, vivant: bool) {
+        let Some(t) = &self.mascotte else { return };
+        let [w, h] = t.resolution();
+        let taille = egui::vec2(largeur, largeur * h as f32 / w as f32);
+        let image = egui::Image::from_texture(egui::load::SizedTexture::new(t.id(), taille));
+        if !vivant || calme(ui.ctx()) {
+            ui.add(image);
+            return;
         }
+        let (rect, _) = ui.allocate_exact_size(taille, Sense::hover());
+        let pose = mouvement::pose_mascotte(ui.input(|i| i.time) as f32, taille.y);
+        // il pivote autour de ses pieds, comme la mascotte 3D
+        image.rotate(pose.angle, egui::vec2(0.5, 1.0)).paint_at(ui, rect.translate(egui::vec2(pose.dx, pose.dy)));
+        ui.ctx().request_repaint_after(Duration::from_millis(33));
     }
 
     // ───────────── la zone de saisie ─────────────
@@ -619,7 +644,7 @@ impl App {
     fn sans_projet(&mut self, ui: &mut egui::Ui) {
         ui.vertical_centered(|ui| {
             ui.add_space((ui.available_height() * 0.5 - 200.0).max(20.0));
-            self.mascotte_ui(ui, 70.0);
+            self.mascotte_vivante(ui, 70.0, true);
             ui.add_space(18.0);
             ui.label(RichText::new("Bienvenue dans KORA Dev").family(extra()).size(30.0).color(ENCRE));
             ui.add_space(4.0);
@@ -636,7 +661,7 @@ impl App {
         let largeur = ui.available_width().min(740.0);
         ui.vertical_centered(|ui| {
             ui.add_space((ui.available_height() * 0.5 - 250.0).max(16.0));
-            self.mascotte_ui(ui, 64.0);
+            self.mascotte_vivante(ui, 64.0, true);
             ui.add_space(16.0);
             ui.label(RichText::new("Que construit-on aujourd'hui ?").family(extra()).size(30.0).color(ENCRE));
             ui.add_space(2.0);
@@ -693,6 +718,17 @@ impl App {
     fn fil(&mut self, ui: &mut egui::Ui) {
         let mut a_ouvrir = None;
         let mut decision = None;
+        // chaque nouvelle ligne note l'instant où elle apparaît, pour monter dans le fil
+        let maintenant = ui.input(|i| i.time);
+        self.apparitions.truncate(self.lignes.len());
+        while self.apparitions.len() < self.lignes.len() {
+            self.apparitions.push(maintenant);
+        }
+        if self.accord.is_none() {
+            self.accord_depuis = None;
+        } else if self.accord_depuis.is_none() {
+            self.accord_depuis = Some(maintenant);
+        }
         let largeur = ui.available_width().min(760.0);
         egui::ScrollArea::vertical().id_salt("fil").auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
             ui.add_space(24.0);
@@ -703,9 +739,10 @@ impl App {
                     ui.spacing_mut().item_spacing.y = 14.0;
                     let mut i = 0;
                     while i < self.lignes.len() {
+                        let e = entree(ui, self.apparitions[i], duree::MONTE, 12.0);
                         match &self.lignes[i] {
                             Ligne::Personne(t) => {
-                                ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                                animer(ui, e, |ui| ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
                                     egui::Frame::default()
                                         .fill(VIOLET)
                                         .corner_radius(CornerRadius { nw: 18, ne: 18, sw: 18, se: 6 })
@@ -714,23 +751,26 @@ impl App {
                                             ui.set_max_width(largeur * 0.78);
                                             ui.label(RichText::new(t.as_str()).size(14.5).color(Color32::WHITE));
                                         });
-                                });
+                                }));
                                 i += 1;
                             }
                             Ligne::Agent(t) => {
                                 let t = t.clone();
-                                ui.horizontal_top(|ui| {
-                                    self.mascotte_ui(ui, 16.0);
-                                    ui.add_space(6.0);
-                                    ui.add(egui::Label::new(RichText::new(t).size(14.5).color(ENCRE)).wrap());
+                                animer(ui, e, |ui| {
+                                    ui.horizontal_top(|ui| {
+                                        self.mascotte_ui(ui, 16.0);
+                                        ui.add_space(6.0);
+                                        ui.add(egui::Label::new(RichText::new(t).size(14.5).color(ENCRE)).wrap());
+                                    })
                                 });
                                 i += 1;
                             }
                             Ligne::Erreur(t) => {
-                                egui::Frame::default().fill(ROUGE_FOND).corner_radius(10).inner_margin(Margin::symmetric(12, 8)).show(ui, |ui| {
+                                let t = t.clone();
+                                animer(ui, e, |ui| egui::Frame::default().fill(ROUGE_FOND).corner_radius(10).inner_margin(Margin::symmetric(12, 8)).show(ui, |ui| {
                                     ui.set_width(ui.available_width());
                                     ui.label(RichText::new(format!("⚠ {t}")).color(ROUGE));
-                                });
+                                }));
                                 i += 1;
                             }
                             Ligne::Outil { .. } => {
@@ -738,14 +778,17 @@ impl App {
                                 while i < self.lignes.len() && matches!(self.lignes[i], Ligne::Outil { .. }) {
                                     i += 1;
                                 }
-                                if let Some(f) = carte_actions(ui, &self.lignes[debut..i], &mut self.details_ouverts) {
+                                let (lignes, ouverts) = (&self.lignes[debut..i], &mut self.details_ouverts);
+                                if let Some(f) = animer(ui, e, |ui| carte_actions(ui, lignes, ouverts)) {
                                     a_ouvrir = Some(f);
                                 }
                             }
                         }
                     }
                     if let Some(a) = &self.accord {
-                        decision = carte_accord(ui, a);
+                        // la demande d'accord arrive comme le verdict sur le web : d'un seul mouvement
+                        let e = entree(ui, self.accord_depuis.unwrap_or(maintenant), duree::VERDICT, 40.0);
+                        decision = animer(ui, e, |ui| carte_accord(ui, a));
                     }
                     if self.en_cours() {
                         ui.horizontal(|ui| {
@@ -753,7 +796,7 @@ impl App {
                                 point_qui_bat(ui, MEFIANCE);
                                 ui.label(RichText::new("KORA attend ton accord pour continuer").color(DOUX));
                             } else {
-                                point_qui_bat(ui, VIOLET);
+                                points_qui_tapent(ui, VIOLET);
                                 ui.label(RichText::new(format!("KORA réfléchit… (étape {})", self.tour.max(1))).color(DOUX));
                             }
                         });
@@ -1172,6 +1215,8 @@ impl App {
                 ui.add(egui::DragValue::new(&mut self.brouillon.delai).range(10..=3600));
                 ui.end_row();
             });
+            ui.add_space(6.0);
+            ui.checkbox(&mut self.brouillon.calme, "Moins d'animations : la mascotte et l'interface bougent moins");
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 let en_test = self.test_connexion.is_some();
@@ -1204,6 +1249,7 @@ impl App {
                     let dossier = self.reglages.dossier.clone();
                     self.reglages = self.brouillon.clone();
                     self.reglages.dossier = dossier;
+                    calmer(ctx, self.reglages.calme);
                     if let Err(e) = self.reglages.enregistrer() {
                         self.message_test = format!("✖ Réglages non enregistrés : {e}");
                     } else {
@@ -1267,8 +1313,15 @@ impl eframe::App for App {
         if self.session.is_none() {
             egui::CentralPanel::default().frame(egui::Frame::default().fill(FOND)).show(ui, |ui| self.sans_projet(ui));
         } else {
-            if self.voir_fichiers {
-                egui::Panel::right("fichiers").resizable(true).default_size(560.0).size_range(380.0..=(ui.available_width() - 420.0).max(380.0)).frame(blanc).show(ui, |ui| {
+            // les panneaux glissent depuis leur bord (animation_time = mouvement::duree::GLISSE)
+            let mut voir_fichiers = self.voir_fichiers;
+            egui::Panel::right("fichiers")
+                .resizable(true)
+                .drag_to_open(false)
+                .default_size(560.0)
+                .size_range(380.0..=(ui.available_width() - 420.0).max(380.0))
+                .frame(blanc)
+                .show_collapsible(ui, &mut voir_fichiers, |ui| {
                     egui::Panel::bottom("statut").frame(egui::Frame::default().inner_margin(Margin { left: 0, right: 0, top: 6, bottom: 0 })).show(ui, |ui| {
                         let couleur = if self.statut.starts_with('✖') { ROUGE } else { DOUX };
                         ui.label(RichText::new(&self.statut).size(12.0).color(couleur));
@@ -1276,17 +1329,28 @@ impl eframe::App for App {
                     egui::Panel::left("arbre").resizable(true).default_size(210.0).size_range(140.0..=400.0).frame(egui::Frame::default().inner_margin(Margin { left: 0, right: 8, top: 0, bottom: 0 })).show(ui, |ui| self.explorateur(ui));
                     egui::CentralPanel::default().frame(egui::Frame::default().fill(FOND).corner_radius(12).inner_margin(6.0)).show(ui, |ui| self.editeur(ui));
                 });
-            }
-            if self.voir_terminal {
-                egui::Panel::bottom("terminal").resizable(true).default_size(220.0).size_range(110.0..=600.0).frame(blanc).show(ui, |ui| self.terminal(ui));
-            }
+            self.voir_fichiers = voir_fichiers;
+            let mut voir_terminal = self.voir_terminal;
+            egui::Panel::bottom("terminal")
+                .resizable(true)
+                .drag_to_open(false)
+                .default_size(220.0)
+                .size_range(110.0..=600.0)
+                .frame(blanc)
+                .show_collapsible(ui, &mut voir_terminal, |ui| self.terminal(ui));
+            self.voir_terminal = voir_terminal;
             egui::CentralPanel::default().frame(egui::Frame::default().fill(FOND)).show(ui, |ui| {
                 let vide = self.lignes.is_empty() && !self.en_cours();
+                let maintenant = ui.input(|i| i.time);
+                self.accueil_depuis = if vide { Some(self.accueil_depuis.unwrap_or(maintenant)) } else { None };
                 if vide {
                     if self.voir_fichiers || self.voir_terminal || self.modifies() > 0 {
                         egui::Panel::top("entete").frame(egui::Frame::default().inner_margin(Margin::symmetric(20, 10))).show(ui, |ui| self.entete(ui));
                     }
-                    egui::CentralPanel::default().frame(egui::Frame::default().inner_margin(Margin::symmetric(32, 0))).show(ui, |ui| self.accueil(ui));
+                    egui::CentralPanel::default().frame(egui::Frame::default().inner_margin(Margin::symmetric(32, 0))).show(ui, |ui| {
+                        let e = entree(ui, self.accueil_depuis.unwrap_or(maintenant), duree::VERDICT, 16.0);
+                        animer(ui, e, |ui| self.accueil(ui));
+                    });
                 } else {
                     egui::Panel::top("entete")
                         .frame(egui::Frame::default().inner_margin(Margin::symmetric(20, 10)).stroke(Stroke::new(1.0, LIGNE)))
@@ -1330,11 +1394,79 @@ fn rangee(ui: &mut egui::Ui, hauteur: f32, active: bool, contenu: impl FnOnce(&m
 
 /// Un petit point qui pulse (KORA travaille, ou attend).
 fn point_qui_bat(ui: &mut egui::Ui, couleur: Color32) {
+    let (r, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+    let e = if calme(ui.ctx()) { Allure::REPOS } else { mouvement::pouls(ui.input(|i| i.time) as f32) };
+    ui.painter().circle_filled(r.center(), 4.0 * e.echelle, couleur.gamma_multiply(e.opacite));
+    if !calme(ui.ctx()) {
+        ui.ctx().request_repaint_after(Duration::from_millis(33));
+    }
+}
+
+/// Les trois points « KORA écrit » (`@keyframes point` sur le web).
+fn points_qui_tapent(ui: &mut egui::Ui, couleur: Color32) {
+    let (r, _) = ui.allocate_exact_size(egui::vec2(30.0, 14.0), Sense::hover());
     let t = ui.input(|i| i.time) as f32;
-    let force = 0.35 + 0.65 * (0.5 + 0.5 * (t * 4.0).sin());
-    let (r, _) = ui.allocate_exact_size(Vec2::splat(12.0), Sense::hover());
-    ui.painter().circle_filled(r.center(), 4.0, couleur.gamma_multiply(force));
-    ui.ctx().request_repaint_after(Duration::from_millis(50));
+    let calme = calme(ui.ctx());
+    for k in 0..3 {
+        let e = if calme { Allure { opacite: 0.6, ..Allure::REPOS } } else { mouvement::point_qui_tape(t, k) };
+        let centre = egui::pos2(r.left() + 5.0 + k as f32 * 10.0, r.center().y + 2.0 + e.dy);
+        ui.painter().circle_filled(centre, 4.0, couleur.gamma_multiply(e.opacite));
+    }
+    if !calme {
+        ui.ctx().request_repaint_after(Duration::from_millis(33));
+    }
+}
+
+/// La petite roue « action en cours » (`@keyframes tourne` : un tour en 0,7 s).
+fn roue(ui: &mut egui::Ui, couleur: Color32) {
+    let (r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+    let depart = if calme(ui.ctx()) { 0.0 } else { mouvement::tourne(ui.input(|i| i.time) as f32) };
+    let rayon = 6.0;
+    let fond = Stroke::new(2.0, couleur.gamma_multiply(0.2));
+    ui.painter().circle_stroke(r.center(), rayon, fond);
+    // trois quarts de cercle, comme la bordure sans son côté droit sur le web
+    let points: Vec<egui::Pos2> = (0..=24)
+        .map(|k| {
+            let a = depart + k as f32 / 24.0 * std::f32::consts::TAU * 0.75;
+            r.center() + rayon * egui::vec2(a.cos(), a.sin())
+        })
+        .collect();
+    ui.painter().add(egui::Shape::line(points, Stroke::new(2.0, couleur)));
+    if !calme(ui.ctx()) {
+        ui.ctx().request_repaint_after(Duration::from_millis(33));
+    }
+}
+
+/// « Moins d'animations » : gardé dans la mémoire d'egui pour que tous les dessins le voient.
+fn calme(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(egui::Id::unique("kora-calme"))).unwrap_or(false)
+}
+
+fn calmer(ctx: &egui::Context, oui: bool) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique("kora-calme"), oui));
+    ctx.all_styles_mut(|s| s.animation_time = if oui { 0.0 } else { duree::GLISSE });
+}
+
+/// L'état d'un élément apparu au temps `depuis` (secondes d'egui), qui monte sur `distance` px.
+fn entree(ui: &egui::Ui, depuis: f64, duree: f32, distance: f32) -> Allure {
+    if calme(ui.ctx()) {
+        return Allure::REPOS;
+    }
+    let age = (ui.input(|i| i.time) - depuis).clamp(0.0, 60.0) as f32;
+    mouvement::monte(age, duree, distance)
+}
+
+/// Dessine `contenu` avec l'opacité et le décalage d'un état ; ne coûte rien au repos.
+fn animer<R>(ui: &mut egui::Ui, e: Allure, contenu: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    if e == Allure::REPOS {
+        return contenu(ui);
+    }
+    ui.ctx().request_repaint();
+    ui.scope(|ui| {
+        ui.multiply_opacity(e.opacite);
+        ui.with_visual_transform(egui::emath::TSTransform::from_translation(egui::vec2(e.dx, e.dy)), contenu).inner
+    })
+    .inner
 }
 
 fn bouton_contour(t: &str) -> egui::Button<'_> {
@@ -1394,7 +1526,7 @@ fn carte_actions(ui: &mut egui::Ui, lignes: &[Ligne], ouverts: &mut HashSet<Stri
             let r = rangee(ui, 34.0, false, |ui| {
                 match ok {
                     None => {
-                        ui.add(egui::Spinner::new().size(14.0).color(VIOLET));
+                        roue(ui, VIOLET);
                     }
                     Some(true) => {
                         ui.label(RichText::new("✔").color(VERT));

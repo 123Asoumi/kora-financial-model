@@ -2,6 +2,7 @@
 pub mod agent;
 pub mod conversations;
 pub mod modele;
+pub mod mouvement;
 pub mod outils;
 pub mod projet;
 pub mod reglages;

@@ -19,6 +19,8 @@ pub struct Reglages {
     pub dossier: Option<PathBuf>,
     /// les projets montrés dans la barre latérale, le plus récent d'abord
     pub projets: Vec<PathBuf>,
+    /// « Moins d'animations » : la mascotte reste immobile et l'interface ne bouge plus
+    pub calme: bool,
 }
 
 impl Default for Reglages {
@@ -30,6 +32,7 @@ impl Default for Reglages {
             delai: 300,
             dossier: None,
             projets: vec![],
+            calme: false,
         }
     }
 }
