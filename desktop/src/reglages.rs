@@ -17,6 +17,8 @@ pub struct Reglages {
     pub delai: u64,
     /// dernier dossier de travail
     pub dossier: Option<PathBuf>,
+    /// les projets montrés dans la barre latérale, le plus récent d'abord
+    pub projets: Vec<PathBuf>,
 }
 
 impl Default for Reglages {
@@ -27,6 +29,7 @@ impl Default for Reglages {
             cle: String::new(),
             delai: 300,
             dossier: None,
+            projets: vec![],
         }
     }
 }

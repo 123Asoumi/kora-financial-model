@@ -1,39 +1,54 @@
-// KORA Dev : l'éditeur de code avec son agent de développement (egui).
+// KORA Dev : l'agent de programmation de KORA pour PC (egui).
+// Une conversation au centre ; les projets et leurs conversations à gauche ; les fichiers et le terminal à la demande.
 #![cfg_attr(windows, windows_subsystem = "windows")] // pas de console noire sous Windows
 
 use eframe::egui;
-use egui::{Color32, RichText};
+use egui::{Align, Color32, CornerRadius, FontFamily, Layout, Margin, RichText, Sense, Stroke, Vec2};
 use egui_extras::syntax_highlighting::{highlight, CodeTheme};
 use kora_dev::agent::{self, Decision, Evenement, Session};
+use kora_dev::conversations::{self, Conversation, Ligne};
 use kora_dev::modele::{Message, Modele, ServeurCompatible};
 use kora_dev::outils::{self, Outil};
 use kora_dev::projet::{self, Element, Etat, Onglet};
 use kora_dev::reglages::Reglages;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
 use std::time::Duration;
 
+// Les couleurs de KORA (web/theme.css)
 const VIOLET: Color32 = Color32::from_rgb(0x5B, 0x2F, 0xD6);
-const VIOLET_CLAIR: Color32 = Color32::from_rgb(0xEE, 0xE8, 0xFF);
+const VIOLET_FONCE: Color32 = Color32::from_rgb(0x4A, 0x22, 0xBD);
+const VIOLET_CLAIR: Color32 = Color32::from_rgb(0xEF, 0xE9, 0xFF);
 const FOND: Color32 = Color32::from_rgb(0xF6, 0xF3, 0xFF);
 const ENCRE: Color32 = Color32::from_rgb(0x1E, 0x15, 0x35);
+const ENCRE_2: Color32 = Color32::from_rgb(0x4A, 0x41, 0x63);
 const DOUX: Color32 = Color32::from_rgb(0x5E, 0x54, 0x78);
+const DISCRET: Color32 = Color32::from_rgb(0x6B, 0x62, 0x83);
 const ROUGE: Color32 = Color32::from_rgb(0xD9, 0x2D, 0x20);
 const VERT: Color32 = Color32::from_rgb(0x0B, 0x7A, 0x43);
+const MEFIANCE: Color32 = Color32::from_rgb(0xC2, 0x5E, 0x00);
 const AMBRE: Color32 = Color32::from_rgb(0xFF, 0xF4, 0xD6);
 const TERMINAL: Color32 = Color32::from_rgb(0x1E, 0x15, 0x35);
+const LIGNE: Color32 = Color32::from_rgb(0xE6, 0xE1, 0xEF); // l'encre à 10 % sur le fond
+const ROUGE_FOND: Color32 = Color32::from_rgb(0xFD, 0xEC, 0xEA);
+const VERT_FOND: Color32 = Color32::from_rgb(0xE3, 0xF5, 0xEB);
 
 /// Ce que le terminal garde à l'écran, au plus.
 const TERMINAL_MAX: usize = 200_000;
+/// Conversations montrées par projet avant « Voir tout ».
+const PAR_PROJET: usize = 5;
 
-enum Entree {
-    Personne(String),
-    Agent(String),
-    Outil { id: String, resume: String, etat: Option<bool>, sortie: String },
-    Erreur(String),
+const IDEES: [&str; 4] =
+    ["Explique-moi ce projet", "Corrige les tests qui échouent", "Ajoute une page de connexion", "Relis mon dernier commit"];
+
+fn semi() -> FontFamily {
+    FontFamily::Name("semi".into())
+}
+fn extra() -> FontFamily {
+    FontFamily::Name("extra".into())
 }
 
 struct Accord {
@@ -48,14 +63,23 @@ struct App {
     voir_reglages: bool,
     test_connexion: Option<Receiver<Result<String, String>>>,
     message_test: String,
+    joignable: Option<bool>,
+    verif_joignable: Option<Receiver<bool>>,
+    mascotte: Option<egui::TextureHandle>,
+    // les conversations
+    dossier_conversations: Option<PathBuf>,
+    toutes: Vec<Conversation>,
+    recherche: String,
+    projets_ouverts: HashSet<PathBuf>,
+    // la conversation à l'écran
     session: Option<Arc<Session>>,
-    // l'agent
-    historique: Vec<Message>,
-    entrees: Vec<Entree>,
+    conv: Option<Conversation>,
+    lignes: Vec<Ligne>,
     saisie: String,
     recepteur: Option<Receiver<Evenement>>,
     tour: usize,
     accord: Option<Accord>,
+    details_ouverts: HashSet<String>,
     // l'éditeur
     arbre: HashMap<PathBuf, Vec<Element>>,
     onglets: Vec<Onglet>,
@@ -71,26 +95,40 @@ struct App {
     // les panneaux
     voir_fichiers: bool,
     voir_terminal: bool,
-    voir_agent: bool,
 }
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         style(&cc.egui_ctx);
+        let mascotte = image::load_from_memory(include_bytes!("../assets/korachoupi.png")).ok().map(|i| {
+            let i = i.to_rgba8();
+            let image = egui::ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], &i);
+            cc.egui_ctx.load_texture("korachoupi", image, egui::TextureOptions::LINEAR)
+        });
         let reglages = Reglages::charger();
+        let dossier_conversations = conversations::dossier();
+        let toutes = dossier_conversations.as_deref().map(conversations::lister).unwrap_or_default();
         let mut app = App {
             brouillon: reglages.clone(),
             reglages,
             voir_reglages: false,
             test_connexion: None,
             message_test: String::new(),
+            joignable: None,
+            verif_joignable: None,
+            mascotte,
+            dossier_conversations,
+            toutes,
+            recherche: String::new(),
+            projets_ouverts: HashSet::new(),
             session: None,
-            historique: vec![],
-            entrees: vec![],
+            conv: None,
+            lignes: vec![],
             saisie: String::new(),
             recepteur: None,
             tour: 0,
             accord: None,
+            details_ouverts: HashSet::new(),
             arbre: HashMap::new(),
             onglets: vec![],
             actif: None,
@@ -101,13 +139,20 @@ impl App {
             sortie: String::new(),
             terminal: None,
             terminal_arret: Arc::new(AtomicBool::new(false)),
-            voir_fichiers: true,
-            voir_terminal: true,
-            voir_agent: true,
+            voir_fichiers: false,
+            voir_terminal: false,
         };
-        if let Some(d) = app.reglages.dossier.clone().filter(|d| d.is_dir()) {
-            app.ouvrir(d);
+        // les projets des conversations gardées s'ajoutent à la liste
+        for c in app.toutes.clone() {
+            if !app.reglages.projets.contains(&c.projet) {
+                app.reglages.projets.push(c.projet);
+            }
         }
+        app.reglages.projets.retain(|p| p.is_dir());
+        if let Some(d) = app.reglages.dossier.clone().filter(|d| d.is_dir()) {
+            app.demarrer(d);
+        }
+        app.verifier_le_modele();
         app
     }
 
@@ -128,25 +173,614 @@ impl App {
         }
     }
 
-    /// Ouvre un dossier de travail : nouvelle conversation, onglets fermés.
-    fn ouvrir(&mut self, dossier: PathBuf) {
-        self.session = Some(Arc::new(Session::new(dossier.clone())));
-        self.historique = vec![Message::systeme(agent::consignes(&dossier.to_string_lossy()))];
-        self.entrees.clear();
+    fn racine(&self) -> Option<PathBuf> {
+        self.session.as_ref().map(|s| s.racine.clone())
+    }
+
+    fn verifier_le_modele(&mut self) {
+        let m = self.modele();
+        let (tx, rx) = mpsc::channel();
+        self.verif_joignable = Some(rx);
+        std::thread::spawn(move || {
+            let _ = tx.send(m.joignable());
+        });
+    }
+
+    /// Change de projet si besoin. Faux si c'est impossible (fichiers modifiés non enregistrés).
+    fn aller_au_projet(&mut self, projet: &Path) -> bool {
+        if self.racine().as_deref() == Some(projet) {
+            return true;
+        }
+        if self.modifies() > 0 {
+            self.statut = "✖ Enregistre d'abord les fichiers modifiés".into();
+            self.voir_fichiers = true;
+            return false;
+        }
         self.onglets.clear();
         self.actif = None;
         self.arbre.clear();
         self.sortie.clear();
-        self.statut = format!("Dossier ouvert : {}", dossier.to_string_lossy());
-        self.reglages.dossier = Some(dossier);
+        self.reglages.projets.retain(|p| p != projet);
+        self.reglages.projets.insert(0, projet.to_path_buf());
+        self.reglages.dossier = Some(projet.to_path_buf());
         let _ = self.reglages.enregistrer();
+        true
     }
 
-    fn nouvelle_conversation(&mut self) {
-        if let Some(d) = self.session.as_ref().map(|s| s.racine.clone()) {
-            self.session = Some(Arc::new(Session::new(d.clone())));
-            self.historique = vec![Message::systeme(agent::consignes(&d.to_string_lossy()))];
-            self.entrees.clear();
+    /// Une nouvelle conversation dans ce projet.
+    fn demarrer(&mut self, projet: PathBuf) {
+        if self.en_cours() || !self.aller_au_projet(&projet) {
+            return;
+        }
+        self.session = Some(Arc::new(Session::new(projet.clone())));
+        let systeme = Message::systeme(agent::consignes(&projet.to_string_lossy()));
+        self.conv = Some(Conversation::nouvelle(projet, vec![systeme]));
+        self.lignes.clear();
+        self.details_ouverts.clear();
+    }
+
+    /// Rouvre une conversation gardée.
+    fn rouvrir(&mut self, c: Conversation) {
+        if self.en_cours() || !self.aller_au_projet(&c.projet) {
+            return;
+        }
+        self.session = Some(Arc::new(Session::new(c.projet.clone())));
+        self.lignes = conversations::fil(&c.historique);
+        self.conv = Some(c);
+        self.details_ouverts.clear();
+    }
+
+    fn garder(&mut self) {
+        let (Some(c), Some(d)) = (self.conv.as_mut(), self.dossier_conversations.as_deref()) else { return };
+        if !c.commencee() {
+            return;
+        }
+        if let Err(e) = c.enregistrer(d) {
+            self.statut = format!("✖ Conversation non gardée : {e}");
+        }
+        self.toutes = conversations::lister(d);
+    }
+
+    fn supprimer(&mut self, id: &str) {
+        let Some(d) = self.dossier_conversations.clone() else { return };
+        if let Some(c) = self.toutes.iter().find(|c| c.id == id) {
+            c.supprimer(&d);
+        }
+        if self.conv.as_ref().is_some_and(|c| c.id == id) && !self.en_cours() {
+            if let Some(p) = self.racine() {
+                self.demarrer(p);
+            }
+        }
+        self.toutes = conversations::lister(&d);
+    }
+
+    fn choisir_un_projet(&mut self) {
+        if let Some(d) = rfd::FileDialog::new().set_title("Ouvrir un projet dans KORA Dev").pick_folder() {
+            self.demarrer(d);
+        }
+    }
+
+    // ───────────── l'agent ─────────────
+
+    fn envoyer(&mut self) {
+        let demande = self.saisie.trim().to_string();
+        let Some(session) = self.session.clone() else { return };
+        if demande.is_empty() || self.en_cours() {
+            return;
+        }
+        let Some(conv) = self.conv.as_mut() else { return };
+        self.saisie.clear();
+        self.lignes.push(Ligne::Personne(demande.clone()));
+        if conv.titre.is_empty() {
+            conv.titre = conversations::titre_de(&demande);
+        }
+        session.arret.store(false, Ordering::SeqCst);
+        let (tx, rx) = mpsc::channel();
+        self.recepteur = Some(rx);
+        self.tour = 0;
+        let historique = std::mem::take(&mut conv.historique);
+        let modele = self.modele();
+        std::thread::spawn(move || agent::traiter(&modele as &dyn Modele, &session, historique, demande, &tx));
+    }
+
+    fn arreter(&mut self) {
+        if let Some(s) = &self.session {
+            s.arret.store(true, Ordering::SeqCst);
+        }
+        if let Some(a) = self.accord.take() {
+            let _ = a.reponse.send(Decision::Non);
+        }
+        self.terminal_arret.store(true, Ordering::SeqCst);
+    }
+
+    fn decider(&mut self, d: Decision) {
+        if let Some(a) = self.accord.take() {
+            let _ = a.reponse.send(d);
+        }
+    }
+
+    fn recevoir(&mut self) {
+        let Some(rx) = &self.recepteur else { return };
+        let mut fini = None;
+        let mut a_ouvrir = vec![];
+        while let Ok(e) = rx.try_recv() {
+            match e {
+                Evenement::Reflechit(n) => self.tour = n,
+                Evenement::Texte(t) => self.lignes.push(Ligne::Agent(t)),
+                Evenement::Appel { id, resume } => self.lignes.push(Ligne::Outil { id, resume, ok: None, sortie: String::new() }),
+                Evenement::Resultat { id, ok, texte } => {
+                    for l in self.lignes.iter_mut().rev() {
+                        if let Ligne::Outil { id: i, ok: etat, sortie, resume } = l {
+                            if *i == id {
+                                *etat = Some(ok);
+                                *sortie = texte;
+                                // un fichier écrit ou modifié par l'agent s'ouvre dans l'éditeur
+                                if ok && !resume.starts_with("Lire ") {
+                                    if let Some(f) = projet::fichier_du_resume(resume) {
+                                        a_ouvrir.push(f.to_string());
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+                Evenement::Accord { resume, details, reponse, .. } => self.accord = Some(Accord { resume, details, reponse }),
+                Evenement::Erreur(t) => self.lignes.push(Ligne::Erreur(t)),
+                Evenement::Fini(h) => {
+                    fini = Some(h);
+                    break;
+                }
+            }
+        }
+        if let Some(h) = fini {
+            if let Some(c) = self.conv.as_mut() {
+                c.historique = h;
+            }
+            self.recepteur = None;
+            self.garder();
+        }
+        if !a_ouvrir.is_empty() {
+            self.dernier_coup_d_oeil = 0.0; // relire tout de suite les onglets déjà ouverts
+            let libre = self.actif.and_then(|a| self.onglets.get(a)).is_none_or(|o| o.texte == o.sur_disque);
+            for f in a_ouvrir {
+                self.ouvrir_relatif(&f, libre);
+            }
+        }
+    }
+
+    // ───────────── la barre latérale ─────────────
+
+    fn barre_laterale(&mut self, ui: &mut egui::Ui) {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.horizontal(|ui| {
+            ui.add_space(6.0);
+            self.mascotte_ui(ui, 22.0);
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.label(RichText::new("KORA Dev").family(extra()).size(17.0).color(ENCRE));
+                ui.label(RichText::new("Agent de programmation").size(11.5).color(DISCRET));
+            });
+        });
+        ui.add_space(10.0);
+        let largeur = ui.available_width();
+        let nouvelle = ui.add_enabled(
+            !self.en_cours(),
+            egui::Button::new(RichText::new("＋  Nouvelle conversation").family(semi()).color(Color32::WHITE))
+                .fill(VIOLET)
+                .corner_radius(12)
+                .min_size(egui::vec2(largeur, 42.0)),
+        );
+        if nouvelle.on_hover_text("Ctrl+N").clicked() {
+            match self.racine() {
+                Some(p) => self.demarrer(p),
+                None => self.choisir_un_projet(),
+            }
+        }
+        ui.add_space(8.0);
+        ui.add(
+            egui::TextEdit::singleline(&mut self.recherche)
+                .hint_text("🔍  Rechercher une conversation")
+                .desired_width(largeur)
+                .margin(Margin::symmetric(10, 8)),
+        );
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            ui.add_space(8.0);
+            ui.label(RichText::new("PROJETS").family(semi()).size(11.0).color(DISCRET));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui.add(egui::Button::new(RichText::new("＋").color(DOUX)).frame(false)).on_hover_text("Ouvrir un projet").clicked() {
+                    self.choisir_un_projet();
+                }
+            });
+        });
+
+        let bas = 96.0;
+        let mut action: Option<Action> = None;
+        egui::ScrollArea::vertical().max_height((ui.available_height() - bas).max(60.0)).auto_shrink([false, false]).show(ui, |ui| {
+            let filtre = self.recherche.trim().to_lowercase();
+            let actuelle = self.conv.as_ref().map(|c| c.id.clone());
+            let maintenant = conversations::maintenant();
+            for p in self.reglages.projets.clone() {
+                let nom = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| p.to_string_lossy().to_string());
+                let liste: Vec<&Conversation> =
+                    self.toutes.iter().filter(|c| c.projet == p && (filtre.is_empty() || c.titre.to_lowercase().contains(&filtre))).collect();
+                if !filtre.is_empty() && liste.is_empty() {
+                    continue;
+                }
+                let r = rangee(ui, 34.0, false, |ui| {
+                    ui.label(RichText::new("📁").color(VIOLET));
+                    ui.add(egui::Label::new(RichText::new(&nom).family(semi()).color(ENCRE)).truncate());
+                });
+                let r = r.on_hover_text(p.to_string_lossy());
+                if r.clicked() {
+                    action = Some(Action::Nouvelle(p.clone()));
+                }
+                r.context_menu(|ui| {
+                    if ui.button("Nouvelle conversation ici").clicked() {
+                        action = Some(Action::Nouvelle(p.clone()));
+                    }
+                    if ui.button("Retirer de la liste").clicked() {
+                        action = Some(Action::Retirer(p.clone()));
+                    }
+                });
+                let tout = !filtre.is_empty() || self.projets_ouverts.contains(&p);
+                let n = liste.len();
+                for c in liste.iter().take(if tout { usize::MAX } else { PAR_PROJET }) {
+                    let active = actuelle.as_deref() == Some(c.id.as_str());
+                    let tourne = active && self.en_cours();
+                    let r = rangee(ui, 32.0, active, |ui| {
+                        ui.add_space(22.0);
+                        let texte = RichText::new(if c.titre.is_empty() { "Conversation" } else { c.titre.as_str() })
+                            .color(if active { ENCRE } else { ENCRE_2 });
+                        let texte = if active { texte.family(semi()) } else { texte };
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if tourne {
+                                point_qui_bat(ui, VIOLET);
+                            } else {
+                                ui.label(RichText::new(conversations::age(c.maj, maintenant)).size(11.0).color(DISCRET));
+                            }
+                            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                ui.add(egui::Label::new(texte).truncate());
+                            });
+                        });
+                    });
+                    if r.clicked() && !active {
+                        action = Some(Action::Rouvrir(c.id.clone()));
+                    }
+                    r.context_menu(|ui| {
+                        if ui.button(RichText::new("Supprimer la conversation").color(ROUGE)).clicked() {
+                            action = Some(Action::Supprimer(c.id.clone()));
+                        }
+                    });
+                }
+                if n > PAR_PROJET && !tout {
+                    ui.horizontal(|ui| {
+                        ui.add_space(32.0);
+                        if ui.add(egui::Button::new(RichText::new(format!("Voir tout ({n})")).size(12.5).color(VIOLET)).frame(false)).clicked() {
+                            action = Some(Action::ToutVoir(p.clone()));
+                        }
+                    });
+                }
+                ui.add_space(6.0);
+            }
+            if self.reglages.projets.is_empty() {
+                ui.label(RichText::new("Aucun projet pour l'instant.").color(DISCRET));
+            }
+        });
+        if let Some(a) = action {
+            match a {
+                Action::Nouvelle(p) => self.demarrer(p),
+                Action::Rouvrir(id) => {
+                    if let Some(c) = self.toutes.iter().find(|c| c.id == id).cloned() {
+                        self.rouvrir(c);
+                    }
+                }
+                Action::Supprimer(id) => self.supprimer(&id),
+                Action::Retirer(p) => {
+                    self.reglages.projets.retain(|x| *x != p);
+                    let _ = self.reglages.enregistrer();
+                }
+                Action::ToutVoir(p) => {
+                    self.projets_ouverts.insert(p);
+                }
+            }
+        }
+
+        // en bas : le modèle et les réglages
+        ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+            let largeur = ui.available_width();
+            if ui
+                .add(egui::Button::new(RichText::new("⚙  Réglages").color(ENCRE)).frame(false).min_size(egui::vec2(largeur, 36.0)))
+                .clicked()
+            {
+                self.ouvrir_reglages();
+            }
+            egui::Frame::default().fill(FOND).corner_radius(10).inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    let (couleur, aide) = match self.joignable {
+                        Some(true) => (VERT, "Le serveur du modèle répond"),
+                        Some(false) => (ROUGE, "Le serveur du modèle ne répond pas : vérifie qu'il est lancé, ou ouvre les Réglages"),
+                        None => (DISCRET, "Vérification…"),
+                    };
+                    let (r, _) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
+                    ui.painter().circle_filled(r.center(), 4.0, couleur);
+                    ui.label(RichText::new(&self.reglages.modele).family(semi()).color(ENCRE));
+                    ui.add(egui::Label::new(RichText::new(format!("· {}", ou_tourne(&self.reglages.adresse))).color(DOUX)).truncate())
+                        .on_hover_text(aide);
+                });
+            });
+            ui.add_space(2.0);
+            ui.separator();
+        });
+    }
+
+    fn ouvrir_reglages(&mut self) {
+        self.brouillon = self.reglages.clone();
+        self.message_test.clear();
+        self.voir_reglages = true;
+    }
+
+    fn mascotte_ui(&self, ui: &mut egui::Ui, largeur: f32) {
+        if let Some(t) = &self.mascotte {
+            let [w, h] = t.resolution();
+            let taille = egui::vec2(largeur, largeur * h as f32 / w as f32);
+            ui.add(egui::Image::from_texture(egui::load::SizedTexture::new(t.id(), taille)));
+        }
+    }
+
+    // ───────────── la zone de saisie ─────────────
+
+    fn zone_de_saisie(&mut self, ui: &mut egui::Ui, invite: &str) {
+        egui::Frame::default()
+            .fill(Color32::WHITE)
+            .stroke(Stroke::new(1.0, LIGNE))
+            .corner_radius(20)
+            .inner_margin(Margin { left: 16, right: 12, top: 14, bottom: 12 })
+            .shadow(egui::Shadow { offset: [0, 14], blur: 32, spread: 0, color: Color32::from_rgba_unmultiplied(58, 32, 140, 38) })
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                let reponse = ui.add_enabled(
+                    !self.en_cours(),
+                    egui::TextEdit::multiline(&mut self.saisie)
+                        .id_salt("saisie")
+                        .hint_text(invite)
+                        .frame(egui::Frame::NONE)
+                        .margin(Margin::ZERO)
+                        .font(egui::FontId::proportional(15.0))
+                        .desired_rows(2)
+                        .desired_width(f32::INFINITY),
+                );
+                if reponse.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift) {
+                    // la touche Entrée a ajouté un retour à la ligne : on l'enlève avant d'envoyer
+                    while self.saisie.ends_with('\n') {
+                        self.saisie.pop();
+                    }
+                    self.envoyer();
+                    reponse.request_focus();
+                }
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add(bouton_contour("＋").min_size(egui::vec2(32.0, 32.0)))
+                        .on_hover_text("Joindre un fichier du projet à ta demande")
+                        .clicked()
+                    {
+                        self.joindre_un_fichier();
+                    }
+                    let projet = self.racine().and_then(|r| r.file_name().map(|n| n.to_string_lossy().to_string())).unwrap_or_default();
+                    if puce(ui, "📁", &projet).on_hover_text("Changer de projet").clicked() && !self.en_cours() {
+                        self.choisir_un_projet();
+                    }
+                    if ui.available_width() > 120.0 && puce(ui, "◈", &self.reglages.modele.clone()).on_hover_text("Le modèle : ouvrir les Réglages").clicked() {
+                        self.ouvrir_reglages();
+                    }
+                    if ui.available_width() > 230.0 {
+                        puce(ui, "🛡", "Demande l'accord")
+                            .on_hover_text("KORA te demande ton accord avant d'écrire un fichier ou de lancer une commande");
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if self.en_cours() {
+                            let b = egui::Button::new(RichText::new("■").size(15.0).color(Color32::WHITE)).fill(ROUGE).corner_radius(12);
+                            if ui.add_sized([38.0, 38.0], b).on_hover_text("Arrêter").clicked() {
+                                self.arreter();
+                            }
+                        } else {
+                            let pret = !self.saisie.trim().is_empty() && self.session.is_some();
+                            let b = egui::Button::new(RichText::new("⬆").size(17.0).color(Color32::WHITE))
+                                .fill(if pret { VIOLET } else { Color32::from_rgb(0xBE, 0xAE, 0xF0) })
+                                .corner_radius(12);
+                            if ui.add_enabled_ui(pret, |ui| ui.add_sized([38.0, 38.0], b)).inner.on_hover_text("Envoyer (Entrée)").clicked() {
+                                self.envoyer();
+                            }
+                        }
+                    });
+                });
+            });
+    }
+
+    fn joindre_un_fichier(&mut self) {
+        let Some(racine) = self.racine() else { return };
+        if let Some(f) = rfd::FileDialog::new().set_directory(&racine).pick_file() {
+            if let Ok(r) = f.strip_prefix(&racine) {
+                if !self.saisie.is_empty() && !self.saisie.ends_with(' ') {
+                    self.saisie.push(' ');
+                }
+                self.saisie.push_str(&format!("@{} ", r.to_string_lossy().replace('\\', "/")));
+            } else {
+                self.statut = "✖ Ce fichier n'est pas dans le projet".into();
+            }
+        }
+    }
+
+    // ───────────── le centre ─────────────
+
+    fn sans_projet(&mut self, ui: &mut egui::Ui) {
+        ui.vertical_centered(|ui| {
+            ui.add_space((ui.available_height() * 0.5 - 200.0).max(20.0));
+            self.mascotte_ui(ui, 70.0);
+            ui.add_space(18.0);
+            ui.label(RichText::new("Bienvenue dans KORA Dev").family(extra()).size(30.0).color(ENCRE));
+            ui.add_space(4.0);
+            ui.label(RichText::new("Ouvre le dossier d'un projet : KORA lit ton code, propose ses changements et attend ton accord.").size(15.0).color(DOUX));
+            ui.add_space(20.0);
+            let b = egui::Button::new(RichText::new("📁  Ouvrir un projet").family(semi()).size(15.0).color(Color32::WHITE)).fill(VIOLET).corner_radius(12);
+            if ui.add_sized([220.0, 46.0], b).clicked() {
+                self.choisir_un_projet();
+            }
+        });
+    }
+
+    fn accueil(&mut self, ui: &mut egui::Ui) {
+        let largeur = ui.available_width().min(740.0);
+        ui.vertical_centered(|ui| {
+            ui.add_space((ui.available_height() * 0.5 - 250.0).max(16.0));
+            self.mascotte_ui(ui, 64.0);
+            ui.add_space(16.0);
+            ui.label(RichText::new("Que construit-on aujourd'hui ?").family(extra()).size(30.0).color(ENCRE));
+            ui.add_space(2.0);
+            ui.label(RichText::new("KORA lit ton projet, propose ses changements et attend ton accord avant d'agir.").size(15.0).color(DOUX));
+            ui.add_space(22.0);
+            ui.allocate_ui_with_layout(egui::vec2(largeur, 0.0), Layout::top_down(Align::Min), |ui| {
+                self.zone_de_saisie(ui, "Décris une tâche, ou joins un fichier avec ＋");
+            });
+            ui.add_space(18.0);
+            ui.allocate_ui_with_layout(egui::vec2(largeur, 0.0), Layout::left_to_right(Align::Center).with_main_wrap(true), |ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
+                for idee in IDEES {
+                    let b = egui::Button::new(RichText::new(idee).color(VIOLET_FONCE))
+                        .fill(Color32::WHITE)
+                        .stroke(Stroke::new(1.0, Color32::from_rgba_unmultiplied(91, 47, 214, 56)))
+                        .corner_radius(18)
+                        .min_size(egui::vec2(0.0, 36.0));
+                    if ui.add(b).clicked() {
+                        self.saisie = idee.to_string();
+                    }
+                }
+            });
+        });
+    }
+
+    fn entete(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.set_min_height(36.0);
+            // les boutons d'abord (à droite), le titre prend la place qui reste
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let fichiers = if self.modifies() > 0 { format!("Fichiers ({} ●)", self.modifies()) } else { "Fichiers".to_string() };
+                if ui.add(bascule(&fichiers, self.voir_fichiers)).clicked() {
+                    self.voir_fichiers = !self.voir_fichiers;
+                }
+                if ui.add(bascule("Terminal", self.voir_terminal)).clicked() {
+                    self.voir_terminal = !self.voir_terminal;
+                }
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    let titre =
+                        self.conv.as_ref().map(|c| c.titre.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| "Nouvelle conversation".into());
+                    ui.add(egui::Label::new(RichText::new(titre).family(semi()).size(15.5).color(ENCRE)).truncate());
+                    if ui.available_width() > 120.0 {
+                        if let Some(nom) = self.racine().and_then(|r| r.file_name().map(|n| n.to_string_lossy().to_string())) {
+                            egui::Frame::default().fill(VIOLET_CLAIR).corner_radius(12).inner_margin(Margin::symmetric(10, 3)).show(ui, |ui| {
+                                ui.add(egui::Label::new(RichText::new(format!("📁 {nom}")).size(12.0).color(DOUX)).truncate());
+                            });
+                        }
+                    }
+                });
+            });
+        });
+    }
+
+    fn fil(&mut self, ui: &mut egui::Ui) {
+        let mut a_ouvrir = None;
+        let mut decision = None;
+        let largeur = ui.available_width().min(760.0);
+        egui::ScrollArea::vertical().id_salt("fil").auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
+            ui.add_space(24.0);
+            ui.horizontal(|ui| {
+                ui.add_space(((ui.available_width() - largeur) / 2.0).max(0.0));
+                ui.vertical(|ui| {
+                    ui.set_width(largeur);
+                    ui.spacing_mut().item_spacing.y = 14.0;
+                    let mut i = 0;
+                    while i < self.lignes.len() {
+                        match &self.lignes[i] {
+                            Ligne::Personne(t) => {
+                                ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                                    egui::Frame::default()
+                                        .fill(VIOLET)
+                                        .corner_radius(CornerRadius { nw: 18, ne: 18, sw: 18, se: 6 })
+                                        .inner_margin(Margin::symmetric(16, 12))
+                                        .show(ui, |ui| {
+                                            ui.set_max_width(largeur * 0.78);
+                                            ui.label(RichText::new(t.as_str()).size(14.5).color(Color32::WHITE));
+                                        });
+                                });
+                                i += 1;
+                            }
+                            Ligne::Agent(t) => {
+                                let t = t.clone();
+                                ui.horizontal_top(|ui| {
+                                    self.mascotte_ui(ui, 16.0);
+                                    ui.add_space(6.0);
+                                    ui.add(egui::Label::new(RichText::new(t).size(14.5).color(ENCRE)).wrap());
+                                });
+                                i += 1;
+                            }
+                            Ligne::Erreur(t) => {
+                                egui::Frame::default().fill(ROUGE_FOND).corner_radius(10).inner_margin(Margin::symmetric(12, 8)).show(ui, |ui| {
+                                    ui.set_width(ui.available_width());
+                                    ui.label(RichText::new(format!("⚠ {t}")).color(ROUGE));
+                                });
+                                i += 1;
+                            }
+                            Ligne::Outil { .. } => {
+                                let debut = i;
+                                while i < self.lignes.len() && matches!(self.lignes[i], Ligne::Outil { .. }) {
+                                    i += 1;
+                                }
+                                if let Some(f) = carte_actions(ui, &self.lignes[debut..i], &mut self.details_ouverts) {
+                                    a_ouvrir = Some(f);
+                                }
+                            }
+                        }
+                    }
+                    if let Some(a) = &self.accord {
+                        decision = carte_accord(ui, a);
+                    }
+                    if self.en_cours() {
+                        ui.horizontal(|ui| {
+                            if self.accord.is_some() {
+                                point_qui_bat(ui, MEFIANCE);
+                                ui.label(RichText::new("KORA attend ton accord pour continuer").color(DOUX));
+                            } else {
+                                point_qui_bat(ui, VIOLET);
+                                ui.label(RichText::new(format!("KORA réfléchit… (étape {})", self.tour.max(1))).color(DOUX));
+                            }
+                        });
+                    }
+                    ui.add_space(12.0);
+                });
+            });
+        });
+        if let Some(d) = decision {
+            self.decider(d);
+        }
+        if let Some(f) = a_ouvrir {
+            self.ouvrir_relatif(&f, true);
+            self.voir_fichiers = true;
+        }
+    }
+
+    fn rappel_non_enregistres(&mut self, ui: &mut egui::Ui) {
+        let n = self.modifies();
+        if n > 0 {
+            bandeau(ui, |ui| {
+                let s = if n > 1 { "s" } else { "" };
+                ui.label(RichText::new(format!("{n} fichier{s} non enregistré{s} : KORA voit la version du disque.")).size(12.5).color(ENCRE));
+                if ui.small_button("Tout enregistrer").clicked() {
+                    self.tout_enregistrer();
+                }
+            });
         }
     }
 
@@ -238,83 +872,6 @@ impl App {
 
     // ───────────── l'agent ─────────────
 
-    fn envoyer(&mut self) {
-        let demande = self.saisie.trim().to_string();
-        let Some(session) = self.session.clone() else { return };
-        if demande.is_empty() || self.en_cours() {
-            return;
-        }
-        self.saisie.clear();
-        self.entrees.push(Entree::Personne(demande.clone()));
-        session.arret.store(false, Ordering::SeqCst);
-        let (tx, rx) = mpsc::channel();
-        self.recepteur = Some(rx);
-        self.tour = 0;
-        let historique = std::mem::take(&mut self.historique);
-        let modele = self.modele();
-        std::thread::spawn(move || agent::traiter(&modele as &dyn Modele, &session, historique, demande, &tx));
-    }
-
-    fn arreter(&mut self) {
-        if let Some(s) = &self.session {
-            s.arret.store(true, Ordering::SeqCst);
-        }
-        if let Some(a) = self.accord.take() {
-            let _ = a.reponse.send(Decision::Non);
-        }
-        self.terminal_arret.store(true, Ordering::SeqCst);
-    }
-
-    fn recevoir(&mut self) {
-        let Some(rx) = &self.recepteur else { return };
-        let mut fini = None;
-        let mut a_ouvrir = vec![];
-        while let Ok(e) = rx.try_recv() {
-            match e {
-                Evenement::Reflechit(n) => self.tour = n,
-                Evenement::Texte(t) => self.entrees.push(Entree::Agent(t)),
-                Evenement::Appel { id, resume } => self.entrees.push(Entree::Outil { id, resume, etat: None, sortie: String::new() }),
-                Evenement::Resultat { id, ok, texte } => {
-                    for e in self.entrees.iter_mut().rev() {
-                        if let Entree::Outil { id: i, etat, sortie, resume } = e {
-                            if *i == id {
-                                *etat = Some(ok);
-                                *sortie = texte;
-                                // un fichier écrit ou modifié par l'agent s'ouvre dans l'éditeur
-                                if ok && !resume.starts_with("Lire ") {
-                                    if let Some(f) = projet::fichier_du_resume(resume) {
-                                        a_ouvrir.push(f.to_string());
-                                    }
-                                }
-                                break;
-                            }
-                        }
-                    }
-                }
-                Evenement::Accord { resume, details, reponse, .. } => self.accord = Some(Accord { resume, details, reponse }),
-                Evenement::Erreur(t) => self.entrees.push(Entree::Erreur(t)),
-                Evenement::Fini(h) => {
-                    fini = Some(h);
-                    break;
-                }
-            }
-        }
-        if let Some(h) = fini {
-            self.historique = h;
-            self.recepteur = None;
-        }
-        if !a_ouvrir.is_empty() {
-            self.dernier_coup_d_oeil = 0.0; // relire tout de suite les onglets déjà ouverts
-            // on ne change d'onglet que si celui à l'écran n'a pas de modification en cours
-            let libre = self.actif.and_then(|a| self.onglets.get(a)).is_none_or(|o| o.texte == o.sur_disque);
-            for f in a_ouvrir {
-                self.ouvrir_relatif(&f, libre);
-            }
-        }
-    }
-
-    // ───────────── le terminal ─────────────
-
     fn lancer_commande(&mut self) {
         let ligne = self.ligne.trim().to_string();
         let Some(racine) = self.session.as_ref().map(|s| s.racine.clone()) else { return };
@@ -360,60 +917,6 @@ impl App {
     }
 
     // ───────────── l'écran ─────────────
-
-    fn barre_du_haut(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("KORA Dev").strong().size(20.0).color(VIOLET));
-            ui.add_space(12.0);
-            let nom = self
-                .session
-                .as_ref()
-                .map(|s| s.racine.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| s.racine.to_string_lossy().to_string()))
-                .unwrap_or_else(|| "Choisir un dossier…".into());
-            let libre = !self.en_cours() && self.modifies() == 0;
-            let mut bouton = ui.add_enabled(libre, egui::Button::new(format!("📁 {nom}")));
-            if let Some(s) = &self.session {
-                bouton = bouton.on_hover_text(s.racine.to_string_lossy());
-            }
-            if self.modifies() > 0 {
-                bouton = bouton.on_disabled_hover_text("Enregistre d'abord les fichiers modifiés");
-            }
-            if bouton.clicked() {
-                if let Some(d) = rfd::FileDialog::new().set_title("Dossier de travail de KORA Dev").pick_folder() {
-                    self.ouvrir(d);
-                }
-            }
-            if self.session.is_some() {
-                ui.add_space(12.0);
-                ui.toggle_value(&mut self.voir_fichiers, "Fichiers");
-                ui.toggle_value(&mut self.voir_terminal, "Terminal");
-                ui.toggle_value(&mut self.voir_agent, "Agent");
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("⚙ Réglages").clicked() {
-                    self.brouillon = self.reglages.clone();
-                    self.message_test.clear();
-                    self.voir_reglages = true;
-                }
-                ui.label(RichText::new(format!("Modèle : {}", self.reglages.modele)).color(DOUX).small());
-            });
-        });
-    }
-
-    fn accueil(&mut self, ui: &mut egui::Ui) {
-        ui.vertical_centered(|ui| {
-            ui.add_space(ui.available_height() * 0.3);
-            ui.label(RichText::new("Bienvenue dans KORA Dev").size(26.0).strong().color(ENCRE));
-            ui.add_space(6.0);
-            ui.label(RichText::new("Ton éditeur de code, avec un agent qui lit, écrit et teste ton projet, sur ton PC.").color(DOUX));
-            ui.add_space(16.0);
-            if ui.add(egui::Button::new(RichText::new("📁 Ouvrir un dossier de travail").color(Color32::WHITE)).fill(VIOLET)).clicked() {
-                if let Some(d) = rfd::FileDialog::new().pick_folder() {
-                    self.ouvrir(d);
-                }
-            }
-        });
-    }
 
     fn explorateur(&mut self, ui: &mut egui::Ui) {
         let Some(racine) = self.session.as_ref().map(|s| s.racine.clone()) else { return };
@@ -486,7 +989,7 @@ impl App {
             ui.vertical_centered(|ui| {
                 ui.add_space(ui.available_height() * 0.35);
                 ui.label(RichText::new("Aucun fichier ouvert").size(18.0).color(ENCRE));
-                ui.label(RichText::new("Choisis un fichier à gauche, ou demande quelque chose à l'agent à droite.").color(DOUX));
+                ui.label(RichText::new("Choisis un fichier dans la liste, ou « Ouvrir » sous une action de KORA.").color(DOUX));
             });
             return;
         };
@@ -549,19 +1052,6 @@ impl App {
         });
     }
 
-    fn barre_d_etat(&self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            let couleur = if self.statut.starts_with('✖') { ROUGE } else { DOUX };
-            ui.label(RichText::new(&self.statut).small().color(couleur));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if let Some(o) = self.actif.and_then(|a| self.onglets.get(a)) {
-                    ui.label(RichText::new(projet::langage(&o.chemin)).small().color(DOUX));
-                    ui.label(RichText::new(self.relatif(&o.chemin)).small().color(DOUX));
-                }
-            });
-        });
-    }
-
     fn terminal(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.label(RichText::new("TERMINAL").small().strong().color(DOUX));
@@ -605,122 +1095,6 @@ impl App {
         });
     }
 
-    fn conversation(&mut self, ui: &mut egui::Ui) {
-        let mut a_ouvrir = None;
-        egui::ScrollArea::vertical().id_salt("conversation").auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            if self.entrees.is_empty() {
-                ui.add_space(20.0);
-                ui.vertical_centered(|ui| {
-                    ui.label(RichText::new("Que veux-tu faire dans ce projet ?").size(18.0).strong().color(ENCRE));
-                    ui.label(RichText::new("Ex. : « Explique-moi ce projet », « Corrige les tests qui échouent », « Ajoute un bouton… »").color(DOUX));
-                });
-            }
-            for e in &mut self.entrees {
-                ui.add_space(6.0);
-                match e {
-                    Entree::Personne(t) => {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                            egui::Frame::default().fill(VIOLET).corner_radius(14.0).inner_margin(10.0).show(ui, |ui| {
-                                ui.set_max_width(ui.available_width() * 0.85);
-                                ui.label(RichText::new(t.as_str()).color(Color32::WHITE));
-                            });
-                        });
-                    }
-                    Entree::Agent(t) => {
-                        egui::Frame::default().fill(Color32::WHITE).corner_radius(14.0).inner_margin(10.0).show(ui, |ui| {
-                            ui.set_max_width(ui.available_width());
-                            ui.label(RichText::new(t.as_str()).color(ENCRE));
-                        });
-                    }
-                    Entree::Outil { id, resume, etat, sortie } => {
-                        let (signe, couleur) = match etat {
-                            None => ("…", DOUX),
-                            Some(true) => ("✔", VERT),
-                            Some(false) => ("✖", ROUGE),
-                        };
-                        egui::Frame::default().fill(VIOLET_CLAIR).corner_radius(10.0).inner_margin(6.0).show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            if let Some(f) = projet::fichier_du_resume(resume) {
-                                if ui.add(egui::Button::new(RichText::new("Ouvrir dans l'éditeur").small().color(VIOLET)).frame(false)).clicked() {
-                                    a_ouvrir = Some(f.to_string());
-                                }
-                            }
-                            egui::CollapsingHeader::new(RichText::new(format!("{signe}  {resume}")).color(couleur).monospace())
-                                .id_salt(id.as_str())
-                                .default_open(false)
-                                .show(ui, |ui| {
-                                    let mut texte = sortie.as_str();
-                                    egui::ScrollArea::vertical().max_height(260.0).id_salt(format!("s{id}")).show(ui, |ui| {
-                                        ui.add(egui::TextEdit::multiline(&mut texte).code_editor().desired_width(f32::INFINITY));
-                                    });
-                                });
-                        });
-                    }
-                    Entree::Erreur(t) => {
-                        ui.label(RichText::new(format!("⚠ {t}")).color(ROUGE));
-                    }
-                }
-            }
-            if self.en_cours() && self.accord.is_none() {
-                ui.add_space(6.0);
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(RichText::new(format!("KORA Dev réfléchit… (étape {})", self.tour.max(1))).color(DOUX));
-                });
-            }
-        });
-        if let Some(f) = a_ouvrir {
-            self.ouvrir_relatif(&f, true);
-        }
-    }
-
-    fn saisie(&mut self, ui: &mut egui::Ui) {
-        let n = self.modifies();
-        if n > 0 {
-            bandeau(ui, |ui| {
-                let s = if n > 1 { "s" } else { "" };
-                ui.label(RichText::new(format!("{n} fichier{s} non enregistré{s} : l'agent voit la version du disque.")).small().color(ENCRE));
-                if ui.small_button("Tout enregistrer").clicked() {
-                    self.tout_enregistrer();
-                }
-            });
-        }
-        let reponse = ui.add_enabled(
-            !self.en_cours(),
-            egui::TextEdit::multiline(&mut self.saisie)
-                .id_salt("saisie")
-                .hint_text("Demande quelque chose à KORA Dev… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)")
-                .desired_rows(3)
-                .desired_width(f32::INFINITY),
-        );
-        if reponse.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift) {
-            // la touche Entrée a ajouté un retour à la ligne : on l'enlève avant d'envoyer
-            while self.saisie.ends_with('\n') {
-                self.saisie.pop();
-            }
-            self.envoyer();
-            reponse.request_focus();
-        }
-        ui.horizontal(|ui| {
-            if ui.add_enabled(!self.en_cours(), egui::Button::new("＋ Nouvelle conversation").small()).clicked() {
-                self.nouvelle_conversation();
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if self.en_cours() {
-                    if ui.add(egui::Button::new(RichText::new("■ Arrêter").color(Color32::WHITE)).fill(ROUGE)).clicked() {
-                        self.arreter();
-                    }
-                } else if ui
-                    .add_enabled(!self.saisie.trim().is_empty(), egui::Button::new(RichText::new("Envoyer ➤").color(Color32::WHITE)).fill(VIOLET))
-                    .clicked()
-                {
-                    self.envoyer();
-                }
-            });
-        });
-    }
-
     fn fenetre_fermeture(&mut self, ctx: &egui::Context) {
         let Some(i) = self.a_fermer.filter(|&i| i < self.onglets.len()) else {
             self.a_fermer = None;
@@ -758,47 +1132,6 @@ impl App {
             }
             3 => self.a_fermer = None,
             _ => {}
-        }
-    }
-
-    fn fenetre_accord(&mut self, ctx: &egui::Context) {
-        let Some(accord) = &self.accord else { return };
-        let mut decision = None;
-        egui::Modal::new(egui::Id::unique("accord")).show(ctx, |ui| {
-            ui.set_width(620.0);
-            ui.label(RichText::new("KORA Dev demande ton accord").strong().size(17.0).color(ENCRE));
-            ui.add_space(4.0);
-            ui.label(RichText::new(&accord.resume).monospace().color(VIOLET));
-            if !accord.details.is_empty() {
-                ui.add_space(6.0);
-                egui::Frame::default().fill(Color32::WHITE).corner_radius(8.0).inner_margin(8.0).show(ui, |ui| {
-                    egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        // les lignes retirées en rouge, les lignes ajoutées en vert
-                        for ligne in accord.details.lines() {
-                            let couleur = if ligne.starts_with("- ") { ROUGE } else if ligne.starts_with("+ ") { VERT } else { ENCRE };
-                            ui.label(RichText::new(ligne).monospace().color(couleur));
-                        }
-                    });
-                });
-            }
-            ui.add_space(10.0);
-            ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(RichText::new("Autoriser").color(Color32::WHITE)).fill(VIOLET)).clicked() {
-                    decision = Some(Decision::Oui);
-                }
-                if ui.button("Toujours autoriser cet outil (cette session)").clicked() {
-                    decision = Some(Decision::Toujours);
-                }
-                if ui.add(egui::Button::new(RichText::new("Refuser").color(ROUGE))).clicked() {
-                    decision = Some(Decision::Non);
-                }
-            });
-        });
-        if let Some(d) = decision {
-            if let Some(a) = self.accord.take() {
-                let _ = a.reponse.send(d);
-            }
         }
     }
 
@@ -891,56 +1224,87 @@ impl App {
     }
 }
 
+enum Action {
+    Nouvelle(PathBuf),
+    Rouvrir(String),
+    Supprimer(String),
+    Retirer(PathBuf),
+    ToutVoir(PathBuf),
+}
+
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.recevoir();
         self.recevoir_terminal();
-        if self.en_cours() || self.test_connexion.is_some() || self.terminal.is_some() {
-            ctx.request_repaint_after(Duration::from_millis(100));
+        if let Some(rx) = &self.verif_joignable {
+            if let Ok(ok) = rx.try_recv() {
+                self.joignable = Some(ok);
+                self.verif_joignable = None;
+            }
+        }
+        if self.en_cours() || self.test_connexion.is_some() || self.terminal.is_some() || self.verif_joignable.is_some() {
+            ctx.request_repaint_after(Duration::from_millis(60));
         }
         if self.session.is_some() {
             self.coup_d_oeil(ctx.input(|i| i.time));
             ctx.request_repaint_after(Duration::from_secs(1));
-            // Ctrl+S : enregistrer l'onglet à l'écran
             if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S)) {
                 if let Some(a) = self.actif {
                     self.enregistrer(a);
                 }
             }
         }
-        let blanc = egui::Frame::default().fill(Color32::WHITE).inner_margin(10.0);
-        egui::Panel::top("haut").frame(blanc).show(ui, |ui| self.barre_du_haut(ui));
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::N)) {
+            if let Some(p) = self.racine() {
+                self.demarrer(p);
+            }
+        }
+
+        let blanc = egui::Frame::default().fill(Color32::WHITE).inner_margin(Margin::symmetric(12, 16)).stroke(Stroke::new(1.0, LIGNE));
+        egui::Panel::left("barre").resizable(false).exact_size(276.0).frame(blanc).show(ui, |ui| self.barre_laterale(ui));
+
         if self.session.is_none() {
-            egui::CentralPanel::default().frame(egui::Frame::default().fill(FOND)).show(ui, |ui| self.accueil(ui));
+            egui::CentralPanel::default().frame(egui::Frame::default().fill(FOND)).show(ui, |ui| self.sans_projet(ui));
         } else {
-            egui::Panel::bottom("etat").frame(egui::Frame::default().fill(Color32::WHITE).inner_margin(egui::Margin::symmetric(10, 3))).show(ui, |ui| {
-                self.barre_d_etat(ui)
-            });
-            if self.voir_agent {
-                egui::Panel::right("agent").resizable(true).default_size(420.0).size_range(300.0..=900.0).frame(blanc).show(ui, |ui| {
-                    ui.label(RichText::new("AGENT KORA").small().strong().color(DOUX));
-                    ui.separator();
-                    egui::Panel::bottom("saisie").frame(egui::Frame::default().inner_margin(egui::Margin { left: 0, right: 0, top: 8, bottom: 0 })).show(ui, |ui| {
-                        self.saisie(ui)
+            if self.voir_fichiers {
+                egui::Panel::right("fichiers").resizable(true).default_size(560.0).size_range(380.0..=(ui.available_width() - 420.0).max(380.0)).frame(blanc).show(ui, |ui| {
+                    egui::Panel::bottom("statut").frame(egui::Frame::default().inner_margin(Margin { left: 0, right: 0, top: 6, bottom: 0 })).show(ui, |ui| {
+                        let couleur = if self.statut.starts_with('✖') { ROUGE } else { DOUX };
+                        ui.label(RichText::new(&self.statut).size(12.0).color(couleur));
                     });
-                    egui::CentralPanel::default().frame(egui::Frame::default().fill(FOND).corner_radius(10.0).inner_margin(8.0)).show(ui, |ui| {
-                        self.conversation(ui)
-                    });
+                    egui::Panel::left("arbre").resizable(true).default_size(210.0).size_range(140.0..=400.0).frame(egui::Frame::default().inner_margin(Margin { left: 0, right: 8, top: 0, bottom: 0 })).show(ui, |ui| self.explorateur(ui));
+                    egui::CentralPanel::default().frame(egui::Frame::default().fill(FOND).corner_radius(12).inner_margin(6.0)).show(ui, |ui| self.editeur(ui));
                 });
             }
-            if self.voir_fichiers {
-                egui::Panel::left("fichiers").resizable(true).default_size(240.0).size_range(150.0..=500.0).frame(blanc).show(ui, |ui| self.explorateur(ui));
-            }
             if self.voir_terminal {
-                egui::Panel::bottom("terminal").resizable(true).default_size(200.0).size_range(100.0..=600.0).frame(blanc).show(ui, |ui| self.terminal(ui));
+                egui::Panel::bottom("terminal").resizable(true).default_size(220.0).size_range(110.0..=600.0).frame(blanc).show(ui, |ui| self.terminal(ui));
             }
-            egui::CentralPanel::default().frame(egui::Frame::default().fill(FOND).inner_margin(egui::Margin { left: 8, right: 8, top: 6, bottom: 0 })).show(ui, |ui| {
-                self.editeur(ui)
+            egui::CentralPanel::default().frame(egui::Frame::default().fill(FOND)).show(ui, |ui| {
+                let vide = self.lignes.is_empty() && !self.en_cours();
+                if vide {
+                    if self.voir_fichiers || self.voir_terminal || self.modifies() > 0 {
+                        egui::Panel::top("entete").frame(egui::Frame::default().inner_margin(Margin::symmetric(20, 10))).show(ui, |ui| self.entete(ui));
+                    }
+                    egui::CentralPanel::default().frame(egui::Frame::default().inner_margin(Margin::symmetric(32, 0))).show(ui, |ui| self.accueil(ui));
+                } else {
+                    egui::Panel::top("entete")
+                        .frame(egui::Frame::default().inner_margin(Margin::symmetric(20, 10)).stroke(Stroke::new(1.0, LIGNE)))
+                        .show(ui, |ui| self.entete(ui));
+                    egui::Panel::bottom("saisie").frame(egui::Frame::default().inner_margin(Margin { left: 32, right: 32, top: 10, bottom: 22 })).show(ui, |ui| {
+                        let largeur = ui.available_width().min(760.0);
+                        ui.vertical_centered(|ui| {
+                            ui.allocate_ui_with_layout(egui::vec2(largeur, 0.0), Layout::top_down(Align::Min), |ui| {
+                                self.rappel_non_enregistres(ui);
+                                self.zone_de_saisie(ui, "Réponds à KORA ou demande autre chose…");
+                            });
+                        });
+                    });
+                    egui::CentralPanel::default().frame(egui::Frame::default().inner_margin(Margin::symmetric(32, 0))).show(ui, |ui| self.fil(ui));
+                }
             });
         }
         self.fenetre_fermeture(&ctx);
-        self.fenetre_accord(&ctx);
         self.fenetre_reglages(&ctx);
     }
 
@@ -949,7 +1313,217 @@ impl eframe::App for App {
     }
 }
 
-/// L'arbre des fichiers, dossier par dossier (chaque dossier n'est lu que quand on l'ouvre).
+/// Une rangée cliquable de la barre latérale, surlignée au survol et quand elle est active.
+fn rangee(ui: &mut egui::Ui, hauteur: f32, active: bool, contenu: impl FnOnce(&mut egui::Ui)) -> egui::Response {
+    let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), hauteur), Sense::click());
+    let fond = if active {
+        VIOLET_CLAIR
+    } else if r.hovered() {
+        FOND
+    } else {
+        Color32::TRANSPARENT
+    };
+    ui.painter().rect_filled(rect, 10, fond);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(rect.shrink2(egui::vec2(10.0, 0.0))).layout(Layout::left_to_right(Align::Center)), contenu);
+    r.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// Un petit point qui pulse (KORA travaille, ou attend).
+fn point_qui_bat(ui: &mut egui::Ui, couleur: Color32) {
+    let t = ui.input(|i| i.time) as f32;
+    let force = 0.35 + 0.65 * (0.5 + 0.5 * (t * 4.0).sin());
+    let (r, _) = ui.allocate_exact_size(Vec2::splat(12.0), Sense::hover());
+    ui.painter().circle_filled(r.center(), 4.0, couleur.gamma_multiply(force));
+    ui.ctx().request_repaint_after(Duration::from_millis(50));
+}
+
+fn bouton_contour(t: &str) -> egui::Button<'_> {
+    egui::Button::new(RichText::new(t).color(DOUX)).fill(Color32::WHITE).stroke(Stroke::new(1.0, LIGNE)).corner_radius(9)
+}
+
+/// Une puce de la zone de saisie : projet, modèle, mode d'accord.
+fn puce(ui: &mut egui::Ui, icone: &str, texte: &str) -> egui::Response {
+    let mut job = egui::text::LayoutJob::default();
+    let police = |c| egui::TextFormat { font_id: egui::FontId::proportional(13.0), color: c, ..Default::default() };
+    job.append(icone, 0.0, police(VIOLET));
+    job.append(texte, 6.0, police(ENCRE));
+    ui.add(egui::Button::new(job).fill(FOND).corner_radius(9).min_size(egui::vec2(0.0, 32.0)))
+}
+
+/// Un bouton de l'en-tête qui reste « enfoncé » quand son panneau est ouvert.
+fn bascule(texte: &str, actif: bool) -> egui::Button<'static> {
+    let (fond, couleur, bord) = if actif { (VIOLET_CLAIR, VIOLET_FONCE, VIOLET) } else { (Color32::WHITE, ENCRE, LIGNE) };
+    egui::Button::new(RichText::new(texte.to_string()).size(13.0).color(couleur)).fill(fond).stroke(Stroke::new(1.0, bord)).corner_radius(10).min_size(egui::vec2(0.0, 34.0))
+}
+
+/// Les actions de l'agent qui se suivent, dans une carte : « 3 actions », une ligne chacune.
+/// Renvoie le fichier à ouvrir si on clique sur « Ouvrir ».
+fn carte_actions(ui: &mut egui::Ui, lignes: &[Ligne], ouverts: &mut HashSet<String>) -> Option<String> {
+    let mut a_ouvrir = None;
+    let n = lignes.len();
+    let cle = match &lignes[0] {
+        Ligne::Outil { id, .. } => format!("groupe-{id}"),
+        _ => String::new(),
+    };
+    egui::Frame::default().fill(Color32::WHITE).stroke(Stroke::new(1.0, LIGNE)).corner_radius(14).inner_margin(Margin::symmetric(4, 4)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let replie = ouverts.contains(&cle);
+        let titre = if n > 1 { format!("{n} actions") } else { "1 action".into() };
+        let r = rangee(ui, 32.0, false, |ui| {
+            ui.label(RichText::new(titre).family(semi()).size(12.5).color(DOUX));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(RichText::new(if replie { "⏷" } else { "⏶" }).color(DISCRET));
+            });
+        });
+        if r.clicked() {
+            if replie {
+                ouverts.remove(&cle);
+            } else {
+                ouverts.insert(cle.clone());
+            }
+        }
+        if replie {
+            return;
+        }
+        for l in lignes {
+            let Ligne::Outil { id, resume, ok, sortie } = l else { continue };
+            let (verbe, objet) = conversations::decouper(resume, ok.is_some());
+            let fichier = projet::fichier_du_resume(resume).map(str::to_string);
+            let detail = ouverts.contains(id);
+            let r = rangee(ui, 34.0, false, |ui| {
+                match ok {
+                    None => {
+                        ui.add(egui::Spinner::new().size(14.0).color(VIOLET));
+                    }
+                    Some(true) => {
+                        ui.label(RichText::new("✔").color(VERT));
+                    }
+                    Some(false) => {
+                        ui.label(RichText::new("✖").color(ROUGE));
+                    }
+                }
+                ui.label(RichText::new(verbe).family(semi()).size(13.0).color(ENCRE));
+                ui.add(egui::Label::new(RichText::new(objet).monospace().size(12.5).color(ENCRE_2)).truncate());
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if let Some(f) = &fichier {
+                        if ui.add(egui::Button::new(RichText::new("Ouvrir").size(12.0).color(VIOLET)).frame(false)).clicked() {
+                            a_ouvrir = Some(f.clone());
+                        }
+                    }
+                });
+            });
+            if r.clicked() {
+                if detail {
+                    ouverts.remove(id);
+                } else {
+                    ouverts.insert(id.clone());
+                }
+            }
+            if detail && !sortie.is_empty() {
+                egui::Frame::default().fill(FOND).corner_radius(8).inner_margin(8.0).outer_margin(Margin::symmetric(8, 4)).show(ui, |ui| {
+                    egui::ScrollArea::vertical().max_height(240.0).id_salt(format!("s{id}")).show(ui, |ui| {
+                        let mut t = sortie.as_str();
+                        ui.add(egui::TextEdit::multiline(&mut t).code_editor().frame(egui::Frame::NONE).desired_width(f32::INFINITY));
+                    });
+                });
+            }
+        }
+    });
+    a_ouvrir
+}
+
+/// La demande d'accord, dans le fil : le changement en rouge et vert, et les trois réponses.
+fn carte_accord(ui: &mut egui::Ui, a: &Accord) -> Option<Decision> {
+    let mut decision = None;
+    let ajouts = a.details.lines().filter(|l| l.starts_with("+ ")).count();
+    let retraits = a.details.lines().filter(|l| l.starts_with("- ")).count();
+    egui::Frame::default()
+        .fill(Color32::WHITE)
+        .stroke(Stroke::new(1.5, VIOLET))
+        .corner_radius(14)
+        .shadow(egui::Shadow { offset: [0, 12], blur: 28, spread: 0, color: Color32::from_rgba_unmultiplied(58, 32, 140, 45) })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 0.0;
+            egui::Frame::default().inner_margin(Margin::symmetric(14, 12)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let (verbe, objet) = conversations::decouper(&a.resume, false);
+                    ui.label(RichText::new(verbe).family(semi()).size(14.0).color(ENCRE));
+                    ui.add(egui::Label::new(RichText::new(objet).monospace().size(12.5).color(ENCRE_2)).truncate());
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if retraits > 0 {
+                            ui.label(RichText::new(format!("−{retraits}")).monospace().color(ROUGE));
+                        }
+                        if ajouts > 0 {
+                            ui.label(RichText::new(format!("+{ajouts}")).monospace().color(VERT));
+                        }
+                    });
+                });
+            });
+            if !a.details.is_empty() {
+                ui.separator();
+                // le titre de la carte nomme déjà le fichier ou le dossier : on ne garde que le changement
+                let lignes: Vec<&str> = a
+                    .details
+                    .lines()
+                    .filter(|l| !l.starts_with("Fichier : ") && !l.starts_with("Dossier : "))
+                    .skip_while(|l| l.trim().is_empty())
+                    .collect();
+                egui::ScrollArea::vertical().max_height(300.0).min_scrolled_height(300.0).id_salt("accord").show(ui, |ui| {
+                    ui.add_space(6.0);
+                    for l in lignes {
+                        let (fond, couleur) = if l.starts_with("+ ") {
+                            (VERT_FOND, Color32::from_rgb(0x08, 0x5C, 0x32))
+                        } else if l.starts_with("- ") {
+                            (ROUGE_FOND, Color32::from_rgb(0xA3, 0x24, 0x1A))
+                        } else {
+                            (Color32::TRANSPARENT, DISCRET)
+                        };
+                        egui::Frame::default().fill(fond).inner_margin(Margin::symmetric(14, 1)).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(RichText::new(l).monospace().size(12.5).color(couleur));
+                        });
+                    }
+                    ui.add_space(6.0);
+                });
+                ui.separator();
+            }
+            egui::Frame::default().inner_margin(Margin::symmetric(14, 12)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let oui = egui::Button::new(RichText::new("Autoriser").family(semi()).color(Color32::WHITE)).fill(VIOLET).corner_radius(10);
+                    if ui.add_sized([110.0, 36.0], oui).clicked() {
+                        decision = Some(Decision::Oui);
+                    }
+                    let toujours = egui::Button::new(RichText::new("Toujours pour cette session").color(VIOLET_FONCE))
+                        .fill(Color32::WHITE)
+                        .stroke(Stroke::new(1.0, Color32::from_rgba_unmultiplied(91, 47, 214, 76)))
+                        .corner_radius(10)
+                        .min_size(egui::vec2(0.0, 36.0));
+                    if ui.add(toujours).clicked() {
+                        decision = Some(Decision::Toujours);
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.add(egui::Button::new(RichText::new("Refuser").color(ROUGE)).frame(false).min_size(egui::vec2(0.0, 36.0))).clicked() {
+                            decision = Some(Decision::Non);
+                        }
+                    });
+                });
+            });
+        });
+    decision
+}
+
+/// « sur cet ordinateur » pour un serveur local, sinon le nom de la machine.
+fn ou_tourne(adresse: &str) -> String {
+    let hote = adresse.split("://").nth(1).unwrap_or(adresse).split(['/', ':']).next().unwrap_or("");
+    if hote.is_empty() || hote == "localhost" || hote.starts_with("127.") {
+        "sur cet ordinateur".into()
+    } else {
+        hote.to_string()
+    }
+}
+
 fn arbre(ui: &mut egui::Ui, dossier: &Path, cache: &mut HashMap<PathBuf, Vec<Element>>, actif: Option<&Path>, clic: &mut Option<PathBuf>) {
     let elements = cache.entry(dossier.to_path_buf()).or_insert_with(|| projet::enfants(dossier)).clone();
     for e in elements {
@@ -977,19 +1551,66 @@ fn bandeau(ui: &mut egui::Ui, contenu: impl FnOnce(&mut egui::Ui)) {
     });
     ui.add_space(4.0);
 }
-
 fn style(ctx: &egui::Context) {
+    // les polices de KORA : Plus Jakarta Sans (texte), JetBrains Mono (code) ; celles d'egui restent en secours (symboles)
+    let mut polices = egui::FontDefinitions::default();
+    let mut ajouter = |nom: &str, octets: &'static [u8]| {
+        polices.font_data.insert(nom.into(), Arc::new(egui::FontData::from_static(octets)));
+    };
+    ajouter("jakarta", include_bytes!("../assets/polices/PlusJakartaSans-Regular.ttf"));
+    ajouter("jakarta-semi", include_bytes!("../assets/polices/PlusJakartaSans-SemiBold.ttf"));
+    ajouter("jakarta-extra", include_bytes!("../assets/polices/PlusJakartaSans-ExtraBold.ttf"));
+    ajouter("jetbrains", include_bytes!("../assets/polices/JetBrainsMono-Regular.ttf"));
+    let secours = polices.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    polices.families.entry(FontFamily::Proportional).or_default().insert(0, "jakarta".into());
+    polices.families.entry(FontFamily::Monospace).or_default().insert(0, "jetbrains".into());
+    for (famille, police) in [(semi(), "jakarta-semi"), (extra(), "jakarta-extra")] {
+        let mut v = vec![police.to_string()];
+        v.extend(secours.iter().cloned());
+        polices.families.insert(famille, v);
+    }
+    ctx.set_fonts(polices);
+
     ctx.set_theme(egui::Theme::Light);
     ctx.all_styles_mut(|s| {
-        s.visuals.selection.bg_fill = Color32::from_rgb(0xDD, 0xD3, 0xFF);
-        s.visuals.selection.stroke = egui::Stroke::new(1.0, VIOLET);
-        s.visuals.hyperlink_color = VIOLET;
-        s.visuals.panel_fill = FOND;
+        use egui::TextStyle::*;
+        s.text_styles = [
+            (Small, egui::FontId::proportional(12.0)),
+            (Body, egui::FontId::proportional(14.0)),
+            (Button, egui::FontId::proportional(14.0)),
+            (Heading, egui::FontId::new(20.0, extra())),
+            (Monospace, egui::FontId::monospace(13.0)),
+        ]
+        .into();
+        let v = &mut s.visuals;
+        v.panel_fill = FOND;
+        v.window_fill = Color32::WHITE;
+        v.window_stroke = Stroke::new(1.0, LIGNE);
+        v.window_corner_radius = CornerRadius::same(16);
+        v.extreme_bg_color = Color32::WHITE;
+        v.faint_bg_color = FOND;
+        v.hyperlink_color = VIOLET;
+        v.selection.bg_fill = Color32::from_rgb(0xDD, 0xD3, 0xFF);
+        v.selection.stroke = Stroke::new(1.0, VIOLET);
+        v.override_text_color = None;
+        for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+            w.corner_radius = CornerRadius::same(10);
+        }
+        v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, LIGNE);
+        v.widgets.inactive.weak_bg_fill = FOND;
+        v.widgets.inactive.bg_fill = FOND;
+        v.widgets.inactive.fg_stroke = Stroke::new(1.0, ENCRE);
+        v.widgets.inactive.bg_stroke = Stroke::new(1.0, LIGNE);
+        v.widgets.hovered.weak_bg_fill = VIOLET_CLAIR;
+        v.widgets.hovered.bg_fill = VIOLET_CLAIR;
+        v.widgets.hovered.bg_stroke = Stroke::new(1.0, Color32::from_rgba_unmultiplied(91, 47, 214, 90));
+        v.widgets.hovered.fg_stroke = Stroke::new(1.5, ENCRE);
+        v.widgets.active.weak_bg_fill = Color32::from_rgb(0xDD, 0xD3, 0xFF);
+        v.widgets.active.fg_stroke = Stroke::new(1.5, ENCRE);
         s.spacing.item_spacing = egui::vec2(8.0, 6.0);
         s.spacing.button_padding = egui::vec2(12.0, 6.0);
-        for f in s.text_styles.values_mut() {
-            f.size *= 1.08;
-        }
+        s.spacing.text_edit_width = 300.0;
+        s.interaction.selectable_labels = false;
     });
 }
 
@@ -1000,7 +1621,7 @@ fn icone() -> Option<egui::IconData> {
 }
 
 fn options(renderer: eframe::Renderer) -> eframe::NativeOptions {
-    let mut viewport = egui::ViewportBuilder::default().with_title("KORA Dev").with_inner_size([1360.0, 840.0]).with_min_inner_size([820.0, 560.0]);
+    let mut viewport = egui::ViewportBuilder::default().with_title("KORA Dev").with_inner_size([1360.0, 860.0]).with_min_inner_size([900.0, 600.0]);
     if let Some(i) = icone() {
         viewport = viewport.with_icon(i);
     }

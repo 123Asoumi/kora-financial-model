@@ -109,6 +109,21 @@ impl ServeurCompatible {
         }
         corps
     }
+
+    /// Vrai si le serveur répond (GET …/models, 5 secondes au plus, quel que soit le code HTTP), sans faire travailler le modèle.
+    pub fn joignable(&self) -> bool {
+        let base = self.adresse.trim().trim_end_matches('/').trim_end_matches("/chat/completions");
+        if base.is_empty() {
+            return false;
+        }
+        let agent: ureq::Agent =
+            ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(5))).http_status_as_error(false).build().into();
+        let mut requete = agent.get(&format!("{base}/models"));
+        if !self.cle.trim().is_empty() {
+            requete = requete.header("Authorization", &format!("Bearer {}", self.cle.trim()));
+        }
+        requete.call().is_ok() // toute réponse HTTP montre que le serveur tourne
+    }
 }
 
 /// Lit la réponse JSON d'une API compatible OpenAI.

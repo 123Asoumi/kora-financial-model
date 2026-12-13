@@ -6,14 +6,18 @@ Pour publier une nouvelle version : changer le numéro dans `package.json`, `des
 
 ## [Non publié]
 
-### Sur PC, KORA devient KORA Dev, un éditeur de code avec agent, en Rust
-- **KORA Dev est un éditeur de code complet** : arbre des fichiers à gauche, éditeur à onglets au centre (coloration syntaxique, numéros de ligne, Ctrl+S, ● pour les fichiers modifiés), terminal en bas, agent à droite. Panneaux masquables et redimensionnables.
+### Sur PC, KORA devient KORA Dev, un agent de programmation en Rust
+- **Une appli de conversation aux couleurs de KORA** : thème clair lavande, violet KORA, police Plus Jakarta Sans (comme l'appli web), mascotte Korachoupi. Barre de gauche avec Nouvelle conversation (Ctrl+N), recherche, projets et leurs conversations, état du modèle et Réglages ; accueil « Que construit-on aujourd'hui ? » avec idées de demandes ; zone de saisie avec puces projet / modèle / mode d'accord et ＋ pour joindre un fichier.
+- **Dans le fil** : les actions de l'agent regroupées dans une carte (« 3 actions » : Lu, Modifié, Lancé…, avec Ouvrir), et **la demande d'accord directement dans la conversation** (changement en rouge / vert, Autoriser / Toujours pour cette session / Refuser), au lieu d'une fenêtre qui bloque tout.
+- **Les conversations sont gardées** sur le disque et se rouvrent d'un clic, rangées par projet.
+- Fichiers (arbre + éditeur) et terminal s'ouvrent à la demande depuis l'en-tête de la conversation.
+- **Éditeur de code intégré** : arbre des fichiers, onglets avec coloration syntaxique, numéros de ligne, Ctrl+S, ● pour les fichiers modifiés ; terminal.
 - **L'éditeur suit l'agent** : un fichier écrit ou modifié par l'agent s'ouvre dans un onglet ; les onglets ouverts se rechargent quand le fichier change sur le disque, sans jamais écraser une modification en cours (bandeau « Reprendre la version du disque » / « Garder ma version »). Rappel des fichiers non enregistrés avant d'écrire à l'agent, avec « Tout enregistrer ».
 - **L'appli Windows est entièrement réécrite en Rust** (`desktop/`, fenêtre egui) et change de rôle : ce n'est plus le détecteur d'arnaques (retiré du PC, il reste sur le téléphone et le web), mais **un agent de développement**. On choisit un dossier de projet et on lui écrit ce qu'on veut ; il lit, cherche, modifie les fichiers et lance des commandes jusqu'à ce que ce soit fait.
 - **Six outils** : lire, lister, chercher (sans accord) ; écrire, modifier, lancer une commande (avec l'accord de la personne à chaque fois : Autoriser, Toujours pour cette session, Refuser). Le changement d'un fichier est montré en rouge / vert avant d'accepter. Bouton **Arrêter** (coupe aussi la commande en cours et ce qu'elle a lancé). Les chemins qui sortent du dossier de travail sont refusés.
 - **Le modèle** : protocole compatible OpenAI avec outils ; par défaut le modèle **`kora`** sur `http://localhost:11434/v1` (Ollama). Adresse, modèle, clé d'API et test de connexion dans Réglages. KORA-lite ne sait pas coder : il faut un modèle de langage pour le code servi sous le nom « kora ».
 - Un seul exécutable `KORA-dev-<version>-Windows.exe`, sans installation, runtime C intégré. Rendu par la carte graphique, avec repli automatique en OpenGL.
-- Tests Rust (`cargo test`, 20 tests) : outils, onglets et arbre des fichiers, boucle complète de l'agent avec un faux modèle, vraie requête HTTP. Construit et testé sous Windows par la CI.
+- Tests Rust (`cargo test`, 25 tests) : outils, onglets et arbre des fichiers, conversations gardées, boucle complète de l'agent avec un faux modèle, vraie requête HTTP. Construit et testé sous Windows par la CI.
 - La bulle KORA et la vérification d'écran sur PC sont retirées avec l'appli Electron. La mise à jour automatique préparée pour celle-ci est gardée dans l'historique (commit `1ef040f`), non publiée.
 
 ## [1.0.17] — 2026-12-12
