@@ -112,7 +112,7 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/kora.jks"
 
-  # L'installateur Windows : fabriqué sous Windows et attaché à la version créée ci-dessus.
+  # KORA Dev, l'agent de développement pour PC (Rust) : construit sous Windows et attaché à la version créée ci-dessus.
   bureau:
     needs: [verifier, publier]
     runs-on: windows-latest
@@ -121,25 +121,24 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: Swatinem/rust-cache@v2
         with:
-          node-version: 22
-      - name: Installateur
+          workspaces: desktop
+      - name: KORA Dev
         working-directory: desktop
         run: |
-          npm ci
-          npm test
-          npm run dist
+          cargo test --release
+          cargo build --release
       - name: Joindre à la version
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.verifier.outputs.version }}
         run: |
-          EXE="desktop/dist/KORA-lite-$VERSION-Windows.exe"
-          test -f "$EXE"
+          EXE="KORA-dev-$VERSION-Windows.exe"
+          cp desktop/target/release/KORA-dev.exe "$EXE"
           SHA=$(sha256sum "$EXE" | awk '{print $1}')
-          echo "$SHA  KORA-lite-$VERSION-Windows.exe" > "$EXE.sha256"
+          echo "$SHA  $EXE" > "$EXE.sha256"
           gh release upload "v$VERSION" "$EXE" "$EXE.sha256" --repo "$GITHUB_REPOSITORY"
           NOTES=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json body -q .body)
-          printf '%s\nSHA-256 de l'"'"'installateur Windows : `%s` (installateur non signé : SmartScreen demande « Exécuter quand même »)\n' "$NOTES" "$SHA" > notes.md
+          printf '%s\nKORA Dev (agent de développement pour PC) : SHA-256 `%s` (non signé : SmartScreen demande « Exécuter quand même »)\n' "$NOTES" "$SHA" > notes.md
           gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --notes-file notes.md

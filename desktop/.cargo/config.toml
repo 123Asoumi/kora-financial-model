@@ -1,0 +1,3 @@
+# Windows : le runtime C est intégré à l'exécutable, KORA-dev.exe marche seul sur n'importe quel PC.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
