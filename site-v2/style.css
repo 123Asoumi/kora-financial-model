@@ -334,23 +334,15 @@
   .lien-page .fleche { position: absolute; top: 20px; right: 20px; width: 32px; height: 32px; border-radius: 50%; background: var(--fond-2); display: grid; place-items: center; font-size: 16px; transition: transform .3s var(--ressort), background .2s, color .2s; }
   .lien-page:hover .fleche { transform: translateX(3px); background: var(--accent); color: var(--sur-accent); }
 
-  /* ---------- Accueil : roue des modèles sur fond blanc ---------- */
-  .papier { --encre: #0A0A0A; --gris: #555555; --ligne: #E6E6E6; color: var(--encre); position: relative; overflow: hidden;
-    background-color: #FFFFFF;
-    background-image: linear-gradient(#EDEDED 1px, transparent 1px), linear-gradient(90deg, #EDEDED 1px, transparent 1px);
-    background-size: 56px 56px; background-position: -1px -1px; }
-  .papier .surtitre { color: #0A0A0A; }
-  .papier .bt.accent { background: #0A0A0A; color: #FFFFFF; }
-  .papier .bt.accent:hover { box-shadow: 0 0 0 4px rgba(10,10,10,.12); }
-  .papier-texte { position: relative; z-index: 1; display: grid; gap: 16px; justify-items: start; max-width: 520px; }
-  .papier-texte > p:not(.petit) { color: var(--gris); font-size: 17px; }
-  .scene { --R: 250px; --w: 118px; position: relative; height: 420px; margin-top: 24px; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
+  /* ---------- Accueil : roue des modèles superposée au héros ---------- */
+  .hero .scene { --R: 250px; --w: 118px; position: relative; z-index: 1; height: 420px; margin-top: 16px; overflow: hidden;
+    -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
   .roue { position: absolute; width: calc(var(--R) * 2); height: calc(var(--R) * 2); top: 50%; right: calc(var(--R) * -1.15); margin-top: calc(var(--R) * -1);
     animation: roue 48s linear infinite; }
   .carte-ia { position: absolute; left: 50%; top: 50%; width: var(--w); height: var(--w); margin: calc(var(--w) / -2) 0 0 calc(var(--w) / -2);
-    object-fit: cover; border-radius: 14px; box-shadow: 0 18px 30px -16px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.06);
-    transform: rotate(calc(var(--i) * 36deg)) translateX(calc(var(--R) * -1)); background: #fff; }
-  .papier:hover .roue { animation-play-state: paused; }
+    object-fit: cover; border-radius: 14px; box-shadow: 0 22px 40px -18px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.12);
+    transform: rotate(calc(var(--i) * 36deg)) translateX(calc(var(--R) * -1)); background: #111; }
+  .hero:hover .roue { animation-play-state: paused; }
   @keyframes roue { to { transform: rotate(360deg); } }
 
   /* ---------- Tablette (768 px et plus) ---------- */
@@ -362,8 +354,6 @@
     .logo img { height: 24px; }
     .bascule button { font-size: 15px; padding: 6px 16px; }
     .hero { padding: 148px 0 88px; }
-    .scene { --R: 380px; --w: 170px; position: absolute; inset: 0; height: auto; margin: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
-    .papier .wrap { min-height: 560px; display: grid; align-items: center; }
     .murs { grid-template-columns: repeat(3, 1fr); }
     .familles { grid-template-columns: 1fr 1fr; }
     .familles .famille:last-child { grid-column: 1 / -1; }
@@ -399,8 +389,10 @@
     .inscription { grid-template-columns: 1fr 1.15fr; gap: 64px; }
     .liens-pages { grid-template-columns: repeat(4, 1fr); }
     .page-interne main > section:first-child { padding-top: 168px; }
-    .scene { --R: 460px; --w: 200px; }
-    .papier .wrap { min-height: 640px; }
+    .hero .scene { --R: 400px; --w: 170px; position: absolute; inset: 96px 0 0 0; height: auto; margin: 0; overflow: hidden; z-index: 1;
+      -webkit-mask-image: linear-gradient(transparent, #000 10%, #000 88%, transparent); mask-image: linear-gradient(transparent, #000 10%, #000 88%, transparent); }
+    .hero .wrap { min-height: 560px; }
+    .hero-texte { max-width: 600px; position: relative; z-index: 2; }
   }
 
   /* En-tête complet sur grand écran */
