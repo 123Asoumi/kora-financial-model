@@ -34,30 +34,6 @@
     });
   }
 
-  // Formulaires : vérification sur place, sans envoi réel pour l'instant
-  const telOk = v => v.replace(/[\s.\-]/g, '').replace(/^(\+|00)229/, '').match(/^\d{8,10}$/);
-  document.querySelectorAll('form.formulaire').forEach(form => {
-    form.addEventListener('submit', e => {
-      e.preventDefault();
-      let premier = null;
-      form.querySelectorAll('[required]').forEach(ch => {
-        const err = document.getElementById(ch.id + '-err');
-        let msg = '';
-        if (!ch.value.trim()) msg = ch.tagName === 'SELECT' ? 'Choisissez une option.' : 'Ce champ est obligatoire.';
-        else if (ch.type === 'tel' && !telOk(ch.value)) msg = 'Numéro invalide : 8 à 10 chiffres, avec ou sans +229.';
-        ch.setAttribute('aria-invalid', String(!!msg));
-        if (err) err.textContent = msg;
-        if (msg && !premier) premier = ch;
-      });
-      const statut = form.querySelector('.statut');
-      if (premier) { statut.hidden = true; premier.focus(); return; }
-      statut.hidden = false;
-      statut.textContent = form.id === 'form-particulier'
-        ? "Merci ! Les préinscriptions en ligne ouvrent très bientôt : ta demande n'a pas encore été envoyée."
-        : "Merci ! Les demandes en ligne ouvrent très bientôt : votre demande n'a pas encore été envoyée.";
-    });
-  });
-
   // Effet points : grille discrète qui ondule, puis grossit, s'éclaire et s'écarte autour du curseur ou du doigt
   (() => {
     const calme = matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.connection && navigator.connection.saveData);
