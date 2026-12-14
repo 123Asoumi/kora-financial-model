@@ -342,7 +342,11 @@
   .carte-ia { position: absolute; left: 50%; top: 50%; width: var(--w); height: var(--w); margin: calc(var(--w) / -2) 0 0 calc(var(--w) / -2);
     object-fit: cover; border-radius: 14px; box-shadow: 0 22px 40px -18px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.12);
     transform: rotate(calc(var(--i) * 36deg)) translateX(calc(var(--R) * -1)); background: #111; }
-  .hero:hover .roue { animation-play-state: paused; }
+  .hero .scene { pointer-events: none; }
+  .carte-ia { pointer-events: auto; }
+  .carte-ia { transition: scale .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s, filter .35s; cursor: pointer; }
+  .carte-ia:hover { scale: 1.18; z-index: 3; filter: brightness(1.08);
+    box-shadow: 0 0 0 2px var(--accent, #00D245), 0 0 34px -4px rgba(0,210,69,.55), 0 30px 60px -20px rgba(0,0,0,.9); }
   @keyframes roue { to { transform: rotate(360deg); } }
 
   /* ---------- Tablette (768 px et plus) ---------- */
