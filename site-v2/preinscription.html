@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Préinscription · GPUteam5 (GT5)</title>
+<meta name="description" content="Préinscris-toi à GT5, disponible en 2027, ou demandez un mois pilote du Forfait Équipe pour votre entreprise.">
+<meta name="theme-color" content="#FBFAF7">
+<link rel="icon" href="icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>/* Choix du public avant l'affichage, pour éviter un clignotement */try{var p=null||localStorage.getItem('kora-public');if(p==='entreprise')document.documentElement.dataset.public=p}catch(e){}</script>
+</head>
+<body class="page-interne">
+
+<!-- En-tête : logo, bascule Particulier / Entreprise, menu, bouton -->
+<header id="entete">
+  <div class="wrap">
+    <div class="gauche">
+      <a class="logo" href="index.html" aria-label="GPUteam5, accueil"><img src="gputeam5.png" alt="GPUteam5" width="198" height="26"></a>
+      <div class="bascule" role="group" aria-label="Vous êtes">
+        <button type="button" aria-pressed="true" data-public="particulier">Particulier</button>
+        <button type="button" aria-pressed="false" data-public="entreprise">Entreprise</button>
+      </div>
+    </div>
+    <button class="burger" id="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu-principal"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
+    <nav aria-label="Navigation principale" id="menu-principal">
+      <a class="p" href="fonctionnement.html">Fonctionnement</a>
+      <a class="p" href="pass.html">Pass</a>
+      <a class="e" href="entreprise.html">Forfait Équipe</a>
+      <a class="e" href="entreprise.html#rapport">Rapport</a>
+      <a class="e" href="entreprise.html#pilote">Pilote</a>
+      <a href="kora.html">KORA</a>
+      <div class="deroule" id="deroule">
+        <button type="button" aria-expanded="false" aria-controls="menu-pourqui">Pour qui <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+        <div class="menu" id="menu-pourqui">
+          <a href="pass.html" data-aller="particulier">Étudiants et particuliers</a>
+          <a href="entreprise.html" data-aller="entreprise">Entreprises</a>
+          <a href="kora.html" data-aller="entreprise">Banques et microfinances</a>
+        </div>
+      </div>
+      <a href="faq.html">Questions</a>
+      <a class="bt accent nav-cta p" href="preinscription.html">Se préinscrire</a>
+      <a class="bt accent nav-cta e" href="preinscription.html">Demander un pilote</a>
+    </nav>
+    <div class="droite">
+      <a class="bt ligne p" href="preinscription.html">Se préinscrire</a>
+      <a class="bt ligne e" href="preinscription.html">Demander un pilote</a>
+    </div>
+  </div>
+</header>
+
+<main id="haut">
+
+<!-- Préinscription / demande de pilote -->
+<section id="preinscription" aria-labelledby="titre-inscription">
+  <div class="wrap inscription">
+    <div class="pourquoi">
+      <span class="surtitre p">Préinscription</span>
+      <span class="surtitre e">Demande de pilote</span>
+      <h1 id="titre-inscription" class="p">Sois parmi les premiers en 2027.</h1>
+      <h1 class="e">Parlons de votre équipe.</h1>
+      <p class="p" style="color:var(--gris);font-size:17px">Laisse ton numéro : on te prévient dès l'ouverture, et ta réponse nous aide à construire le bon produit.</p>
+      <p class="e" style="color:var(--gris);font-size:17px">Indiquez-nous la taille de votre équipe : nous revenons vers vous pour organiser un mois pilote.</p>
+      <ul class="p"><li>Gratuit et sans engagement.</li><li>Ton numéro sert seulement à te prévenir.</li></ul>
+      <ul class="e"><li>Un mois pour mesurer les heures gagnées.</li><li>Un rapport chiffré, jamais le contenu des conversations.</li></ul>
+    </div>
+
+    <div>
+      <!-- À COMPLÉTER : service de formulaire (aucun envoi réel pour l'instant) -->
+      <form class="carte formulaire p" id="form-particulier" novalidate>
+        <div class="champ"><label for="p-nom">Nom</label><input id="p-nom" name="nom" autocomplete="name" required aria-describedby="p-nom-err"><span class="erreur" id="p-nom-err" aria-live="polite"></span></div>
+        <div class="champ"><label for="p-tel">Numéro de téléphone</label><span class="aide" id="p-tel-aide">Ton numéro Mobile Money, par exemple 01 97 00 00 00.</span><input id="p-tel" name="telephone" type="tel" inputmode="tel" autocomplete="tel" required aria-describedby="p-tel-aide p-tel-err"><span class="erreur" id="p-tel-err" aria-live="polite"></span></div>
+        <div class="champ"><label for="p-ecole">École ou métier</label><input id="p-ecole" name="ecole_ou_metier" autocomplete="organization" required aria-describedby="p-ecole-err"><span class="erreur" id="p-ecole-err" aria-live="polite"></span></div>
+        <div class="champ"><label for="p-blocage">As-tu déjà essayé de payer un abonnement IA ? Qu'est-ce qui t'a bloqué ?</label><span class="aide" id="p-blocage-aide">Facultatif.</span><textarea id="p-blocage" name="blocage" aria-describedby="p-blocage-aide"></textarea></div>
+        <button class="bt accent" type="submit">Se préinscrire</button>
+        <p class="statut" role="status" hidden></p>
+      </form>
+
+      <form class="carte formulaire e" id="form-entreprise" novalidate>
+        <div class="deux-champs">
+          <div class="champ"><label for="e-nom">Nom</label><input id="e-nom" name="nom" autocomplete="name" required aria-describedby="e-nom-err"><span class="erreur" id="e-nom-err" aria-live="polite"></span></div>
+          <div class="champ"><label for="e-societe">Entreprise ou institution</label><input id="e-societe" name="entreprise" autocomplete="organization" required aria-describedby="e-societe-err"><span class="erreur" id="e-societe-err" aria-live="polite"></span></div>
+        </div>
+        <div class="deux-champs">
+          <div class="champ"><label for="e-tel">Numéro de téléphone</label><input id="e-tel" name="telephone" type="tel" inputmode="tel" autocomplete="tel" required aria-describedby="e-tel-err"><span class="erreur" id="e-tel-err" aria-live="polite"></span></div>
+          <div class="champ"><label for="e-taille">Nombre d'employés</label><select id="e-taille" name="employes" required aria-describedby="e-taille-err"><option value="">Choisir</option><option>1 à 9</option><option>10 à 49</option><option>50 à 249</option><option>250 et plus</option></select><span class="erreur" id="e-taille-err" aria-live="polite"></span></div>
+        </div>
+        <div class="champ"><label for="e-besoin">Votre besoin</label><span class="aide" id="e-besoin-aide">Facultatif. Forfait Équipe, KORA pour vos clients, autre.</span><textarea id="e-besoin" name="besoin" aria-describedby="e-besoin-aide"></textarea></div>
+        <button class="bt accent" type="submit">Demander un pilote</button>
+        <p class="statut" role="status" hidden></p>
+      </form>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- Pied de page -->
+<footer id="contact">
+  <div class="wrap">
+    <div class="haut">
+      <div class="marque">
+        <a class="logo" href="#haut" aria-label="GPUteam5, accueil"><img src="gputeam5-blanc.png" alt="GPUteam5" width="228" height="30" style="height:26px"></a>
+        <p style="margin-top:14px;max-width:24em">GPUteam5 (GT5), l'opérateur de l'IA. Les forfaits Internet, mais pour l'IA. KORA est notre propre modèle.</p>
+      </div>
+      <div class="p"><h4>Offre</h4><ul><li><a href="fonctionnement.html">Fonctionnement</a></li><li><a href="pass.html">Modèles</a></li><li><a href="pass.html#pass">Pass</a></li><li><a href="fonctionnement.html#avantages">Avantages</a></li></ul></div>
+      <div class="e"><h4>Entreprises</h4><ul><li><a href="entreprise.html">Forfait Équipe</a></li><li><a href="entreprise.html#prise-en-main">Prise en main</a></li><li><a href="entreprise.html#rapport">Rapport mensuel</a></li><li><a href="entreprise.html#pilote">Pilote</a></li></ul></div>
+      <div><h4>KORA</h4><ul><li><a href="kora.html">Notre modèle</a></li><li><a href="https://kora-0-01.vercel.app">Essayer KORA</a></li><li><a href="https://github.com/123Asoumi/kora-financial-model">Code source</a></li></ul></div>
+      <div><h4>Plus</h4><ul><li><a href="index.html#video">Vidéo</a></li><li><a href="faq.html">Questions</a></li><li class="p"><a href="#preinscription">Se préinscrire</a></li><li class="e"><a href="#preinscription">Demander un pilote</a></li>
+        <!-- À COMPLÉTER : adresse de contact -->
+      </ul></div>
+    </div>
+    <div class="bas"><span>© 2026 GPUteam5</span><span>Fait au Bénin</span></div>
+  </div>
+</footer>
+
+<script src="site.js" defer></script>
+</body>
+</html>

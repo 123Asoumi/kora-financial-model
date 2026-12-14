@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pass et modèles · GPUteam5 (GT5)</title>
+<meta name="description" content="Les pass GT5 de 100 F à 10 000 F, valables de 24 h à 30 jours, en Pro (Claude Opus 5.5, Gemini 4 Carbon) ou Premium (Claude Fable 5.2, GPT-6.3 Astra).">
+<meta name="theme-color" content="#FBFAF7">
+<link rel="icon" href="icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>/* Choix du public avant l'affichage, pour éviter un clignotement */try{var p='particulier'||localStorage.getItem('kora-public');if(p==='entreprise')document.documentElement.dataset.public=p}catch(e){}</script>
+</head>
+<body class="page-interne" data-page-public="particulier" data-equivalent="entreprise.html">
+
+<!-- En-tête : logo, bascule Particulier / Entreprise, menu, bouton -->
+<header id="entete">
+  <div class="wrap">
+    <div class="gauche">
+      <a class="logo" href="index.html" aria-label="GPUteam5, accueil"><img src="gputeam5.png" alt="GPUteam5" width="198" height="26"></a>
+      <div class="bascule" role="group" aria-label="Vous êtes">
+        <button type="button" aria-pressed="true" data-public="particulier">Particulier</button>
+        <button type="button" aria-pressed="false" data-public="entreprise">Entreprise</button>
+      </div>
+    </div>
+    <button class="burger" id="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu-principal"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
+    <nav aria-label="Navigation principale" id="menu-principal">
+      <a class="p" href="fonctionnement.html">Fonctionnement</a>
+      <a class="p" href="pass.html" aria-current="page">Pass</a>
+      <a class="e" href="entreprise.html">Forfait Équipe</a>
+      <a class="e" href="entreprise.html#rapport">Rapport</a>
+      <a class="e" href="entreprise.html#pilote">Pilote</a>
+      <a href="kora.html">KORA</a>
+      <div class="deroule" id="deroule">
+        <button type="button" aria-expanded="false" aria-controls="menu-pourqui">Pour qui <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+        <div class="menu" id="menu-pourqui">
+          <a href="pass.html" data-aller="particulier">Étudiants et particuliers</a>
+          <a href="entreprise.html" data-aller="entreprise">Entreprises</a>
+          <a href="kora.html" data-aller="entreprise">Banques et microfinances</a>
+        </div>
+      </div>
+      <a href="faq.html">Questions</a>
+      <a class="bt accent nav-cta p" href="preinscription.html">Se préinscrire</a>
+      <a class="bt accent nav-cta e" href="preinscription.html">Demander un pilote</a>
+    </nav>
+    <div class="droite">
+      <a class="bt ligne p" href="preinscription.html">Se préinscrire</a>
+      <a class="bt ligne e" href="preinscription.html">Demander un pilote</a>
+    </div>
+  </div>
+</header>
+
+<main id="haut">
+
+<!-- 6. Les modèles -->
+<section class="alt p" id="modeles" aria-labelledby="titre-modeles">
+  <div class="wrap">
+    <div class="tete">
+      <span class="surtitre">Les modèles</span>
+      <h1 id="titre-modeles">Choisis ton IA, parmi les meilleures.</h1>
+      <p>Deux familles de pass, et un débit réduit gratuit pour ne jamais être coupé.</p>
+    </div>
+    <div class="familles">
+      <article class="carte famille">
+        <span class="badge accent" style="justify-self:start">Pass Pro</span>
+        <h3>Pour tous les jours</h3>
+        <p>Exposés, cours, mails, code : le meilleur rapport entre qualité et volume.</p>
+        <ul class="modeles"><li>Claude Opus 5.5</li><li>Gemini 4 Carbon</li></ul>
+      </article>
+      <article class="carte famille sombre">
+        <span class="badge" style="justify-self:start;background:rgba(255,255,255,.12);color:#fff">Pass Premium</span>
+        <h3>Pour les demandes exigeantes</h3>
+        <p>Les modèles les plus avancés, pour les gros travaux et les raisonnements longs.</p>
+        <ul class="modeles"><li>Claude Fable 5.2</li><li>GPT-6.3 Astra</li></ul>
+      </article>
+      <article class="carte famille">
+        <span class="badge ok" style="justify-self:start">Débit réduit</span>
+        <h3>Gratuit quand ton pass est fini</h3>
+        <p>Ton pass est épuisé ? Tu continues avec un modèle léger, en usage raisonnable.</p>
+        <ul class="modeles"><li>Claude Haiku 5.5 <small>gratuit</small></li></ul>
+      </article>
+    </div>
+    <p class="note-marques">Claude, GPT et Gemini sont des marques de leurs propriétaires respectifs. GT5 y donne accès par leurs services officiels.</p>
+  </div>
+</section>
+
+<!-- 7. Les pass -->
+<section class="p" id="pass" data-famille="pro" aria-labelledby="titre-pass">
+  <div class="wrap">
+    <div class="tete centre">
+      <span class="surtitre">Les pass</span>
+      <h2 id="titre-pass">Un pass pour chaque besoin, dès 100 F.</h2>
+      <p>Tu choisis la durée et le volume. Le pass s'arrête tout seul : rien n'est prélevé sans toi.</p>
+    </div>
+    <div class="pass-haut">
+      <div class="selecteur" role="group" aria-label="Famille de modèles">
+        <button type="button" aria-pressed="true" data-famille="pro">Pro</button>
+        <button type="button" aria-pressed="false" data-famille="premium">Premium</button>
+      </div>
+      <span class="modeles-actifs" aria-live="polite"><span class="v-pro">Claude Opus 5.5 ou Gemini 4 Carbon</span><span class="v-prem">Claude Fable 5.2 ou GPT-6.3 Astra</span></span>
+    </div>
+
+    <div class="pass-grille">
+      <article class="carte pass" data-prix="500">
+        <span class="duree">Valable 24 h</span>
+        <div class="prix">500 F</div>
+        <p class="volume"><b><span class="v-pro">16</span><span class="v-prem">8</span></b> messages <span class="v-pro">Pro</span><span class="v-prem">Premium</span></p>
+        <ul><li>Pour un exposé ou une soirée de révision</li><li>Débit réduit gratuit ensuite</li></ul>
+        <a class="bt contour" href="preinscription.html">Se préinscrire</a>
+      </article>
+      <article class="carte pass vedette" data-prix="2000">
+        <span class="duree">Valable 7 jours</span>
+        <div class="prix">2 000 F</div>
+        <p class="volume"><b><span class="v-pro">70</span><span class="v-prem">35</span></b> messages <span class="v-pro">Pro</span><span class="v-prem">Premium</span></p>
+        <ul><li>Pour une semaine de cours ou de projet</li><li>Débit réduit gratuit ensuite</li></ul>
+        <a class="bt blanc" href="preinscription.html">Se préinscrire</a>
+      </article>
+      <article class="carte pass" data-prix="5000">
+        <span class="duree">Valable 30 jours</span>
+        <div class="prix">5 000 F</div>
+        <p class="volume"><b><span class="v-pro">180</span><span class="v-prem">90</span></b> messages <span class="v-pro">Pro</span><span class="v-prem">Premium</span></p>
+        <ul><li>Pour un mois de travail régulier</li><li>Débit réduit gratuit ensuite</li></ul>
+        <a class="bt contour" href="preinscription.html">Se préinscrire</a>
+      </article>
+    </div>
+
+    <div class="plus-pass"><button type="button" class="bt contour" id="bt-plus-pass" aria-expanded="false" aria-controls="autres-pass">Plus de pass</button></div>
+    <div class="carte liste-pass" id="autres-pass" hidden>
+      <table>
+        <caption class="sr">Tous les autres pass</caption>
+        <thead><tr><th scope="col">Prix</th><th scope="col">Validité</th><th scope="col">Messages</th></tr></thead>
+        <tbody>
+          <tr data-prix="100"><td>100 F</td><td>24 h</td><td><span class="v-pro">3 Pro</span><span class="v-prem">1 Premium</span></td></tr>
+          <tr data-prix="200"><td>200 F</td><td>24 h</td><td><span class="v-pro">6 Pro</span><span class="v-prem">3 Premium</span></td></tr>
+          <tr data-prix="300"><td>300 F</td><td>24 h</td><td><span class="v-pro">9 Pro</span><span class="v-prem">5 Premium</span></td></tr>
+          <tr data-prix="1000"><td>1 000 F</td><td>3 jours</td><td><span class="v-pro">33 Pro</span><span class="v-prem">16 Premium</span></td></tr>
+          <tr data-prix="3000"><td>3 000 F</td><td>15 jours</td><td><span class="v-pro">105 Pro</span><span class="v-prem">52 Premium</span></td></tr>
+          <tr data-prix="10000"><td>10 000 F</td><td>30 jours</td><td><span class="v-pro">360 Pro</span><span class="v-prem">180 Premium</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="petites-lignes">Une réponse fait jusqu'à environ 400 mots. Une réponse longue compte pour 2 messages. Le volume non utilisé expire à la fin de la validité.</p>
+    <div class="carte encart-kora"><span><b>KORA est inclus</b> : notre modèle anti-arnaque est compris dans l'offre GT5.</span><a class="bt contour" href="kora.html">Découvrir KORA</a></div>
+  </div>
+</section>
+
+<!-- Appel final -->
+<section class="final" aria-labelledby="titre-final">
+  <canvas class="grille-points" data-points="#5B8CFF" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h2 id="titre-final" class="p">Pas d'abonnement. Pas de carte bancaire.</h2>
+    <h2 class="e">Mesurez ce que l'IA change pour votre équipe.</h2>
+    <p class="p">Tu paies seulement quand tu en as besoin, en Mobile Money. Disponible en 2027.</p>
+    <p class="e">Un mois pilote, un rapport chiffré, et vous décidez.</p>
+    <div class="actions p"><a class="bt blanc" href="preinscription.html">Se préinscrire</a><a class="bt contour" href="#pass">Voir les pass</a></div>
+    <div class="actions e"><a class="bt blanc" href="preinscription.html">Demander un pilote</a><a class="bt contour" href="entreprise.html">Voir le Forfait Équipe</a></div>
+  </div>
+</section>
+
+</main>
+
+<!-- Pied de page -->
+<footer id="contact">
+  <div class="wrap">
+    <div class="haut">
+      <div class="marque">
+        <a class="logo" href="#haut" aria-label="GPUteam5, accueil"><img src="gputeam5-blanc.png" alt="GPUteam5" width="228" height="30" style="height:26px"></a>
+        <p style="margin-top:14px;max-width:24em">GPUteam5 (GT5), l'opérateur de l'IA. Les forfaits Internet, mais pour l'IA. KORA est notre propre modèle.</p>
+      </div>
+      <div class="p"><h4>Offre</h4><ul><li><a href="fonctionnement.html">Fonctionnement</a></li><li><a href="#modeles">Modèles</a></li><li><a href="#pass">Pass</a></li><li><a href="fonctionnement.html#avantages">Avantages</a></li></ul></div>
+      <div class="e"><h4>Entreprises</h4><ul><li><a href="entreprise.html">Forfait Équipe</a></li><li><a href="entreprise.html#prise-en-main">Prise en main</a></li><li><a href="entreprise.html#rapport">Rapport mensuel</a></li><li><a href="entreprise.html#pilote">Pilote</a></li></ul></div>
+      <div><h4>KORA</h4><ul><li><a href="kora.html">Notre modèle</a></li><li><a href="https://kora-0-01.vercel.app">Essayer KORA</a></li><li><a href="https://github.com/123Asoumi/kora-financial-model">Code source</a></li></ul></div>
+      <div><h4>Plus</h4><ul><li><a href="index.html#video">Vidéo</a></li><li><a href="faq.html">Questions</a></li><li class="p"><a href="preinscription.html">Se préinscrire</a></li><li class="e"><a href="preinscription.html">Demander un pilote</a></li>
+        <!-- À COMPLÉTER : adresse de contact -->
+      </ul></div>
+    </div>
+    <div class="bas"><span>© 2026 GPUteam5</span><span>Fait au Bénin</span></div>
+  </div>
+</footer>
+
+<script src="site.js" defer></script>
+</body>
+</html>
