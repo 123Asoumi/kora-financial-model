@@ -11,43 +11,25 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
-<script>/* Choix du public avant l'affichage, pour éviter un clignotement */try{var p=null||localStorage.getItem('kora-public');if(p==='entreprise')document.documentElement.dataset.public=p}catch(e){}</script>
 </head>
 <body>
 
-<!-- En-tête : logo, bascule Particulier / Entreprise, menu, bouton -->
+<!-- En-tête : logo, menu, bouton -->
 <header id="entete">
   <div class="wrap">
     <div class="gauche">
       <a class="logo" href="index.html" aria-label="GPUteam5, accueil"><img src="gputeam5.png" alt="GPUteam5" width="198" height="26"></a>
-      <div class="bascule" role="group" aria-label="Vous êtes">
-        <button type="button" aria-pressed="true" data-public="particulier">Particulier</button>
-        <button type="button" aria-pressed="false" data-public="entreprise">Entreprise</button>
-      </div>
     </div>
     <button class="burger" id="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu-principal"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
     <nav aria-label="Navigation principale" id="menu-principal">
-      <a class="p" href="fonctionnement.html">Fonctionnement</a>
-      <a class="p" href="pass.html">Pass</a>
-      <a class="e" href="entreprise.html">Forfait Équipe</a>
-      <a class="e" href="entreprise.html#rapport">Rapport</a>
-      <a class="e" href="entreprise.html#pilote">Pilote</a>
+      <a href="fonctionnement.html">Fonctionnement</a>
+      <a href="pass.html">Pass</a>
       <a href="kora.html">KORA</a>
-      <div class="deroule" id="deroule">
-        <button type="button" aria-expanded="false" aria-controls="menu-pourqui">Pour qui <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
-        <div class="menu" id="menu-pourqui">
-          <a href="pass.html" data-aller="particulier">Étudiants et particuliers</a>
-          <a href="entreprise.html" data-aller="entreprise">Entreprises</a>
-          <a href="kora.html" data-aller="entreprise">Banques et microfinances</a>
-        </div>
-      </div>
       <a href="faq.html">Questions</a>
-      <a class="bt accent nav-cta p" href="preinscription.html">Se préinscrire</a>
-      <a class="bt accent nav-cta e" href="preinscription.html">Demander un pilote</a>
+      <a class="bt accent nav-cta" href="preinscription.html">Se préinscrire</a>
     </nav>
     <div class="droite">
-      <a class="bt ligne p" href="preinscription.html">Se préinscrire</a>
-      <a class="bt ligne e" href="preinscription.html">Demander un pilote</a>
+      <a class="bt ligne" href="preinscription.html">Se préinscrire</a>
     </div>
   </div>
 </header>
@@ -61,21 +43,16 @@
     <div class="hero-texte entree">
       <span class="dispo"><span class="badge accent" style="padding:2px 8px"><span class="pt vivant"></span>2027</span> GPUteam5, l'opérateur de l'IA</span>
       <h1 id="titre-accueil">Les forfaits Internet, mais pour <em>l'IA</em>.</h1>
-      <p class="sous p">Achète un pass en Mobile Money, choisis ton IA et utilise tes messages jusqu'à la fin de ta validité. Pas d'abonnement. Pas de carte bancaire. Tu paies seulement quand tu en as besoin.</p>
-      <p class="sous e">Donnez à chaque employé un forfait IA mensuel, suivez la consommation depuis un tableau de bord et mesurez les heures gagnées. Pas de carte bancaire internationale.</p>
-      <div class="actions p">
+      <p class="sous">Achète un pass en Mobile Money, choisis ton IA et utilise tes messages jusqu'à la fin de ta validité. Pas d'abonnement. Pas de carte bancaire. Tu paies seulement quand tu en as besoin.</p>
+      <div class="actions">
         <a class="bt accent" href="preinscription.html">Se préinscrire</a>
         <a class="bt contour" href="pass.html#pass">Voir les pass</a>
-      </div>
-      <div class="actions e">
-        <a class="bt accent" href="preinscription.html">Demander un pilote</a>
-        <a class="bt contour" href="entreprise.html">Voir le Forfait Équipe</a>
       </div>
       <p class="preuve">Produit disponible en 2027. Préinscriptions ouvertes.<br><b>KORA-0.01</b>, notre premier modèle : 3<sup>e</sup> au GPU Challenge Epitech Bénin.</p>
     </div>
 
     <div class="apercu entree">
-      <div class="p">
+      <div>
         <div class="carte solde">
           <div class="entete">Mon pass <span class="badge ok"><span class="pt vivant"></span>Actif</span></div>
           <div class="gros">52 <small>messages Pro sur 70</small></div>
@@ -89,17 +66,6 @@
         <div class="carte sms">
           <b>SMS · GT5 <small>maintenant</small></b>
           <span>Ton pass 2 000 F est actif : 70 messages Pro, valables 7 jours.</span>
-        </div>
-      </div>
-      <div class="e">
-        <div class="carte tableau">
-          <div class="entete">Forfait Équipe <span class="badge accent">Ce mois-ci</span></div>
-          <div class="employes">
-            <div class="employe"><div>Comptabilité<small>3 employés</small></div><span>1 210 / 1 800</span><div class="jauge" style="--niveau:67%"><i></i></div></div>
-            <div class="employe"><div>Commercial<small>4 employés</small></div><span>1 870 / 2 400</span><div class="jauge" style="--niveau:78%"><i></i></div></div>
-            <div class="employe"><div>Direction<small>1 employé</small></div><span>240 / 600</span><div class="jauge" style="--niveau:40%"><i></i></div></div>
-          </div>
-          <a class="bt plein" href="entreprise.html">Recharger en un clic</a>
         </div>
       </div>
       <p class="exemple">Aperçu de l'application, avec des données d'exemple.</p>
@@ -122,7 +88,7 @@
 </section>
 
 <!-- 4. Le problème -->
-<section class="alt p" id="probleme" aria-labelledby="titre-probleme">
+<section class="alt" id="probleme" aria-labelledby="titre-probleme">
   <div class="wrap">
     <div class="tete">
       <span class="surtitre">Le problème</span>
@@ -155,20 +121,13 @@
   <div class="wrap">
     <div class="tete">
       <span class="surtitre">Découvrir</span>
-      <h2 id="titre-decouvrir" class="p">Tout ce qu'il faut savoir, page par page.</h2>
-      <h2 class="e">GT5 pour votre entreprise.</h2>
+      <h2 id="titre-decouvrir">Tout ce qu'il faut savoir, page par page.</h2>
     </div>
-    <div class="liens-pages p">
+    <div class="liens-pages">
       <a class="carte lien-page" href="fonctionnement.html"><span class="surtitre">Fonctionnement</span><h3>Acheter un pass comme un forfait MTN ou Moov</h3><p>Le parcours en 5 étapes, et ce qui rend GT5 différent.</p><span class="fleche" aria-hidden="true">&rarr;</span></a>
       <a class="carte lien-page" href="pass.html"><span class="surtitre">Pass et modèles</span><h3>Des pass dès 100 F</h3><p>Choisis entre Pro et Premium, et la durée qui te va.</p><span class="fleche" aria-hidden="true">&rarr;</span></a>
       <a class="carte lien-page" href="kora.html"><span class="surtitre">KORA</span><h3>Notre modèle anti-arnaque</h3><p>SMS, WhatsApp, captures et appels, en français et en fon.</p><span class="fleche" aria-hidden="true">&rarr;</span></a>
       <a class="carte lien-page" href="faq.html"><span class="surtitre">Questions</span><h3>Messages, solde, transfert</h3><p>Les réponses aux questions qu'on nous pose le plus.</p><span class="fleche" aria-hidden="true">&rarr;</span></a>
-    </div>
-    <div class="liens-pages e">
-      <a class="carte lien-page" href="entreprise.html"><span class="surtitre">Forfait Équipe</span><h3>Un forfait IA pour chaque employé</h3><p>Quotas, consommation et recharge en un clic.</p><span class="fleche" aria-hidden="true">&rarr;</span></a>
-      <a class="carte lien-page" href="entreprise.html#rapport"><span class="surtitre">Rapport mensuel</span><h3>Des chiffres, jamais le contenu</h3><p>Messages par équipe, heures estimées gagnées.</p><span class="fleche" aria-hidden="true">&rarr;</span></a>
-      <a class="carte lien-page" href="entreprise.html#pilote"><span class="surtitre">Pilote</span><h3>Un mois pour mesurer</h3><p>Mesurez les heures gagnées dans votre équipe.</p><span class="fleche" aria-hidden="true">&rarr;</span></a>
-      <a class="carte lien-page" href="kora.html"><span class="surtitre">KORA</span><h3>Pour les institutions financières</h3><p>Détection d'arnaques pour banques, microfinances et agrégateurs.</p><span class="fleche" aria-hidden="true">&rarr;</span></a>
     </div>
   </div>
 </section>
@@ -177,12 +136,9 @@
 <section class="final" aria-labelledby="titre-final">
   <canvas class="grille-points" data-points="#5B8CFF" aria-hidden="true"></canvas>
   <div class="wrap">
-    <h2 id="titre-final" class="p">Pas d'abonnement. Pas de carte bancaire.</h2>
-    <h2 class="e">Mesurez ce que l'IA change pour votre équipe.</h2>
-    <p class="p">Tu paies seulement quand tu en as besoin, en Mobile Money. Disponible en 2027.</p>
-    <p class="e">Un mois pilote, un rapport chiffré, et vous décidez.</p>
-    <div class="actions p"><a class="bt blanc" href="preinscription.html">Se préinscrire</a><a class="bt contour" href="pass.html#pass">Voir les pass</a></div>
-    <div class="actions e"><a class="bt blanc" href="preinscription.html">Demander un pilote</a><a class="bt contour" href="entreprise.html">Voir le Forfait Équipe</a></div>
+    <h2 id="titre-final">Pas d'abonnement. Pas de carte bancaire.</h2>
+    <p>Tu paies seulement quand tu en as besoin, en Mobile Money. Disponible en 2027.</p>
+    <div class="actions"><a class="bt blanc" href="preinscription.html">Se préinscrire</a><a class="bt contour" href="pass.html#pass">Voir les pass</a></div>
   </div>
 </section>
 
@@ -193,13 +149,12 @@
   <div class="wrap">
     <div class="haut">
       <div class="marque">
-        <a class="logo" href="#haut" aria-label="GPUteam5, accueil"><img src="gputeam5-blanc.png" alt="GPUteam5" width="228" height="30" style="height:26px"></a>
+        <a class="logo" href="index.html" aria-label="GPUteam5, accueil"><img src="gputeam5-blanc.png" alt="GPUteam5" width="228" height="30" style="height:26px"></a>
         <p style="margin-top:14px;max-width:24em">GPUteam5 (GT5), l'opérateur de l'IA. Les forfaits Internet, mais pour l'IA. KORA est notre propre modèle.</p>
       </div>
-      <div class="p"><h4>Offre</h4><ul><li><a href="fonctionnement.html">Fonctionnement</a></li><li><a href="pass.html">Modèles</a></li><li><a href="pass.html#pass">Pass</a></li><li><a href="fonctionnement.html#avantages">Avantages</a></li></ul></div>
-      <div class="e"><h4>Entreprises</h4><ul><li><a href="entreprise.html">Forfait Équipe</a></li><li><a href="entreprise.html#prise-en-main">Prise en main</a></li><li><a href="entreprise.html#rapport">Rapport mensuel</a></li><li><a href="entreprise.html#pilote">Pilote</a></li></ul></div>
+      <div><h4>Offre</h4><ul><li><a href="fonctionnement.html">Fonctionnement</a></li><li><a href="pass.html">Modèles</a></li><li><a href="pass.html#pass">Pass</a></li><li><a href="fonctionnement.html#avantages">Avantages</a></li></ul></div>
       <div><h4>KORA</h4><ul><li><a href="kora.html">Notre modèle</a></li><li><a href="https://kora-0-01.vercel.app">Essayer KORA</a></li><li><a href="https://github.com/123Asoumi/kora-financial-model">Code source</a></li></ul></div>
-      <div><h4>Plus</h4><ul><li><a href="#video">Vidéo</a></li><li><a href="faq.html">Questions</a></li><li class="p"><a href="preinscription.html">Se préinscrire</a></li><li class="e"><a href="preinscription.html">Demander un pilote</a></li>
+      <div><h4>Plus</h4><ul><li><a href="#video">Vidéo</a></li><li><a href="faq.html">Questions</a></li><li><a href="preinscription.html">Se préinscrire</a></li>
         <!-- À COMPLÉTER : adresse de contact -->
       </ul></div>
     </div>

@@ -1,38 +1,10 @@
   const entete = document.getElementById('entete');
-  const racine = document.documentElement;
-
-  // Bascule Particulier / Entreprise : change le contenu de toute la page.
-  // Sur une page faite pour un seul public, l'autre choix mène à la page équivalente.
-  const boutonsPublic = document.querySelectorAll('.bascule [data-public]');
-  const pagePublic = document.body.dataset.pagePublic, equivalent = document.body.dataset.equivalent;
-  function choisirPublic(p) {
-    racine.dataset.public = p;
-    boutonsPublic.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.public === p)));
-    try { localStorage.setItem('kora-public', p); } catch (e) {}
-  }
-  boutonsPublic.forEach(b => b.addEventListener('click', () => {
-    choisirPublic(b.dataset.public);
-    if (pagePublic && equivalent && b.dataset.public !== pagePublic) location.href = equivalent;
-  }));
-  if (pagePublic) choisirPublic(pagePublic);
-  else try { const p = localStorage.getItem('kora-public'); choisirPublic(p === 'entreprise' ? 'entreprise' : 'particulier'); } catch (e) {}
-
-  // Menu déroulant « Pour qui »
-  const deroule = document.getElementById('deroule');
-  const btDeroule = deroule.querySelector('button');
-  const burger = document.getElementById('burger');
-  function fermerMenu() { deroule.removeAttribute('data-ouvert'); btDeroule.setAttribute('aria-expanded', 'false'); }
-  function fermerBurger() { entete.removeAttribute('data-menu'); burger.setAttribute('aria-expanded', 'false'); }
-  btDeroule.addEventListener('click', e => {
-    e.stopPropagation();
-    const ouvert = deroule.toggleAttribute('data-ouvert');
-    btDeroule.setAttribute('aria-expanded', String(ouvert));
-  });
-  document.addEventListener('click', e => { fermerMenu(); if (!e.target.closest('#menu-principal')) fermerBurger(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { fermerMenu(); fermerBurger(); } });
-  deroule.querySelectorAll('[data-aller]').forEach(a => a.addEventListener('click', () => { choisirPublic(a.dataset.aller); fermerMenu(); }));
 
   // Menu sur téléphone
+  const burger = document.getElementById('burger');
+  function fermerBurger() { entete.removeAttribute('data-menu'); burger.setAttribute('aria-expanded', 'false'); }
+  document.addEventListener('click', e => { if (!e.target.closest('#menu-principal')) fermerBurger(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerBurger(); });
   burger.addEventListener('click', e => {
     e.stopPropagation();
     const ouvert = entete.toggleAttribute('data-menu');
