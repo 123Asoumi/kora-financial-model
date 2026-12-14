@@ -100,7 +100,7 @@
   header .droite { display: none; }
 
   /* ---------- 2. Accueil ---------- */
-  .hero { padding: 112px 0 64px; background: var(--fond-accueil); position: relative; overflow: hidden; }
+  .hero { padding: 112px 0 64px; background: linear-gradient(180deg, rgba(10,10,10,.72) 0%, rgba(10,10,10,.62) 45%, #0A0A0A 100%), radial-gradient(70% 60% at 75% 0%, rgba(0,210,69,.14), transparent 70%), url("accueil.jpg") center / cover no-repeat, #0A0A0A; position: relative; overflow: hidden; }
   .hero .wrap { display: grid; gap: 40px; align-items: center; }
   .hero-texte { display: grid; gap: 20px; justify-items: start; max-width: 860px; }
   .hero h1 em { font-style: normal; color: var(--accent); }
