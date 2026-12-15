@@ -387,6 +387,9 @@
   .fiche-prix .ailleurs b { color: var(--gris); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.35); }
   .fiche-prix .chez-nous { border-color: rgba(0,210,69,.5); background: var(--accent-pale); }
   .fiche-prix .chez-nous b { color: var(--accent); }
+  .fiche-prix .api { grid-column: 1 / -1; border-style: dashed; }
+  .fiche-prix .api b { font-size: 18px; color: var(--gris); }
+  .fiche-prix .api[hidden] { display: none; }
   .fiche-modele .bt { justify-self: start; }
   .hero-texte { transition: opacity .35s; }
   @media (max-width: 420px) { .fiche-prix { grid-template-columns: 1fr; } }

@@ -80,21 +80,24 @@
     if (!roue) return;
     const cartes = [...roue.querySelectorAll('.carte-ia')];
     const n = cartes.length;
-    // Fiches des modèles. Prix officiel : abonnement de 20 $ par mois (≈ 12 090 F, environ 13 000 à 14 000 F avec les taxes), payable par carte bancaire.
-    const OFFICIEL = ['20 $ / mois', "Soit environ 12 090 F, plus les taxes : compte environ 13 000 à 14 000 F par mois, en abonnement, avec une carte bancaire internationale."];
+    // Fiches des modèles. Prix publics relevés en décembre 2026, convertis à 1 $ ≈ 604,3 F.
+    // Taxes subies depuis le Bénin : TVA de 18 % + environ 3 % de frais de carte bancaire internationale, soit environ +21 %.
+    const TAXES = "TVA de 18\u00a0% et frais de carte bancaire internationale compris.";
+    const API_STD = ['4 $ / 20 $', "Par million de jetons, en lecture / en écriture : environ 2 900 F / 14 600 F avec les taxes. Facturé à l'usage, avec une carte bancaire et des compétences techniques."];
+    const API_PREMIUM = ['8 $ / 40 $', "Par million de jetons, en lecture / en écriture : environ 5 800 F / 29 200 F avec les taxes. Facturé à l'usage, avec une carte bancaire et des compétences techniques."];
     const FICHES = {
       opus: { nom: 'Claude Opus 5.5', logo: 'logos/claude.svg', badge: 'Pass Pro',
         desc: "Le modèle polyvalent de tous les jours : exposés, cours, mails, CV, analyse de documents et code. Des réponses soignées et fiables pour l'essentiel de tes besoins.",
-        officiel: OFFICIEL, gt5: ['Dès 100 F', "3 messages pendant 24 h, en Mobile Money. Le même modèle, par son service officiel."] },
+        officiel: ['20 $ / mois', "Abonnement Claude Pro : environ 14 600 F par mois. " + TAXES], api: API_STD, gt5: ['Dès 100 F', "3 messages pendant 24 h, en Mobile Money. Le même modèle, par son service officiel."] },
       gemini: { nom: 'Gemini 4 Argon', logo: 'logos/gemini.svg', badge: 'Pass Pro',
         desc: "Rapide et efficace pour les questions du quotidien : recherches, résumés, traductions, idées. C'est le modèle qui te donne le plus de messages par pass.",
-        officiel: OFFICIEL, gt5: ['Dès 100 F', "5 messages pendant 24 h, en Mobile Money. Le même modèle, par son service officiel."] },
+        officiel: ['19,99 $ / mois', "Abonnement Google AI Pro : environ 14 600 F par mois. " + TAXES], api: API_STD, gt5: ['Dès 100 F', "5 messages pendant 24 h, en Mobile Money. Le même modèle, par son service officiel."] },
       fable: { nom: 'Claude Fable 5.2', logo: 'logos/claude.svg', badge: 'Pass Premium',
         desc: "Pour les demandes exigeantes : gros travaux, raisonnements longs, mémoires, code complexe. Le modèle à choisir quand la qualité compte plus que le volume.",
-        officiel: OFFICIEL, gt5: ['Dès 100 F', "2 messages pendant 24 h, en Mobile Money. Le même modèle, par son service officiel."] },
+        officiel: ['100 $ / mois', "Abonnement Claude Max, le premier qui l'inclut : environ 73 100 F par mois. " + TAXES], api: API_PREMIUM, gt5: ['Dès 100 F', "2 messages pendant 24 h, en Mobile Money. Le même modèle, par son service officiel."] },
       gpt: { nom: 'GPT-6.3 Astra', logo: 'logos/openai.svg', badge: 'Pass Premium',
         desc: "Un des modèles les plus avancés, pour les analyses poussées, la rédaction longue et le code. Pour les travaux où tu veux le meilleur résultat possible.",
-        officiel: OFFICIEL, gt5: ['Dès 100 F', "2 messages pendant 24 h, en Mobile Money. Le même modèle, par son service officiel."] },
+        officiel: ['20 $ / mois', "Abonnement ChatGPT Plus : environ 14 600 F par mois. " + TAXES], api: API_PREMIUM, gt5: ['Dès 100 F', "2 messages pendant 24 h, en Mobile Money. Le même modèle, par son service officiel."] },
       kora: { nom: 'KORA.lite', logo: 'logos/kora.webp', badge: 'Gratuit',
         desc: "Notre propre modèle, 3e au GPU Challenge Epitech Bénin. Il repère les arnaques Mobile Money dans un SMS, un message WhatsApp ou une capture, et sert de débit réduit gratuit quand ton pass est fini.",
         officiel: ['—', "Il n'existe nulle part ailleurs : c'est le modèle de GT5."], gt5: ['0 F', "Inclus gratuitement, en usage raisonnable."] }
@@ -108,6 +111,9 @@
       fiche.querySelector('.fiche-desc').textContent = d.desc;
       fiche.querySelector('.ailleurs b').textContent = d.officiel[0];
       fiche.querySelector('.ailleurs small').textContent = d.officiel[1];
+      const api = fiche.querySelector('.api');
+      api.hidden = !d.api;
+      if (d.api) { api.querySelector('b').textContent = d.api[0]; api.querySelector('small').textContent = d.api[1]; }
       fiche.querySelector('.chez-nous b').textContent = d.gt5[0];
       fiche.querySelector('.chez-nous small').textContent = d.gt5[1];
       fiche.hidden = false; fiche.style.animation = 'none'; fiche.offsetHeight; fiche.style.animation = '';
