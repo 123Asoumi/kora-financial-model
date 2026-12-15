@@ -99,8 +99,9 @@
         desc: "Un des modèles les plus avancés, pour les analyses poussées, la rédaction longue et le code. Pour les travaux où tu veux le meilleur résultat possible.",
         officiel: ['20 $ / mois', "Abonnement ChatGPT Plus : environ 14 600 F par mois. " + TAXES], api: API_PREMIUM, gt5: ['Dès 100 F', "2 messages pendant 24 h, en Mobile Money. Le même modèle, par son service officiel."] },
       kora: { nom: 'KORA.lite', logo: 'logos/kora.webp', badge: 'Gratuit',
-        desc: "Notre propre modèle, 3e au GPU Challenge Epitech Bénin. Il repère les arnaques Mobile Money dans un SMS, un message WhatsApp ou une capture, et sert de débit réduit gratuit quand ton pass est fini.",
-        officiel: ['—', "Il n'existe nulle part ailleurs : c'est le modèle de GT5."], gt5: ['0 F', "Inclus gratuitement, en usage raisonnable."] }
+        desc: "Notre propre modèle anti-arnaque, 3e au GPU Challenge Epitech Bénin. Il lit un SMS, un message WhatsApp ou une capture d'écran et te dit si c'est une arnaque ; sur Android, il écoute même un appel en haut-parleur. Il explique pourquoi c'est suspect et quoi faire, en français, et lit sa réponse à voix haute en fon. Il sert à vérifier avant d'envoyer ton argent, pas après : faux prêt, faux gain, faux agent, faux code de retrait.",
+        officiel: ['—', "Il n'existe nulle part ailleurs : c'est le modèle de GT5."],
+        gt5: ['0 F', "Gratuit : pas de pass, pas d'abonnement, pas de carte bancaire, en usage raisonnable. Et quand ton pass est fini, il prend le relais en débit réduit, gratuitement."] }
     };
     const fiche = document.getElementById('fiche-modele'), hero = roue.closest('.hero');
     function montrerFiche(cle) {
@@ -114,6 +115,9 @@
       const api = fiche.querySelector('.api');
       api.hidden = !d.api;
       if (d.api) { api.querySelector('b').textContent = d.api[0]; api.querySelector('small').textContent = d.api[1]; }
+      const bt = fiche.querySelector('.bt');
+      bt.href = cle === 'kora' ? 'https://kora-0-01.vercel.app' : 'pass.html#pass';
+      bt.textContent = cle === 'kora' ? 'Essayer KORA' : 'Voir les pass';
       fiche.querySelector('.chez-nous b').textContent = d.gt5[0];
       fiche.querySelector('.chez-nous small').textContent = d.gt5[1];
       fiche.hidden = false; fiche.style.animation = 'none'; fiche.offsetHeight; fiche.style.animation = '';
