@@ -80,8 +80,8 @@
     if (!roue) return;
     const cartes = [...roue.querySelectorAll('.carte-ia')];
     const n = cartes.length;
-    // Fiches des modèles. Prix officiel : abonnement de 20 $ par mois (≈ 12 090 F), payable par carte bancaire.
-    const OFFICIEL = ['20 $ / mois', "Environ 12 090 F par mois, en abonnement, avec une carte bancaire internationale."];
+    // Fiches des modèles. Prix officiel : abonnement de 20 $ par mois (≈ 12 090 F, environ 13 000 à 14 000 F avec les taxes), payable par carte bancaire.
+    const OFFICIEL = ['20 $ / mois', "Soit environ 12 090 F, plus les taxes : compte environ 13 000 à 14 000 F par mois, en abonnement, avec une carte bancaire internationale."];
     const FICHES = {
       opus: { nom: 'Claude Opus 5.5', logo: 'logos/claude.svg', badge: 'Pass Pro',
         desc: "Le modèle polyvalent de tous les jours : exposés, cours, mails, CV, analyse de documents et code. Des réponses soignées et fiables pour l'essentiel de tes besoins.",
