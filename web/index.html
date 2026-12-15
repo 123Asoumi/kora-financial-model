@@ -637,7 +637,7 @@
       <button type="button" class="icone-btn plus" id="joindre" aria-label="Montrer quelque chose à KORA : capture, appel ou message" title="Capture, appel ou message" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-bulle">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
-      <button type="button" class="modele-puce" id="modele-puce" title="Le modèle d'IA de KORA">KORA-lite</button>
+      <button type="button" class="modele-puce" id="modele-puce" title="Choisir le modèle d'IA de KORA" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-modeles"><span id="modele-nom">KORA-lite</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <input type="file" id="fichier" accept="image/*" class="sr" tabindex="-1">
       <label class="sr" for="saisie">Message à vérifier</label>
       <textarea id="saisie" rows="1" placeholder="Écris à KORA…" enterkeyhint="send"></textarea>
@@ -647,6 +647,7 @@
       <button type="submit" class="envoyer" id="envoyer" aria-label="Envoyer" disabled>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
       </button>
+      <div class="menu-modeles" id="menu-modeles" role="menu" aria-label="Choisir le modèle de KORA" hidden></div>
     </form>
     <p class="mention">KORA peut se tromper. En cas de doute, appelle le service client officiel de ton opérateur.</p>
   </footer>

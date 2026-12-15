@@ -397,12 +397,14 @@ function estQuestion(fr) {
     return t.length <= 220 && !RESSEMBLE_SMS.test(t)
 }
 let assistantEnPanne = 0
-const assistantEnLigne = () => ASSISTANT_EN_LIGNE && serviceDispo()
+const assistantDispo = () => ASSISTANT_EN_LIGNE && serviceDispo()
+// l'assistant libre ne répond que si on l'a choisi dans la barre de saisie (puce du modèle)
+const assistantEnLigne = () => assistantDispo() && reglages.modele === "assistant"
 async function converser(fr) {
     // KORA-lite n'est pas un modèle conversationnel : il répond aux questions d'aide qu'une fiche
     // écrite à la main couvre (reponses.js), et pour tout le reste il montre comment l'utiliser.
     const ficheSure = chercherFiche(fr)
-    if (!ficheSure.sure) return pasConversationnel()
+    if (!ficheSure.sure && !assistantEnLigne()) return pasConversationnel()
     const corps = msgKora()
     const tape = reflechir(corps)
     piloter({ emotion: "surpris", bulle: "Je réfléchis…" })
@@ -1173,8 +1175,6 @@ async function lireImage(fichier, etiquette = "Capture d'écran") {
     }
 }
 $("joindre").addEventListener("click", () => basculerMenu())
-$("modele-puce").addEventListener("click", () =>
-    toast("KORA-lite : le modèle d'IA de KORA. Il vérifie tes messages sur ton téléphone, même sans internet."))
 $("fichier").addEventListener("change", (e) => { lireImage(e.target.files[0]); e.target.value = "" })
 document.addEventListener("paste", (e) => {
     const img = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"))
@@ -1609,7 +1609,7 @@ async function verdictAppel() {
 
 /* ================= menu, feuilles et paramètres (structure reprise de Dan) ================= */
 const CLE_REGLAGES = "kora-reglages"
-const REGLAGES_DEFAUT = { grand: false, calme: false, histo: true, voix: false, prenom: "" }
+const REGLAGES_DEFAUT = { grand: false, calme: false, histo: true, voix: false, prenom: "", modele: "lite" }
 const reglages = (() => { try { return { ...REGLAGES_DEFAUT, ...JSON.parse(memoire(CLE_REGLAGES) || "{}") } } catch (_) { return { ...REGLAGES_DEFAUT } } })()
 function sauverReglages() { memoire(CLE_REGLAGES, JSON.stringify(reglages)) }
 function appliquerReglages() {
@@ -1710,8 +1710,10 @@ async function chargerLeCerveau() {
     const s = stockageDuCerveau()
     if (!s || !s.info("actuel")) return
     cerveau = await chargerCerveau({ stockage: s, journal: (t) => console.warn("KORA :", t) }).catch(() => null)
+    majPuceModele()
 }
 async function renfortPour(texte) {
+    if (modeleActif() !== "renforce") return null // KORA-lite choisi : il analyse seul
     const p = await probasRenforcees(cerveau, texte)
     return p ? { probas: p, poids: cerveau.poids } : null
 }
@@ -1749,6 +1751,8 @@ $("r-cerveau").addEventListener("click", async (e) => {
     if (bouton.dataset.action === "retirer") {
         await retirerCerveau({ stockage: s })
         cerveau = null
+        if (reglages.modele === "renforce") { reglages.modele = "lite"; sauverReglages() }
+        majPuceModele()
         toast("Cerveau renforcé retiré : KORA-lite analyse seul")
         return remplirCerveau()
     }
@@ -1756,11 +1760,103 @@ $("r-cerveau").addEventListener("click", async (e) => {
     const etat = await installerCerveau({ adresse: CERVEAU_FORT_EN_LIGNE, accord: true, stockage: s, categories: kora?.m.categories, seuils: kora?.m.seuils,
         progression: (fait, total) => { etatC.textContent = `Téléchargement… ${Math.round((100 * fait) / total)} % (${mo(fait)} sur ${mo(total)})` } })
     bouton.disabled = false
-    if (etat === "installe" || etat === "deja") { await chargerLeCerveau(); toast(cerveau ? "Cerveau renforcé prêt" : "Le cerveau renforcé n'a pas démarré : KORA-lite continue seul") }
-    else if (etat === "pas-wifi") toast("Connecte-toi au Wi-Fi pour le télécharger")
+    if (etat === "installe" || etat === "deja") {
+        await chargerLeCerveau()
+        if (cerveau) { reglages.modele = "renforce"; sauverReglages(); majPuceModele() }
+        toast(cerveau ? "Cerveau renforcé prêt" : "Le cerveau renforcé n'a pas démarré : KORA-lite continue seul")
+    } else if (etat === "pas-wifi") toast("Connecte-toi au Wi-Fi pour le télécharger")
     else { console.warn("KORA : cerveau renforcé", etat); toast("Le téléchargement n'a pas abouti : KORA-lite continue seul") }
     remplirCerveau()
 })
+
+// ---------------------------------------------------------------------------
+// Le choix du modèle, dans la barre de saisie (puce « KORA-lite ») : KORA-lite est toujours là ;
+// les autres modèles s'affichent avec leur état (prêt, à télécharger, en ligne seulement, bientôt).
+// Un modèle choisi mais indisponible (hors connexion, retiré) laisse KORA-lite répondre seul.
+// ---------------------------------------------------------------------------
+const MODELES = [
+    { id: "lite", nom: "KORA-lite", desc: "Rapide, dans ton téléphone, même sans internet" },
+    { id: "renforce", nom: "KORA renforcé", desc: "Plus précis sur les arnaques (AfroXLMR distillé), dans le téléphone" },
+    { id: "assistant", nom: "KORA assistant", desc: "Répond aussi à tes questions libres (Qwen3-4B, en ligne)" },
+]
+function etatModele(id) {
+    if (id === "lite") return { dispo: true }
+    if (id === "renforce") {
+        if (cerveau) return { dispo: true }
+        if (CERVEAU_FORT_EN_LIGNE && stockageDuCerveau()) return { dispo: false, action: "installer", note: "À télécharger" }
+        return { dispo: false, note: "Bientôt" }
+    }
+    if (id === "assistant") {
+        if (assistantDispo()) return { dispo: true }
+        if (ASSISTANT_EN_LIGNE) return { dispo: false, note: "Avec internet" }
+        return { dispo: false, note: "Bientôt" }
+    }
+    return { dispo: false }
+}
+const modeleActif = () => (etatModele(reglages.modele).dispo ? reglages.modele : "lite")
+function majPuceModele() {
+    const m = MODELES.find((x) => x.id === modeleActif()) || MODELES[0]
+    $("modele-nom").textContent = m.nom
+    $("modele-puce").title = `Modèle : ${m.nom}. Toucher pour en choisir un autre.`
+}
+function remplirMenuModeles() {
+    const menu = $("menu-modeles")
+    menu.replaceChildren()
+    const actif = modeleActif()
+    for (const m of MODELES) {
+        const e = etatModele(m.id)
+        const b = el("button", "modele-choix")
+        b.type = "button"
+        b.setAttribute("role", "menuitemradio")
+        b.setAttribute("aria-checked", String(m.id === actif))
+        b.dataset.modele = m.id
+        if (!e.dispo && !e.action) b.setAttribute("aria-disabled", "true")
+        b.innerHTML = `<span><b>${echapper(m.nom)}</b><small>${echapper(m.desc)}</small></span>${e.note ? `<em>${echapper(e.note)}</em>` : ""}<i aria-hidden="true">✓</i>`
+        menu.append(b)
+    }
+}
+function ouvrirMenuModeles() {
+    remplirMenuModeles()
+    $("menu-modeles").hidden = false
+    $("modele-puce").setAttribute("aria-expanded", "true")
+    $("menu-modeles").querySelector('[aria-checked="true"]')?.focus()
+}
+function fermerMenuModeles(rendreFocus = false) {
+    if ($("menu-modeles").hidden) return
+    $("menu-modeles").hidden = true
+    $("modele-puce").setAttribute("aria-expanded", "false")
+    if (rendreFocus) $("modele-puce").focus()
+}
+$("modele-puce").addEventListener("click", () => ($("menu-modeles").hidden ? ouvrirMenuModeles() : fermerMenuModeles()))
+$("menu-modeles").addEventListener("click", (ev) => {
+    const b = ev.target.closest(".modele-choix")
+    if (!b) return
+    const id = b.dataset.modele, e = etatModele(id), m = MODELES.find((x) => x.id === id)
+    if (e.action === "installer") { fermerMenuModeles(); ALLER.reglages(); return toast("Télécharge le cerveau renforcé ici, en Wi-Fi") }
+    if (!e.dispo) {
+        return toast(e.note === "Avec internet" ? `${m.nom} a besoin d'internet. KORA-lite continue sans.` : `${m.nom} arrive bientôt. KORA-lite fonctionne normalement.`)
+    }
+    reglages.modele = id
+    sauverReglages()
+    majPuceModele()
+    fermerMenuModeles(true)
+    toast(`${m.nom} : ${m.desc.charAt(0).toLowerCase()}${m.desc.slice(1)}`)
+})
+$("menu-modeles").addEventListener("keydown", (ev) => {
+    const choix = [...$("menu-modeles").querySelectorAll(".modele-choix")]
+    const i = choix.indexOf(document.activeElement)
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault()
+        choix[(i + (ev.key === "ArrowDown" ? 1 : choix.length - 1)) % choix.length]?.focus()
+    } else if (ev.key === "Escape") { ev.stopPropagation(); fermerMenuModeles(true) }
+    else if (ev.key === "Tab") fermerMenuModeles()
+})
+document.addEventListener("pointerdown", (ev) => {
+    if (!ev.target.closest("#menu-modeles, #modele-puce")) fermerMenuModeles()
+})
+addEventListener("online", majPuceModele)
+addEventListener("offline", majPuceModele)
+majPuceModele()
 
 function remplirReglages() {
     remplirCerveau()
