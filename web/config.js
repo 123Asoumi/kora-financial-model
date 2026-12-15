@@ -20,3 +20,11 @@ export const CERVEAU_FORT_EN_LIGNE = ""
 // Ils répondent aux questions ; le verdict « arnaque ou pas » reste celui de KORA-lite, sur le téléphone.
 // false = cachés du menu.
 export const MODELES_EXTERNES_EN_LIGNE = true
+// FORFAITS IA (GT5) : le paiement des pass passe par Chariow (page de paiement hébergée, Mobile Money).
+// GT5_PAIEMENT_DEMO = true : MAQUETTE. Aucun argent n'est débité ; « Payer » simule la validation par code PIN
+// et le pass est gardé dans le téléphone (web/forfaits.js). À mettre à false seulement quand la base
+// Supabase et la notification de paiement Chariow (vérifiée par sa signature) seront branchées.
+export const GT5_PAIEMENT_DEMO = true
+// CHARIOW_LIENS : la page de paiement Chariow de chaque pass, par famille et par prix,
+// par exemple { "pro-500": "https://…", "premium-500": "https://…" }. Vide = pas encore créés sur Chariow.
+export const CHARIOW_LIENS = {}

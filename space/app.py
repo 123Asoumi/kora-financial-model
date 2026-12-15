@@ -19,11 +19,12 @@ Deux routes, utilisées par l'application KORA (https://kora-0-01.vercel.app) :
 - /discuter (question, contexte, historique) : l'assistant de KORA répond aux questions de
     l'utilisateur (Qwen3-4B-Instruct, Apache 2.0). Le verdict « arnaque ou pas » vient toujours
     du modèle KORA-lite, sur le téléphone : l'assistant l'explique, il ne le remplace pas.
-- /discuter_modele (modele, question, contexte, historique) : l'offre GT5 (« l'opérateur de l'IA ») :
+- /discuter_modele (modele, question, contexte, historique, longue) : l'offre GT5 (« l'opérateur de l'IA ») :
     un assistant général (cours, exposés, mails, code) avec le grand modèle choisi dans la barre de saisie : Claude Fable 5.2 et Claude Opus 5.5
     (Anthropic), Gemini 4 Argon (Google), GPT-6.3 Astra (OpenAI). Les clés restent sur le serveur,
     dans les secrets du Space : ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY. Un modèle sans clé,
-    ou en panne, renvoie "" : l'application répond alors avec ses fiches, sans jamais d'erreur.
+    ou en panne, renvoie "" : l'application le dit simplement. Fermé tant que GT5_ACTIF=1 n'est pas réglé.
+- /resumer (historique) : résume une conversation de 20 messages (règle 2 de la grille des pass).
 """
 import json
 import os
@@ -223,25 +224,44 @@ def discuter(question, contexte="", historique="[]"):
     return _generer_reponse(messages)
 
 
-# ---------------------------------------------------------------- grands modèles en ligne (au choix)
+# ---------------------------------------------------------------- forfaits IA de GT5 (grands modèles au choix)
 # Identifiants exacts des API (vérifiés le 15/12/2026). Aucun GPU : de simples appels réseau.
-# Offre GT5 : Pass Pro = Claude Opus 5.5, Gemini 4 Argon ; Pass Premium = Claude Fable 5.2, GPT-6.3 Astra.
-# Ce sont des assistants généraux (exposés, cours, mails, code), pas seulement anti-arnaque.
+# Offre GT5 : Pass Pro = Claude Opus 5.5, Gemini 4 Argon ; Pass Premium = Claude Fable 5.2, GPT-6.3 Astra ;
+# débit réduit gratuit = Claude Haiku 5.5. Ce sont des assistants généraux (cours, exposés, mails, code).
+#
+# Les quatre règles de la grille (« Vérification des pass Pro et Premium », 14/12/2026), qui donnent
+# 37 à 45 % de marge après Chariow :
+#   1. réponse plafonnée, réflexion comprise : 800 jetons sur Opus 5.5, 500 sur les autres ;
+#      une « réponse longue » double le plafond (et compte pour 2 messages dans l'appli) ;
+#   2. 20 messages au plus par conversation : l'appli fait résumer l'échange (/resumer) et repart du résumé ;
+#   3. cache des consignes et de l'historique ;
+#   4. réflexion au minimum (effort « low ») sur les modèles Claude, dont la réflexion ne se coupe pas.
+#
+# SÉCURITÉ : tant que les pass sont une maquette dans le téléphone, le serveur ne peut pas vérifier qu'un
+# pass a été payé. Ces routes ne répondent donc que si GT5_ACTIF=1 est réglé dans les variables du Space
+# (sinon n'importe qui pourrait dépenser les clés d'API). À la connexion Supabase, chaque demande sera
+# vérifiée et décomptée ici, côté serveur.
 MODELES_EXTERNES = {
-    "claude-fable-5-2": "anthropic",
     "claude-opus-5-5": "anthropic",
     "gemini-4-argon": "google",
+    "claude-fable-5-2": "anthropic",
     "gpt-6.3-astra": "openai",
+    "claude-haiku-5-5": "anthropic",  # débit réduit
 }
-# longueur d'une réponse annoncée sur le site GT5 (page Pass) : environ 400 mots sur Opus 5.5, 250 sur les autres
-MOTS = {"claude-opus-5-5": 400, "claude-fable-5-2": 250, "gemini-4-argon": 250, "gpt-6.3-astra": 250}
+PLAFOND_JETONS = {"claude-opus-5-5": 800, "gemini-4-argon": 500, "claude-fable-5-2": 500, "gpt-6.3-astra": 500,
+                  "claude-haiku-5-5": 500}
+# environ 1 mot visible pour 2 jetons (la réflexion prend le reste) : 400 mots sur Opus 5.5, 250 sur les autres
+MOTS = {m: j // 2 for m, j in PLAFOND_JETONS.items()}
+GT5_ACTIF = os.environ.get("GT5_ACTIF", "0") == "1"
 CONSIGNES_GT5 = """Tu es un assistant d'intelligence artificielle proposé par GT5 (GPUteam5), « l'opérateur de l'IA »,
 dans l'application KORA, au Bénin. Tu aides pour tout : cours, exposés, mails, code, questions de la vie de tous les jours.
 - Réponds dans la langue de la personne (en général le français), avec des mots simples et clairs.
-- Fais une réponse d'environ {mots} mots au plus, sauf si on te demande moins.
+- Ta réponse est limitée : environ {mots} mots au plus. Va à l'essentiel et termine toujours tes phrases.
 - Si la question touche à l'argent mobile ou à un message suspect : ne demande jamais de code secret ni de code PIN,
   rappelle qu'aucun agent n'en demande, et conseille d'appeler le service client officiel de l'opérateur.
 - N'invente aucun numéro de téléphone ni aucun lien."""
+CONSIGNES_RESUME = """Résume cette conversation entre une personne et un assistant, en français, en 150 mots au plus :
+le sujet, ce qui a été demandé, les réponses importantes et ce qui reste à faire. Pas de phrase d'introduction."""
 CLES = {"anthropic": "ANTHROPIC_API_KEY", "google": "GEMINI_API_KEY", "openai": "OPENAI_API_KEY"}
 _clients = {}
 
@@ -265,66 +285,96 @@ def _client(fournisseur):
     return c
 
 
-def _repondre_anthropic(client, modele, systeme, messages):
-    # Réponses courtes pour un téléphone : effort bas. Si le modèle refuse, l'API relance la même
-    # demande sur un modèle de secours (fallbacks "default").
+def _repondre_anthropic(client, modele, systeme, messages, plafond):
+    options = {}
+    if modele != "claude-haiku-5-5":
+        # si le modèle refuse, l'API relance la même demande sur un modèle de secours (fallbacks "default")
+        options = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
     reponse = client.beta.messages.create(
         model=modele,
-        max_tokens=2000,
+        max_tokens=plafond,                    # règle 1 : réflexion comprise
         system=systeme,
         messages=messages,
-        output_config={"effort": "low"},
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
+        output_config={"effort": "low"},       # règle 4
+        cache_control={"type": "ephemeral"},   # règle 3 : consignes et historique relus au prix du cache
+        **options,
     )
     if reponse.stop_reason == "refusal":
         return ""
-    return "".join(b.text for b in reponse.content if b.type == "text").strip()
+    texte = "".join(b.text for b in reponse.content if b.type == "text").strip()
+    if reponse.stop_reason == "max_tokens" and texte:
+        texte += " […]"  # coupée par le plafond : on le montre au lieu de le cacher
+    return texte
 
 
-def _repondre_google(client, modele, systeme, messages):
+def _repondre_google(client, modele, systeme, messages, plafond):
+    # règle 3 : Gemini met en cache tout seul les débuts de demande qui se répètent (cache implicite)
     from google.genai import types
     contenus = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part(text=m["content"])])
                 for m in messages]
     reponse = client.models.generate_content(
-        model=modele, contents=contenus, config=types.GenerateContentConfig(system_instruction=systeme))
+        model=modele, contents=contenus,
+        config=types.GenerateContentConfig(system_instruction=systeme, max_output_tokens=plafond))
     return (reponse.text or "").strip()
 
 
-def _repondre_openai(client, modele, systeme, messages):
-    reponse = client.responses.create(model=modele, instructions=systeme, input=messages)
+def _repondre_openai(client, modele, systeme, messages, plafond):
+    # règle 3 : OpenAI met en cache tout seul les débuts de demande qui se répètent
+    reponse = client.responses.create(model=modele, instructions=systeme, input=messages, max_output_tokens=plafond)
     return (reponse.output_text or "").strip()
 
 
-def discuter_modele(modele, question, contexte="", historique="[]"):
-    """Comme /discuter, mais avec le grand modèle choisi. "" si le modèle n'est pas branché ou échoue."""
+REPONDRE = {"anthropic": _repondre_anthropic, "google": _repondre_google, "openai": _repondre_openai}
+
+
+def _historique(historique, longueur=800):
+    try:
+        passe = json.loads(historique or "[]")
+    except (TypeError, ValueError):
+        passe = []
+    passe = [{"role": m["role"], "content": str(m["content"])[:longueur]} for m in passe
+             if isinstance(m, dict) and m.get("role") in ("user", "assistant") and m.get("content")][-40:]
+    while passe and passe[0]["role"] != "user":  # l'historique doit commencer par la personne
+        passe.pop(0)
+    return passe
+
+
+def discuter_modele(modele, question, contexte="", historique="[]", longue=False):
+    """Une demande au grand modèle choisi. "" si l'offre est fermée, le modèle pas branché, ou en panne."""
     fournisseur = MODELES_EXTERNES.get(str(modele))
     question = _propre(question)
-    if not fournisseur or not question:
+    if not GT5_ACTIF or not fournisseur or not question:
         return ""
     client = _client(fournisseur)
     if client is None:
         print(f"KORA : {modele} demandé, mais {CLES[fournisseur]} n'est pas dans les secrets du Space")
         return ""
-    try:
-        passe = json.loads(historique or "[]")
-    except (TypeError, ValueError):
-        passe = []
-    passe = [{"role": m["role"], "content": str(m["content"])[:800]} for m in passe
-             if isinstance(m, dict) and m.get("role") in ("user", "assistant") and m.get("content")][-8:]
-    # l'historique doit commencer par l'utilisateur
-    while passe and passe[0]["role"] != "user":
-        passe.pop(0)
-    systeme = CONSIGNES_GT5.format(mots=MOTS[modele])
+    plafond = PLAFOND_JETONS[modele] * (2 if longue else 1)
+    systeme = CONSIGNES_GT5.format(mots=MOTS[modele] * (2 if longue else 1))
     if _propre(contexte):
         systeme += ("\n\nContexte : le modèle anti-arnaque KORA.lite a analysé ce message plus tôt dans la discussion. "
                     "Son verdict fait foi, ne le contredis pas :\n" + str(contexte)[:1500])
-    messages = [*passe, {"role": "user", "content": question[:4000]}]
-    repondre = {"anthropic": _repondre_anthropic, "google": _repondre_google, "openai": _repondre_openai}[fournisseur]
+    # règle 2 : l'appli repart d'un résumé au-delà de 20 messages ; on garde 40 tours au plus par sécurité
+    messages = [*_historique(historique, 2000), {"role": "user", "content": question[:4000]}]
     try:
-        return repondre(client, modele, systeme, messages)[:6000]
-    except Exception as e:  # panne, quota, clé refusée : l'application répond avec ses fiches
+        return REPONDRE[fournisseur](client, modele, systeme, messages, plafond)[:8000]
+    except Exception as e:  # panne, quota, clé refusée : l'appli le dit simplement
         print(f"KORA : {modele} a échoué : {type(e).__name__}: {str(e)[:200]}")
+        return ""
+
+
+def resumer(historique="[]"):
+    """Règle 2 : résume une conversation de 20 messages, avec le modèle léger (le moins cher). Non décompté."""
+    client = _client("anthropic")
+    passe = _historique(historique, 2000)
+    if not GT5_ACTIF or client is None or not passe:
+        return ""
+    texte = "\n".join(f"{'Personne' if m['role'] == 'user' else 'Assistant'} : {m['content']}" for m in passe)
+    try:
+        return _repondre_anthropic(client, "claude-haiku-5-5", CONSIGNES_RESUME,
+                                   [{"role": "user", "content": texte[:30000]}], 600)
+    except Exception as e:
+        print(f"KORA : résumé impossible : {type(e).__name__}: {str(e)[:200]}")
         return ""
 
 
@@ -366,7 +416,11 @@ with gr.Blocks(title="KORA — service fon et discussion") as demo:
         qm = gr.Textbox(label="Question", lines=2)
         cm = gr.Textbox(label="Contexte (verdict de KORA)", lines=3)
         hm = gr.Textbox(label="Historique (JSON)", value="[]")
+        lm = gr.Checkbox(label="Réponse longue (compte pour 2 messages)", value=False)
         rm = gr.Textbox(label="Réponse", lines=4)
-        gr.Button("Demander", variant="primary").click(discuter_modele, [mm, qm, cm, hm], rm, api_name="discuter_modele", concurrency_limit=4)
+        gr.Button("Demander", variant="primary").click(discuter_modele, [mm, qm, cm, hm, lm], rm, api_name="discuter_modele", concurrency_limit=4)
+        hr = gr.Textbox(label="Conversation à résumer (JSON)", value="[]")
+        rr = gr.Textbox(label="Résumé", lines=4)
+        gr.Button("Résumer").click(resumer, hr, rr, api_name="resumer", concurrency_limit=4)
 
 demo.queue(max_size=16).launch()

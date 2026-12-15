@@ -677,6 +677,7 @@
   <button type="button" class="nav-item" data-nav="discussion"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Discussion<small>Vérifier un message, poser une question</small></span></button>
   <button type="button" class="nav-item" data-nav="historique" id="historique-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>Mes vérifications<small>Gardées sur ce téléphone</small></span></button>
   <button type="button" class="nav-item" data-nav="arnaques"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17v.5"/></svg><span>Les arnaques courantes<small>Les reconnaître avant qu'il soit trop tard</small></span></button>
+  <button type="button" class="nav-item" data-nav="forfaits"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3a3 3 0 0 1 0-6V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/></svg><span>Forfaits IA<small>Mes pass, mon solde, acheter un pass</small></span></button>
   <p class="tiroir-rubrique">Préférences</p>
   <button type="button" class="nav-item" data-nav="reglages"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>Paramètres<small>Langue, taille du texte, historique</small></span></button>
   <button type="button" class="nav-item" data-nav="apropos" id="apropos-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.5"/></svg><span>À propos de KORA<small>Le projet, les chiffres, l'équipe</small></span></button>
@@ -695,6 +696,19 @@
     </div>
     <p>Les pièges numériques les plus fréquents au Bénin : faux agents, faux dépôts, faux gains, comptes « bloqués », faux emplois, argent qui double, faux proches, faux colis, chantage. Touche une carte pour voir KORA analyser un exemple.</p>
     <div class="catalogue" id="catalogue"></div>
+  </section>
+</div>
+
+<div class="voile" id="voile-forfaits" hidden>
+  <section class="feuille" role="dialog" aria-modal="true" aria-labelledby="forfaits-titre">
+    <div class="feuille-tete">
+      <h2 id="forfaits-titre">Forfaits IA</h2>
+      <button class="icone-btn" data-fermer type="button" aria-label="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <p class="aide">Les forfaits Internet, mais pour l'IA. Pas d'abonnement, pas de carte bancaire : tu paies en Mobile Money, seulement quand tu en as besoin.</p>
+    <p class="gt5-demo" id="gt5-demo" hidden>Démonstration : aucun paiement réel. Les pass sont gardés sur ce téléphone.</p>
+    <div class="gt5-solde" id="gt5-solde" aria-live="polite"></div>
+    <div class="gt5-achat" id="gt5-achat"></div>
   </section>
 </div>
 

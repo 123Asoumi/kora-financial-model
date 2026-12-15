@@ -446,4 +446,48 @@ body.s-chat .compo { padding-left: 12px; }
 }
 
 /* menu des modèles ouvert : la mascotte s'efface le temps du choix (elle passerait devant le menu) */
-body:has(#menu-modeles:not([hidden])) :is(.perso, .perso-bulle, .poignee) { opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+body:has(#menu-modeles:not([hidden]), #voile-forfaits:not([hidden])) :is(.perso, .perso-bulle, .poignee) { opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+
+/* ============================================================
+   Forfaits IA (GT5) : solde, parcours d'achat, confirmation
+   ============================================================ */
+.modele-option em { background: var(--brun-2); }
+.modele-option[role="menuitem"] i { display: none; }
+.gt5-demo { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: #FFF1DC; color: #7A4300; font-size: 13px; font-weight: 700; }
+.gt5-solde { display: grid; gap: 10px; margin: 14px 0; }
+.gt5-vide { margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--brun-2); font-size: 14px; }
+.gt5-pass { display: grid; gap: 6px; padding: 14px; border-radius: 18px; background: var(--titre); color: #fff8ea; }
+.gt5-pass span { font-size: 14px; }
+.gt5-pass small { opacity: .75; }
+.gt5-jauge { height: 8px; border-radius: 99px; background: rgba(255,255,255,.18); overflow: hidden; }
+.gt5-jauge i { display: block; height: 100%; border-radius: inherit; background: var(--bois); }
+.gt5-achat { display: grid; gap: 10px; }
+.gt5-achat h3 { margin: 0; font-size: 18px; color: var(--titre); }
+.gt5-etape { margin: 6px 0 0; font-size: 12px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; opacity: .6; }
+.gt5-sous { margin: 0; font-size: 13.5px; opacity: .8; }
+.gt5-onglets { display: flex; gap: 6px; flex-wrap: wrap; }
+.gt5-onglet { flex: 1; min-height: 44px; border: 0; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 800;
+  background: var(--brun-2); color: var(--titre); }
+.gt5-onglet:is([aria-selected="true"], [aria-pressed="true"]) { background: var(--bois); color: #fff; }
+.gt5-cats .gt5-onglet { flex: 1 1 0; min-height: 38px; font-size: 14px; }
+.gt5-liste { display: grid; gap: 8px; }
+.gt5-offre { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "prix desc cta" "prix duree cta"; align-items: center;
+  column-gap: 14px; row-gap: 2px; width: 100%; padding: 12px 14px; border: 0; border-radius: 18px; cursor: pointer; text-align: left;
+  font: inherit; background: #fff; color: var(--titre); box-shadow: inset 0 0 0 1.5px var(--brun-3); }
+.gt5-offre:hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--bois); }
+.gt5-offre b { grid-area: prix; font-size: 18px; white-space: nowrap; }
+.gt5-offre span { grid-area: desc; font-size: 14px; font-weight: 700; }
+.gt5-offre small { grid-area: duree; font-size: 12.5px; opacity: .7; }
+.gt5-offre em { grid-area: cta; font-style: normal; font-weight: 800; font-size: 13px; padding: 6px 12px; border-radius: 999px; background: var(--brun-2); color: var(--bois-fonce); }
+.gt5-choix { grid-template-columns: 1fr; grid-template-areas: none; min-height: 52px; font-weight: 800; }
+.gt5-choix:disabled { opacity: .5; cursor: not-allowed; }
+.gt5-recap { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; background: var(--brun-2); color: var(--titre); }
+.gt5-recap span { font-size: 14px; }
+.gt5-recap small { opacity: .7; }
+.gt5-payer { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 20px; border: 0; border-radius: 999px; cursor: pointer;
+  font: inherit; font-weight: 800; background: var(--bois); color: #fff; text-decoration: none; text-align: center; }
+.gt5-payer:disabled { opacity: .6; }
+.gt5-lien { justify-self: start; border: 0; background: none; padding: 8px 2px; font: inherit; font-weight: 700; color: var(--bois); cursor: pointer; }
+.gt5-sms { padding: 12px 14px; border-radius: 18px 18px 18px 4px; background: #E9F7EF; color: #0B3D22; }
+.gt5-sms small { font-weight: 800; }
+.gt5-sms p { margin: 4px 0 0; font-size: 14.5px; line-height: 1.4; }
