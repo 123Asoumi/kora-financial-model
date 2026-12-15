@@ -1,5 +1,5 @@
 import { BULLES_VERDICT, creerBulles } from "./bulles.js"
-import { SPACE_FON, ASSISTANT_EN_LIGNE, MODELE_EN_LIGNE, CERVEAU_FORT_EN_LIGNE, MODELES_EXTERNES_EN_LIGNE } from "./config.js"
+import { SPACE_FON, MODELE_EN_LIGNE, CERVEAU_FORT_EN_LIGNE, MODELES_EXTERNES_EN_LIGNE } from "./config.js"
 import { stockageCerveau, chargerCerveau, consulterCerveau, installerCerveau, retirerCerveau, probasRenforcees } from "./cerveau-fort.js"
 import { chargerModele, verifierMiseAJour, stockageNavigateur } from "./maj-modele.js"
 import { estAppli, estAndroid, estBureau, etatBulle, demarrerBulle, arreterBulle, ecouterAppli, chercherMiseAJour, etatMiseAJour, telechargerMiseAJour, installerMiseAJour, surInstallation, nettoyerMisesAJour, etatAppel } from "./natif.js"
@@ -400,10 +400,9 @@ function estQuestion(fr) {
     return t.length <= 220 && !RESSEMBLE_SMS.test(t)
 }
 let assistantEnPanne = 0
-const assistantDispo = () => ASSISTANT_EN_LIGNE && serviceDispo()
-// l'assistant libre ne répond que si on l'a choisi dans la barre de saisie (puce du modèle) :
-// KORA assistant (Qwen3-4B) ou un grand modèle (Claude, Gemini, GPT)
-const assistantEnLigne = () => (assistantDispo() && reglages.modele === "assistant") || !!modeleExterne()
+// une question libre part en ligne seulement si un grand modèle (Claude, Gemini, GPT) est choisi
+// dans la barre de saisie ; sinon KORA-lite répond avec ses fiches
+const assistantEnLigne = () => !!modeleExterne()
 async function converser(fr) {
     // KORA-lite n'est pas un modèle conversationnel : il répond aux questions d'aide qu'une fiche
     // écrite à la main couvre (reponses.js), et pour tout le reste il montre comment l'utiliser.
@@ -1715,10 +1714,8 @@ async function chargerLeCerveau() {
     const s = stockageDuCerveau()
     if (!s || !s.info("actuel")) return
     cerveau = await chargerCerveau({ stockage: s, journal: (t) => console.warn("KORA :", t) }).catch(() => null)
-    majPuceModele()
 }
 async function renfortPour(texte) {
-    if (modeleActif() !== "renforce") return null // KORA-lite choisi : il analyse seul
     const p = await probasRenforcees(cerveau, texte)
     return p ? { probas: p, poids: cerveau.poids } : null
 }
@@ -1756,8 +1753,6 @@ $("r-cerveau").addEventListener("click", async (e) => {
     if (bouton.dataset.action === "retirer") {
         await retirerCerveau({ stockage: s })
         cerveau = null
-        if (reglages.modele === "renforce") { reglages.modele = "lite"; sauverReglages() }
-        majPuceModele()
         toast("Cerveau renforcé retiré : KORA-lite analyse seul")
         return remplirCerveau()
     }
@@ -1767,7 +1762,6 @@ $("r-cerveau").addEventListener("click", async (e) => {
     bouton.disabled = false
     if (etat === "installe" || etat === "deja") {
         await chargerLeCerveau()
-        if (cerveau) { reglages.modele = "renforce"; sauverReglages(); majPuceModele() }
         toast(cerveau ? "Cerveau renforcé prêt" : "Le cerveau renforcé n'a pas démarré : KORA-lite continue seul")
     } else if (etat === "pas-wifi") toast("Connecte-toi au Wi-Fi pour le télécharger")
     else { console.warn("KORA : cerveau renforcé", etat); toast("Le téléchargement n'a pas abouti : KORA-lite continue seul") }
@@ -1776,13 +1770,11 @@ $("r-cerveau").addEventListener("click", async (e) => {
 
 // ---------------------------------------------------------------------------
 // Le choix du modèle, dans la barre de saisie (puce « KORA-lite ») : KORA-lite est toujours là ;
-// les autres modèles s'affichent avec leur état (prêt, à télécharger, en ligne seulement, bientôt).
-// Un modèle choisi mais indisponible (hors connexion, retiré) laisse KORA-lite répondre seul.
+// les grands modèles (Claude, Gemini, GPT) s'affichent avec leur état (en ligne, ou avec internet).
+// Un modèle choisi mais indisponible (hors connexion) laisse KORA-lite répondre seul.
 // ---------------------------------------------------------------------------
 const MODELES = [
     { id: "lite", nom: "KORA-lite", desc: "Rapide, dans ton téléphone, même sans internet" },
-    { id: "renforce", nom: "KORA renforcé", desc: "Plus précis sur les arnaques (AfroXLMR distillé), dans le téléphone" },
-    { id: "assistant", nom: "KORA assistant", desc: "Répond aussi à tes questions libres (Qwen3-4B, en ligne)" },
     // les grands modèles : ils répondent aux questions, le verdict reste celui de KORA-lite
     { id: "claude-fable-5-2", nom: "Claude Fable 5.2", desc: "Anthropic : le plus puissant, pour les questions difficiles", externe: "Anthropic" },
     { id: "claude-opus-5-5", nom: "Claude Opus 5.5", desc: "Anthropic : précis et rapide", externe: "Anthropic" },
@@ -1795,16 +1787,6 @@ const modeleExterne = () => {
 }
 function etatModele(id) {
     if (id === "lite") return { dispo: true }
-    if (id === "renforce") {
-        if (cerveau) return { dispo: true }
-        if (CERVEAU_FORT_EN_LIGNE && stockageDuCerveau()) return { dispo: false, action: "installer", note: "À télécharger" }
-        return { dispo: false, note: "Bientôt" }
-    }
-    if (id === "assistant") {
-        if (assistantDispo()) return { dispo: true }
-        if (ASSISTANT_EN_LIGNE) return { dispo: false, note: "Avec internet" }
-        return { dispo: false, note: "Bientôt" }
-    }
     if (MODELES.some((m) => m.id === id && m.externe)) return serviceDispo() ? { dispo: true, note: "En ligne" } : { dispo: false, note: "Avec internet" }
     return { dispo: false }
 }
@@ -1852,7 +1834,6 @@ $("menu-modeles").addEventListener("click", (ev) => {
     const b = ev.target.closest(".modele-choix")
     if (!b) return
     const id = b.dataset.modele, e = etatModele(id), m = MODELES.find((x) => x.id === id)
-    if (e.action === "installer") { fermerMenuModeles(); ALLER.reglages(); return toast("Télécharge le cerveau renforcé ici, en Wi-Fi") }
     if (!e.dispo) {
         return toast(e.note === "Avec internet" ? `${m.nom} a besoin d'internet. KORA-lite continue sans.` : `${m.nom} arrive bientôt. KORA-lite fonctionne normalement.`)
     }
