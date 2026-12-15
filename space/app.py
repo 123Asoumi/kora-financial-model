@@ -19,8 +19,8 @@ Deux routes, utilisées par l'application KORA (https://kora-0-01.vercel.app) :
 - /discuter (question, contexte, historique) : l'assistant de KORA répond aux questions de
     l'utilisateur (Qwen3-4B-Instruct, Apache 2.0). Le verdict « arnaque ou pas » vient toujours
     du modèle KORA-lite, sur le téléphone : l'assistant l'explique, il ne le remplace pas.
-- /discuter_modele (modele, question, contexte, historique) : la même discussion, mais avec un grand
-    modèle choisi par l'utilisateur dans la barre de saisie : Claude Fable 5.2 et Claude Opus 5.5
+- /discuter_modele (modele, question, contexte, historique) : l'offre GT5 (« l'opérateur de l'IA ») :
+    un assistant général (cours, exposés, mails, code) avec le grand modèle choisi dans la barre de saisie : Claude Fable 5.2 et Claude Opus 5.5
     (Anthropic), Gemini 4 Argon (Google), GPT-6.3 Astra (OpenAI). Les clés restent sur le serveur,
     dans les secrets du Space : ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY. Un modèle sans clé,
     ou en panne, renvoie "" : l'application répond alors avec ses fiches, sans jamais d'erreur.
@@ -225,12 +225,23 @@ def discuter(question, contexte="", historique="[]"):
 
 # ---------------------------------------------------------------- grands modèles en ligne (au choix)
 # Identifiants exacts des API (vérifiés le 15/12/2026). Aucun GPU : de simples appels réseau.
+# Offre GT5 : Pass Pro = Claude Opus 5.5, Gemini 4 Argon ; Pass Premium = Claude Fable 5.2, GPT-6.3 Astra.
+# Ce sont des assistants généraux (exposés, cours, mails, code), pas seulement anti-arnaque.
 MODELES_EXTERNES = {
     "claude-fable-5-2": "anthropic",
     "claude-opus-5-5": "anthropic",
     "gemini-4-argon": "google",
     "gpt-6.3-astra": "openai",
 }
+# longueur d'une réponse annoncée sur le site GT5 (page Pass) : environ 400 mots sur Opus 5.5, 250 sur les autres
+MOTS = {"claude-opus-5-5": 400, "claude-fable-5-2": 250, "gemini-4-argon": 250, "gpt-6.3-astra": 250}
+CONSIGNES_GT5 = """Tu es un assistant d'intelligence artificielle proposé par GT5 (GPUteam5), « l'opérateur de l'IA »,
+dans l'application KORA, au Bénin. Tu aides pour tout : cours, exposés, mails, code, questions de la vie de tous les jours.
+- Réponds dans la langue de la personne (en général le français), avec des mots simples et clairs.
+- Fais une réponse d'environ {mots} mots au plus, sauf si on te demande moins.
+- Si la question touche à l'argent mobile ou à un message suspect : ne demande jamais de code secret ni de code PIN,
+  rappelle qu'aucun agent n'en demande, et conseille d'appeler le service client officiel de l'opérateur.
+- N'invente aucun numéro de téléphone ni aucun lien."""
 CLES = {"anthropic": "ANTHROPIC_API_KEY", "google": "GEMINI_API_KEY", "openai": "OPENAI_API_KEY"}
 _clients = {}
 
@@ -304,13 +315,14 @@ def discuter_modele(modele, question, contexte="", historique="[]"):
     # l'historique doit commencer par l'utilisateur
     while passe and passe[0]["role"] != "user":
         passe.pop(0)
-    systeme = CONSIGNES
+    systeme = CONSIGNES_GT5.format(mots=MOTS[modele])
     if _propre(contexte):
-        systeme += "\n\nContexte (message analysé par le modèle KORA) :\n" + str(contexte)[:1500]
-    messages = [*passe, {"role": "user", "content": question[:800]}]
+        systeme += ("\n\nContexte : le modèle anti-arnaque KORA.lite a analysé ce message plus tôt dans la discussion. "
+                    "Son verdict fait foi, ne le contredis pas :\n" + str(contexte)[:1500])
+    messages = [*passe, {"role": "user", "content": question[:4000]}]
     repondre = {"anthropic": _repondre_anthropic, "google": _repondre_google, "openai": _repondre_openai}[fournisseur]
     try:
-        return repondre(client, modele, systeme, messages)[:2500]
+        return repondre(client, modele, systeme, messages)[:6000]
     except Exception as e:  # panne, quota, clé refusée : l'application répond avec ses fiches
         print(f"KORA : {modele} a échoué : {type(e).__name__}: {str(e)[:200]}")
         return ""

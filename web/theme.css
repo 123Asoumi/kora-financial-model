@@ -383,6 +383,7 @@ body.s-chat .compo { padding-left: 12px; }
 .menu-modeles { max-height: min(70vh, 560px); overflow-y: auto; overscroll-behavior: contain; }
 .menu-modeles[hidden] { display: none; }
 .modele-rubrique { margin: 6px 12px 2px; padding-top: 8px; border-top: 1px solid var(--brun-3); font-size: 12px; font-weight: 800; opacity: .7; }
+.modele-rubrique:first-child { margin-top: 4px; padding-top: 0; border-top: 0; }
 .modele-choix {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px; border: 0; border-radius: 14px;
   background: transparent; color: var(--titre); font: inherit; text-align: left; cursor: pointer;

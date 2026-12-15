@@ -415,19 +415,21 @@ async function converser(fr) {
     // 1. la fiche écrite à la main la plus proche (reponses.js) : dans le téléphone, aucun appel au serveur
     const fiche = ficheSure
     // 2. l'assistant libre en ligne (Qwen3-4B, GPU) seulement pour une question qu'aucune fiche ne couvre
-    const enLigne = !fiche.sure && assistantEnLigne()
+    const externe = modeleExterne() // gardé : une panne du service pendant l'appel ne doit pas le faire oublier
+    const enLigne = (!fiche.sure || !!externe) && assistantEnLigne() // un grand modèle choisi répond toujours
     const patience = enLigne ? setTimeout(() => dire(corps, "Je réfléchis… La première fois, ça peut prendre jusqu'à une minute.", { classe: "doux", traduire: false }), 7000) : 0
     let reponse = ""
     // l'assistant en ligne (GPU gratuit) peut être saturé : après un refus, on ne le réessaie pas avant 10 min
     if (enLigne && Date.now() - assistantEnPanne > 600000) {
         try {
             reponse = await demanderAssistant(fr)
-            if (!reponse && modeleExterne()) toast(`${modeleExterne().nom} n'a pas répondu : je te réponds avec mes fiches`)
         } catch (e) {
             reponse = ""
             if (/quota|runs limit|exceeded|too many/i.test(String(e?.message || e))) assistantEnPanne = Date.now()
         }
     }
+    // un grand modèle qui n'a pas répondu : on le dit simplement (une fiche anti-arnaque n'aurait pas de sens ici)
+    if (!reponse && externe) reponse = `${externe.nom} n'est pas joignable pour le moment. Réessaie dans un instant, ou repasse sur KORA.lite dans la barre de saisie.`
     // sinon : la fiche, ou les deux règles d'or (jamais un message d'erreur)
     if (!reponse) reponse = fiche.reponse
     if (modeFon()) await enFonSiPossible([reponse])
@@ -964,6 +966,9 @@ async function envoyer(brut, { vocal = false, fr: frVocal = null } = {}) {
         // une réponse courte que KORA ne comprend pas : il repose sa question au lieu d'analyser
         if (fr.length < 40 && !lireIntention(t)) { moi(); return redemander() }
     }
+    // 1 bis. un grand modèle choisi dans la barre de saisie (offre GT5) : il répond à tout ce qu'on lui écrit,
+    // sauf quand on a demandé « Vérifier un message » (KORA.lite, dans le téléphone)
+    if (modeleExterne() && !modeVerif) { attente = null; moi(); return converser(fr) }
     // 2. question de suivi sur le dernier message
     if (dernier && fr.length < 70) {
         const intention = lireIntention(t)
@@ -1774,12 +1779,12 @@ $("r-cerveau").addEventListener("click", async (e) => {
 // Un modèle choisi mais indisponible (hors connexion) laisse KORA-lite répondre seul.
 // ---------------------------------------------------------------------------
 const MODELES = [
-    { id: "lite", nom: "KORA-lite", desc: "Rapide, dans ton téléphone, même sans internet" },
-    // les grands modèles : ils répondent aux questions, le verdict reste celui de KORA-lite
-    { id: "claude-fable-5-2", nom: "Claude Fable 5.2", desc: "Anthropic : le plus puissant, pour les questions difficiles", externe: "Anthropic" },
-    { id: "claude-opus-5-5", nom: "Claude Opus 5.5", desc: "Anthropic : précis et rapide", externe: "Anthropic" },
-    { id: "gemini-4-argon", nom: "Gemini 4 Argon", desc: "Google : le modèle phare de Gemini", externe: "Google" },
-    { id: "gpt-6.3-astra", nom: "GPT-6.3 Astra", desc: "OpenAI : le modèle phare de GPT", externe: "OpenAI" },
+    // l'offre GT5 (site claude/site-gt5, page Pass) : KORA.lite gratuit, Pass Pro, Pass Premium
+    { id: "lite", nom: "KORA.lite", desc: "Anti-arnaque, dans ton téléphone, même sans internet", offre: "Gratuit" },
+    { id: "claude-opus-5-5", nom: "Claude Opus 5.5", desc: "Anthropic : cours, exposés, mails, code", externe: "Anthropic", offre: "Pass Pro" },
+    { id: "gemini-4-argon", nom: "Gemini 4 Argon", desc: "Google : cours, exposés, mails, code", externe: "Google", offre: "Pass Pro" },
+    { id: "claude-fable-5-2", nom: "Claude Fable 5.2", desc: "Anthropic : gros travaux, raisonnements longs", externe: "Anthropic", offre: "Pass Premium" },
+    { id: "gpt-6.3-astra", nom: "GPT-6.3 Astra", desc: "OpenAI : gros travaux, raisonnements longs", externe: "OpenAI", offre: "Pass Premium" },
 ].filter((m) => !m.externe || MODELES_EXTERNES_EN_LIGNE)
 const modeleExterne = () => {
     const m = MODELES.find((x) => x.id === reglages.modele && x.externe)
@@ -1801,9 +1806,9 @@ function remplirMenuModeles() {
     menu.replaceChildren()
     const actif = modeleActif()
     for (const m of MODELES) {
-        if (m.externe && !menu.querySelector(".modele-rubrique")) {
+        if (m.offre !== MODELES[MODELES.indexOf(m) - 1]?.offre) {
             const t = el("p", "modele-rubrique")
-            t.textContent = "Grands modèles, en ligne : ils répondent à tes questions"
+            t.textContent = m.offre
             menu.append(t)
         }
         const e = etatModele(m.id)
@@ -1842,7 +1847,7 @@ $("menu-modeles").addEventListener("click", (ev) => {
     majPuceModele()
     fermerMenuModeles(true)
     // un grand modèle reçoit tes questions : on le dit clairement (le verdict reste dans le téléphone)
-    if (m.externe) toast(`${m.nom} : tes questions seront envoyées à ${m.externe}. Le verdict reste fait par KORA-lite, dans ton téléphone.`)
+    if (m.externe) toast(`${m.nom} te répond. Tes messages lui sont envoyés (${m.externe}). Pour vérifier un message, KORA.lite reste dans ton téléphone.`)
     else toast(`${m.nom} : ${m.desc.charAt(0).toLowerCase()}${m.desc.slice(1)}`)
 })
 $("menu-modeles").addEventListener("keydown", (ev) => {
