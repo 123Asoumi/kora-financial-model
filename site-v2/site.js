@@ -80,7 +80,42 @@
     if (!roue) return;
     const cartes = [...roue.querySelectorAll('.carte-ia')];
     const n = cartes.length;
+    // Fiches des modèles. Prix officiel : abonnement de 20 $ par mois (≈ 12 090 F), payable par carte bancaire.
+    const OFFICIEL = ['20 $ / mois', "Environ 12 090 F par mois, en abonnement, avec une carte bancaire internationale."];
+    const FICHES = {
+      opus: { nom: 'Claude Opus 5.5', logo: 'logos/claude.svg', badge: 'Pass Pro',
+        desc: "Le modèle polyvalent de tous les jours : exposés, cours, mails, CV, analyse de documents et code. Des réponses soignées et fiables pour l'essentiel de tes besoins.",
+        officiel: OFFICIEL, gt5: ['Dès 100 F', "3 messages pendant 24 h, en Mobile Money. Le même modèle, par son service officiel."] },
+      gemini: { nom: 'Gemini 4 Argon', logo: 'logos/gemini.svg', badge: 'Pass Pro',
+        desc: "Rapide et efficace pour les questions du quotidien : recherches, résumés, traductions, idées. C'est le modèle qui te donne le plus de messages par pass.",
+        officiel: OFFICIEL, gt5: ['Dès 100 F', "5 messages pendant 24 h, en Mobile Money. Le même modèle, par son service officiel."] },
+      fable: { nom: 'Claude Fable 5.2', logo: 'logos/claude.svg', badge: 'Pass Premium',
+        desc: "Pour les demandes exigeantes : gros travaux, raisonnements longs, mémoires, code complexe. Le modèle à choisir quand la qualité compte plus que le volume.",
+        officiel: OFFICIEL, gt5: ['Dès 100 F', "2 messages pendant 24 h, en Mobile Money. Le même modèle, par son service officiel."] },
+      gpt: { nom: 'GPT-6.3 Astra', logo: 'logos/openai.svg', badge: 'Pass Premium',
+        desc: "Un des modèles les plus avancés, pour les analyses poussées, la rédaction longue et le code. Pour les travaux où tu veux le meilleur résultat possible.",
+        officiel: OFFICIEL, gt5: ['Dès 100 F', "2 messages pendant 24 h, en Mobile Money. Le même modèle, par son service officiel."] },
+      kora: { nom: 'KORA.lite', logo: 'logos/kora.webp', badge: 'Gratuit',
+        desc: "Notre propre modèle, 3e au GPU Challenge Epitech Bénin. Il repère les arnaques Mobile Money dans un SMS, un message WhatsApp ou une capture, et sert de débit réduit gratuit quand ton pass est fini.",
+        officiel: ['—', "Il n'existe nulle part ailleurs : c'est le modèle de GT5."], gt5: ['0 F', "Inclus gratuitement, en usage raisonnable."] }
+    };
+    const fiche = document.getElementById('fiche-modele'), hero = roue.closest('.hero');
+    function montrerFiche(cle) {
+      const d = FICHES[cle]; if (!fiche || !d) return;
+      fiche.querySelector('.fiche-tete img').src = d.logo;
+      fiche.querySelector('.badge').textContent = d.badge;
+      fiche.querySelector('h2').textContent = d.nom;
+      fiche.querySelector('.fiche-desc').textContent = d.desc;
+      fiche.querySelector('.ailleurs b').textContent = d.officiel[0];
+      fiche.querySelector('.ailleurs small').textContent = d.officiel[1];
+      fiche.querySelector('.chez-nous b').textContent = d.gt5[0];
+      fiche.querySelector('.chez-nous small').textContent = d.gt5[1];
+      fiche.hidden = false; fiche.style.animation = 'none'; fiche.offsetHeight; fiche.style.animation = '';
+      hero.classList.add('fiche-ouverte');
+    }
+    if (fiche) fiche.querySelector('.fermer').addEventListener('click', () => fermer());
     function fermer() {
+      if (fiche) { fiche.hidden = true; hero.classList.remove('fiche-ouverte'); }
       roue.classList.remove('arret');
       cartes.forEach(c => { c.classList.remove('ouverte'); c.style.removeProperty('--ecart'); c.style.removeProperty('--redresse'); });
     }
@@ -98,8 +133,9 @@
         const ecart = d === 0 ? 0 : Math.sign(d) * (Math.abs(d) === 1 ? 14 : Math.abs(d) === 2 ? 8 : 4);
         c.style.setProperty('--ecart', ecart + 'deg');
       });
+      montrerFiche(carte.dataset.modele);
     }));
-    document.addEventListener('click', e => { if (!e.target.closest('.carte-ia')) fermer(); });
+    document.addEventListener('click', e => { if (!e.target.closest('.carte-ia, .fiche-modele')) fermer(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
   })();
 
@@ -107,16 +143,20 @@
   (() => {
     const hote = document.querySelector('[data-kora-3d]');
     if (!hote) return;
-    const f = document.createElement('iframe');
-    f.title = 'Korachoupi, la mascotte de KORA'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.setAttribute('allowtransparency', 'true');
-    f.src = 'mascotte/korachoupi.html?embed&fond=transparent';
-    hote.append(f);
-    addEventListener('message', e => {
-      if (e.source === f.contentWindow && e.data && e.data.korachoupi === 'pret') {
-        hote.classList.add('pret');
-        // elle salue en arrivant
-        setTimeout(() => f.contentWindow.postMessage({ kora: { emotion: 'joyeux', gratter: true } }, '*'), 400);
-      }
-    });
+    const f = hote.querySelector('iframe'); // déjà dans la page : elle commence à charger dès l'arrivée
+    let lancee = false;
+    function prete() {
+      if (lancee) return; lancee = true;
+      // On la laisse tourner un instant en coulisse (les premières images 3D sont saccadées),
+      // puis elle remplace l'image en fondu et salue.
+      setTimeout(() => {
+        hote.classList.add('vivante');
+        setTimeout(() => f.contentWindow.postMessage({ kora: { emotion: 'joyeux', gratter: true } }, '*'), 500);
+      }, 700);
+    }
+    addEventListener('message', e => { if (e.source === f.contentWindow && e.data && e.data.korachoupi === 'pret') prete(); });
+    // au cas où elle aurait été prête avant ce script (page en cache)
+    const deja = () => { try { if (f.contentWindow.__rendu) prete(); } catch (_) {} };
+    deja(); f.addEventListener('load', () => setTimeout(deja, 300));
   })();
 

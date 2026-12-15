@@ -367,6 +367,33 @@
   .roue.arret .carte-ia:not(.ouverte) { filter: brightness(.7); }
   .carte-ia:hover { --s: 1.18; z-index: 3; filter: brightness(1.08);
     box-shadow: 0 0 0 2px var(--accent, #00D245), 0 0 34px -4px rgba(0,210,69,.55), 0 30px 60px -20px rgba(0,0,0,.9); }
+  /* Fiche d'un modèle, ouverte par un clic sur une carte de la roue */
+  .hero .fiche-modele { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 60; max-height: 82vh; overflow: auto;
+    display: grid; gap: 16px; padding: 22px; border-radius: 20px; background: rgba(12,14,12,.94); border: 1px solid var(--ligne);
+    box-shadow: 0 0 0 1px rgba(0,210,69,.25), 0 30px 80px -20px rgba(0,0,0,.9); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    animation: fiche-entree .45s var(--ressort); }
+  .fiche-modele[hidden] { display: none; }
+  @keyframes fiche-entree { from { opacity: 0; transform: translateY(14px); } }
+  .fiche-modele .fermer { position: absolute; top: 10px; right: 12px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--ligne); background: transparent; color: var(--encre); font-size: 22px; line-height: 1; cursor: pointer; }
+  .fiche-tete { display: flex; align-items: center; gap: 14px; padding-right: 40px; }
+  .fiche-tete img { width: 40px; height: 40px; object-fit: contain; flex: none; }
+  .fiche-tete h2 { margin-top: 4px; font-size: clamp(24px, 3vw, 32px); }
+  .fiche-desc { color: #D5DBD6; font-size: 16px; line-height: 1.65; }
+  .fiche-prix { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+  .fiche-prix > div { display: grid; gap: 4px; align-content: start; padding: 14px; border-radius: 14px; border: 1px solid var(--ligne); }
+  .fiche-prix span { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--gris); }
+  .fiche-prix b { font: 700 22px/1.2 var(--titre); }
+  .fiche-prix small { color: var(--gris); font-size: 13px; line-height: 1.45; }
+  .fiche-prix .ailleurs b { color: var(--gris); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.35); }
+  .fiche-prix .chez-nous { border-color: rgba(0,210,69,.5); background: var(--accent-pale); }
+  .fiche-prix .chez-nous b { color: var(--accent); }
+  .fiche-modele .bt { justify-self: start; }
+  .hero-texte { transition: opacity .35s; }
+  @media (max-width: 420px) { .fiche-prix { grid-template-columns: 1fr; } }
+  @media (min-width: 1100px) {
+    .hero .fiche-modele { position: absolute; left: max(16px, calc((100% - var(--wrap)) / 2)); right: auto; bottom: auto; top: 150px; max-height: calc(100% - 190px); width: min(540px, 44vw); z-index: 3; }
+    .hero.fiche-ouverte .hero-texte { opacity: 0; pointer-events: none; }
+  }
   @keyframes roue { from { transform: rotateY(24deg) rotate(0deg); } to { transform: rotateY(24deg) rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .roue { animation: none; transform: rotateY(24deg); } }
 
@@ -375,8 +402,11 @@
   .lettre { width: min(720px, calc(100% - 32px)); margin: 0 auto; }
   .kora-3d { position: relative; width: 200px; height: 280px; margin: 0 0 20px -24px; }
   .kora-3d img { position: absolute; left: 50%; bottom: 4%; height: 84%; width: auto; translate: -50% 0; transition: opacity .35s; }
-  .kora-3d iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; }
-  .kora-3d.pret img { opacity: 0; }
+  .kora-3d img { animation: flotte 5s ease-in-out infinite; }
+  /* la 3D reste invisible tant qu'elle se prépare, puis apparaît en fondu à la place de l'image */
+  .kora-3d iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; opacity: 0; transition: opacity .6s ease; }
+  .kora-3d.vivante iframe { opacity: 1; }
+  .kora-3d.vivante img { opacity: 0; }
   @keyframes flotte { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-10px) rotate(4deg); } }
   .kora-page h1 { font-size: clamp(40px, 6.4vw, 68px); letter-spacing: -.045em; }
   .lettre .texte strong { color: var(--encre); }

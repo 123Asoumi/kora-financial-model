@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="preload" href="mascotte/korachoupi-apercu.webp" as="image">
 </head>
 <body class="page-interne">
 
@@ -40,7 +41,8 @@
 <section class="kora-page" id="kora" aria-labelledby="titre-kora">
   <div class="lettre">
     <div class="kora-3d" data-kora-3d role="img" aria-label="Korachoupi, la mascotte 3D de KORA : une kora qui sourit">
-      <img src="mascotte/korachoupi-apercu.webp" alt="" width="174" height="360" decoding="async">
+      <img src="mascotte/korachoupi-apercu.webp" alt="" width="174" height="360" decoding="async" fetchpriority="high">
+      <iframe src="mascotte/korachoupi.html?embed&amp;fond=transparent" title="Korachoupi, la mascotte de KORA" tabindex="-1" aria-hidden="true" allowtransparency="true"></iframe>
     </div>
     <h1 id="titre-kora">Bienvenue dans l'aventure KORA.</h1>
     <p class="sous-titre">Un message de l'équipe GT5</p>

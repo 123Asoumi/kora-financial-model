@@ -11,6 +11,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="prefetch" href="mascotte/korachoupi.html">
+<link rel="prefetch" href="vendor/three/three-korachoupi.min.js" crossorigin>
+<link rel="prefetch" href="mascotte/korachoupi-apercu.webp">
 </head>
 <body>
 
@@ -46,18 +49,30 @@
       <p class="preuve"><b>KORA.lite</b>, notre premier modèle : 3<sup>e</sup> au GPU Challenge Epitech Bénin.</p>
     </div>
   </div>
+  <!-- Fiche d'un modèle : s'affiche quand on clique sur une carte de la roue (contenu rempli par site.js) -->
+  <!-- À COMPLÉTER : vérifier le prix de l'abonnement officiel de chaque modèle (20 $ par mois retenu partout, d'après la vérification des pass). -->
+  <aside class="fiche-modele" id="fiche-modele" aria-live="polite" hidden>
+    <button type="button" class="fermer" aria-label="Fermer la fiche">&times;</button>
+    <div class="fiche-tete"><img alt="" width="40" height="40"><div><span class="badge"></span><h2></h2></div></div>
+    <p class="fiche-desc"></p>
+    <div class="fiche-prix">
+      <div class="ailleurs"><span>Normalement</span><b></b><small></small></div>
+      <div class="chez-nous"><span>Avec GT5</span><b></b><small></small></div>
+    </div>
+    <a class="bt accent" href="pass.html#pass">Voir les pass</a>
+  </aside>
   <div class="scene" aria-hidden="true">
     <div class="roue">
-        <img class="carte-ia" style="--i:0" src="cartes/fable.jpg" alt="" width="420" height="420" loading="lazy" decoding="async">
-        <img class="carte-ia" style="--i:1" src="cartes/opus.jpg" alt="" width="420" height="420" loading="lazy" decoding="async">
-        <img class="carte-ia" style="--i:2" src="cartes/kora.jpg" alt="" width="420" height="420" loading="lazy" decoding="async">
-        <img class="carte-ia" style="--i:3" src="cartes/gemini.jpg" alt="" width="420" height="420" loading="lazy" decoding="async">
-        <img class="carte-ia" style="--i:4" src="cartes/gpt.jpg" alt="" width="420" height="420" loading="lazy" decoding="async">
-        <img class="carte-ia" style="--i:5" src="cartes/fable.jpg" alt="" width="420" height="420" loading="lazy" decoding="async">
-        <img class="carte-ia" style="--i:6" src="cartes/opus.jpg" alt="" width="420" height="420" loading="lazy" decoding="async">
-        <img class="carte-ia" style="--i:7" src="cartes/kora.jpg" alt="" width="420" height="420" loading="lazy" decoding="async">
-        <img class="carte-ia" style="--i:8" src="cartes/gemini.jpg" alt="" width="420" height="420" loading="lazy" decoding="async">
-        <img class="carte-ia" style="--i:9" src="cartes/gpt.jpg" alt="" width="420" height="420" loading="lazy" decoding="async">
+        <img class="carte-ia" style="--i:0" src="cartes/fable.jpg" data-modele="fable" alt="" width="420" height="420" loading="lazy" decoding="async">
+        <img class="carte-ia" style="--i:1" src="cartes/opus.jpg" data-modele="opus" alt="" width="420" height="420" loading="lazy" decoding="async">
+        <img class="carte-ia" style="--i:2" src="cartes/kora.jpg" data-modele="kora" alt="" width="420" height="420" loading="lazy" decoding="async">
+        <img class="carte-ia" style="--i:3" src="cartes/gemini.jpg" data-modele="gemini" alt="" width="420" height="420" loading="lazy" decoding="async">
+        <img class="carte-ia" style="--i:4" src="cartes/gpt.jpg" data-modele="gpt" alt="" width="420" height="420" loading="lazy" decoding="async">
+        <img class="carte-ia" style="--i:5" src="cartes/fable.jpg" data-modele="fable" alt="" width="420" height="420" loading="lazy" decoding="async">
+        <img class="carte-ia" style="--i:6" src="cartes/opus.jpg" data-modele="opus" alt="" width="420" height="420" loading="lazy" decoding="async">
+        <img class="carte-ia" style="--i:7" src="cartes/kora.jpg" data-modele="kora" alt="" width="420" height="420" loading="lazy" decoding="async">
+        <img class="carte-ia" style="--i:8" src="cartes/gemini.jpg" data-modele="gemini" alt="" width="420" height="420" loading="lazy" decoding="async">
+        <img class="carte-ia" style="--i:9" src="cartes/gpt.jpg" data-modele="gpt" alt="" width="420" height="420" loading="lazy" decoding="async">
     </div>
   </div>
 </section>
