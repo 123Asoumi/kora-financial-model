@@ -197,6 +197,8 @@
   .selecteur button[aria-pressed="true"] { background: var(--accent); color: var(--sur-accent); }
   .pass-haut { display: grid; gap: 12px; justify-items: center; margin-bottom: 28px; text-align: center; }
   .pass-haut .modeles-actifs { color: var(--gris); font-size: 14px; }
+  .volume-alt { margin-top: -6px; color: var(--gris); font-size: 14px; }
+  .volume-alt b { color: var(--encre); }
   #pass:not([data-famille="premium"]) .v-prem, #pass[data-famille="premium"] .v-pro { display: none; }
   .pass-grille { display: grid; gap: 14px; }
   .pass { padding: 24px; display: flex; flex-direction: column; gap: 14px; position: relative; }
