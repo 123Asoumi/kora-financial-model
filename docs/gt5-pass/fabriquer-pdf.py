@@ -13,6 +13,7 @@ RACINE = pathlib.Path(__file__).resolve().parents[2]
 ICI = pathlib.Path(__file__).resolve().parent
 SQL = RACINE / "supabase/migrations/20261215000000_gt5_pass.sql"
 FONCTIONS = [
+    RACINE / "supabase/functions/discuter/index.ts",
     RACINE / "supabase/functions/creer-paiement/index.ts",
     RACINE / "supabase/functions/webhook-chariow/index.ts",
     RACINE / "supabase/functions/_shared/signature.ts",
@@ -51,9 +52,10 @@ SCHEMA = """
   <text x="635" y="160" text-anchor="middle" font-weight="700">Opérateur</text>
   <text x="635" y="178" text-anchor="middle" fill="#555">MTN / Moov MoMo</text>
   <!-- space -->
-  <rect x="250" y="250" width="220" height="70" rx="14" fill="#eef4ff" stroke="#2f6fde"/>
-  <text x="360" y="276" text-anchor="middle" font-weight="700">Space Hugging Face</text>
-  <text x="360" y="296" text-anchor="middle" fill="#555">appelle Claude, Gemini, GPT</text>
+  <rect x="250" y="250" width="220" height="70" rx="14" fill="#ecfdf3" stroke="#1f9d55"/>
+  <text x="360" y="273" text-anchor="middle" font-weight="700">Fonction « discuter » (Supabase)</text>
+  <text x="360" y="293" text-anchor="middle" fill="#555">appelle directement les API</text>
+  <text x="360" y="309" text-anchor="middle" fill="#555" font-size="11">Claude · Gemini · GPT</text>
   <rect x="560" y="250" width="150" height="70" rx="14" fill="#fff" stroke="#999"/>
   <text x="635" y="280" text-anchor="middle" font-weight="700">Anthropic · Google</text>
   <text x="635" y="298" text-anchor="middle" font-weight="700">OpenAI</text>
@@ -81,7 +83,7 @@ CORPS = f"""
   <p class="sur">GT5 · l'opérateur de l'IA</p>
   <h1>Le moteur des pass IA</h1>
   <p class="sous">Architecture des données Supabase et branchement Chariow</p>
-  <p class="meta">Document technique · version 2 · 15 décembre 2026</p>
+  <p class="meta">Document technique · version 3 · 15 décembre 2026</p>
   <div class="encadre">
     <p><b>En une phrase :</b> les pass s'achètent en Mobile Money via Chariow, et c'est Supabase qui
     garde le compteur de chaque client — comme le système de facturation d'un opérateur. Le téléphone
@@ -93,7 +95,7 @@ CORPS = f"""
     <tr><th>Qui</th><th>Fait quoi</th></tr>
     <tr><td><b>Supabase</b> (toi, le destinataire)</td><td>Projet, comptes, base, fonctions serveur, secrets, tâches planifiées. Parties 3 à 8.</td></tr>
     <tr><td><b>Chariow</b> (porteur du projet)</td><td>Les 18 produits, la clé API, le webhook et son secret. Partie 9.</td></tr>
-    <tr><td><b>App et Space</b> (équipe KORA)</td><td>Brancher l'app et le Space Hugging Face sur Supabase. Partie 10.</td></tr>
+    <tr><td><b>App</b> (équipe KORA)</td><td>Déjà prête : il suffit de lui donner l'URL et la clé publique. Partie 10.</td></tr>
   </table>
 </section>
 
@@ -143,7 +145,7 @@ Une « réponse longue » compte pour 2 messages. Au bout de 20 messages, la con
 <li>Chariow appelle <code>webhook-chariow</code> ; la signature est vérifiée, puis le pass (le compteur) est créé.</li>
 <li>Une notification « Ton Pass Pro 500 F est actif… » arrive en direct dans l'app (Realtime).</li>
 </ol>
-<p>Ensuite, à chaque message, le Space <b>réserve</b> le coût avant d'appeler le modèle, puis <b>confirme</b>
+<p>Ensuite, à chaque message, la fonction <code>discuter</code> <b>réserve</b> le coût avant d'appeler le modèle, puis <b>confirme</b>
 si la réponse est arrivée, ou <b>annule</b> si le modèle a échoué (le client ne paie pas une réponse qu'il n'a pas eue).</p>
 
 <h2>4. Les comptes (Supabase Auth)</h2>
@@ -179,9 +181,9 @@ Tout reste en nombres entiers exacts, et « 16 Opus <i>ou</i> 25 Gemini » tombe
 <tr><td>activer_pass(reference, vente, montant, devise)</td><td>webhook-chariow</td><td>vérifie montant et devise, crée le pass, écrit la notification ; <b>rejouable sans doublon</b></td></tr>
 <tr><td>utilisateur_par_telephone(tel)</td><td>creer-paiement</td><td>« Pour un proche » : retrouve le compte KORA d'un numéro (le proche doit avoir un compte)</td></tr>
 <tr><td>echec_achat(reference)</td><td>webhook-chariow</td><td>marque l'échec et prévient le client (rien n'a été débité)</td></tr>
-<tr><td>reserver(utilisateur, modele, 1 ou 2)</td><td>Space</td><td>bloque le coût, d'abord sur le pass qui expire le plus tôt ; rend null si solde insuffisant</td></tr>
-<tr><td>confirmer(reservation)</td><td>Space</td><td>valide le décompte, déclenche les alertes 50 / 80 / 100 %</td></tr>
-<tr><td>annuler(reservation)</td><td>Space</td><td>rend le crédit si le modèle n'a pas répondu</td></tr>
+<tr><td>reserver(utilisateur, modele, 1 ou 2)</td><td>discuter</td><td>bloque le coût, d'abord sur le pass qui expire le plus tôt ; rend null si solde insuffisant</td></tr>
+<tr><td>confirmer(reservation)</td><td>discuter</td><td>valide le décompte, déclenche les alertes 50 / 80 / 100 %</td></tr>
+<tr><td>annuler(reservation)</td><td>discuter</td><td>rend le crédit si le modèle n'a pas répondu</td></tr>
 <tr><td>entretien()</td><td>pg_cron, toutes les 5 min</td><td>expire les vieux achats, annule les réservations bloquées, prévient 2 h avant l'expiration</td></tr>
 </table>
 <p class="note">Les réservations verrouillent les pass (<code>FOR UPDATE</code>) : deux messages envoyés en même temps
@@ -191,7 +193,7 @@ ne peuvent pas dépenser le même crédit.</p>
 <ul>
 <li><b>RLS activé sur toutes les tables.</b> Le client lit ses propres pass, achats et notifications ; rien d'autre.</li>
 <li><b>Aucune écriture depuis l'app</b> (droits retirés), sauf marquer une notification comme lue (colonne <code>lu</code> seule).</li>
-<li>Les fonctions d'écriture ne s'exécutent qu'avec la clé <code>service_role</code> : fonctions serveur et Space uniquement.</li>
+<li>Les fonctions d'écriture ne s'exécutent qu'avec la clé <code>service_role</code>  : les trois fonctions serveur uniquement.</li>
 <li><code>webhook-chariow</code> se déploie <b>sans</b> vérification JWT (Chariow n'a pas de compte) : c'est la signature HMAC qui l'authentifie.</li>
 <li>Le journal des webhooks ne garde ni téléphone ni e-mail du client.</li>
 </ul>
@@ -203,13 +205,14 @@ ne peuvent pas dépenser le même crédit.</p>
 <li>Appliquer la migration : <code>supabase db push</code> (fichier en annexe A).</li>
 <li>Activer l'extension <b>pg_cron</b> et planifier : <code>select cron.schedule('gt5-entretien', '*/5 * * * *', 'select public.entretien()');</code></li>
 <li>Vérifier que <code>notifications</code> et <code>pass</code> sont dans la publication Realtime (la migration les ajoute).</li>
-<li>Déployer les fonctions : <code>supabase functions deploy creer-paiement</code> et
+<li>Déployer les fonctions : <code>supabase functions deploy discuter</code>, <code>supabase functions deploy creer-paiement</code> et
     <code>supabase functions deploy webhook-chariow --no-verify-jwt</code>.</li>
-<li>Secrets : <code>supabase secrets set CHARIOW_API_KEY=… CHARIOW_API_URL=… CHARIOW_WEBHOOK_SECRET=…</code>
+<li>Secrets des modèles : <code>supabase secrets set ANTHROPIC_API_KEY=… GEMINI_API_KEY=… OPENAI_API_KEY=…</code>.</li>
+<li>Secrets Chariow : <code>supabase secrets set CHARIOW_API_KEY=… CHARIOW_API_URL=… CHARIOW_WEBHOOK_SECRET=…</code>
     (valeurs fournies par le responsable Chariow, partie 9).</li>
 <li>Remplir <code>produits.chariow_produit_id</code> pour les 18 produits (liste fournie par le responsable Chariow).</li>
-<li>Donner à l'équipe KORA : l'URL du projet, la clé <b>publique</b> (anon) pour l'app, et — par un canal sûr — la clé
-    <code>service_role</code> pour les secrets du Space.</li>
+<li>Donner à l'équipe KORA : l'URL du projet et la clé <b>publique</b> (anon) pour l'app. La clé <code>service_role</code>
+    ne quitte jamais Supabase.</li>
 <li>Faire les tests de la partie 11.</li>
 </ol>
 
@@ -239,7 +242,7 @@ et l'exemple de la doc la lit dans l'en-tête <code>x-chariow-signature</code>. 
 <p class="note">Si Chariow ne permet pas de transporter notre référence, solution de repli : retrouver l'achat
 en attente par numéro de téléphone + produit + montant. C'est moins sûr ; à n'utiliser que si nécessaire.</p>
 
-<h2>10. Le branchement de l'app et du Space (équipe KORA)</h2>
+<h2>10. L'app et la fonction « discuter » (équipe KORA)</h2>
 <p><b>L'app est prête</b> : <code>web/forfaits.js</code> contient déjà le mode Supabase (<code>creerReserveSupabase</code>),
 avec les écrans de connexion (numéro + code SMS), « Pour qui ? », l'attente du paiement (validé, refusé, délai dépassé)
 et la cloche des notifications. Pour l'activer, il suffit de remplir dans <code>web/config.js</code> :
@@ -250,9 +253,15 @@ et la cloche des notifications. Pour l'activer, il suffit de remplir dans <code>
     puis lecture du statut de l'achat toutes les 3 s et écoute en direct de <code>notifications</code>.</li>
 <li>Le décompte quitte le téléphone : c'est le serveur qui le fait.</li>
 </ul>
-<p><b>Le Space</b> reçoit le jeton de session du client avec chaque message, vérifie qui il est auprès de Supabase,
-puis : <code>reserver</code> → appel du modèle → <code>confirmer</code> ou <code>annuler</code>. Il renvoie la réponse,
-le nouveau solde et l'éventuelle alerte. Secrets du Space : <code>SUPABASE_URL</code>, <code>SUPABASE_SERVICE_ROLE_KEY</code>.</p>
+<p><b>La fonction <code>discuter</code></b> (annexe B) appelle <b>directement</b> les API d'Anthropic, Google et OpenAI, avec leurs
+SDK officiels. Pour chaque message : elle vérifie qui est le client (sa session), <code>reserver</code> → appel du modèle →
+<code>confirmer</code> (ou <code>annuler</code> si le modèle n'a pas répondu). Elle renvoie la réponse, le nouveau solde et
+l'éventuelle alerte ; sans solde, elle répond 402 et le modèle n'est pas appelé. Elle applique les quatre règles de la grille :
+plafond de 800 jetons (Opus) ou 500 (les autres), doublé pour une réponse longue ; cache ; effort « low » sur Claude ;
+résumé de la conversation (action <code>resumer</code>, avec le débit réduit, non décompté). Aucun contenu de conversation
+n'est enregistré : seules les erreurs techniques sont journalisées.</p>
+<p class="note">Le Space Hugging Face ne sert plus aux grands modèles. Il garde ce qui tourne sur des modèles hébergés chez
+Hugging Face (traduction et voix en fon).</p>
 
 <h2>11. Tests</h2>
 <p><b>Déjà passés</b> sur PostgreSQL 16 avec la migration de l'annexe A :</p>
@@ -268,9 +277,13 @@ le nouveau solde et l'éventuelle alerte. Secrets du Space : <code>SUPABASE_URL<
 <tr><td>6 messages simultanés sur un pass de 3 : 3 acceptés, 3 refusés, pas de dépassement</td><td>✓</td></tr>
 <tr><td>Un client ne voit pas les pass d'un autre ; l'app ne peut ni écrire ni réserver ni activer</td><td>✓</td></tr>
 <tr><td>Signature : bonne acceptée ; corps modifié, mauvais secret, en-tête absent refusés</td><td>✓</td></tr>
+<tr><td>discuter (API simulées) : Opus 800 jetons, effort low, cache, secours en cas de refus ; réponse longue = 1 600 jetons et 2 messages</td><td>✓</td></tr>
+<tr><td>discuter : sans solde → 402 sans appeler le modèle ; panne du modèle → crédit rendu ; Gemini et GPT plafonnés à 500</td><td>✓</td></tr>
+<tr><td>discuter : vérifiée par TypeScript strict contre les SDK officiels (Anthropic, OpenAI, Google, Supabase)</td><td>✓</td></tr>
+<tr><td>App en mode Supabase (serveur simulé) : connexion par code, paiement, activation, 8 messages décomptés, refus 402</td><td>✓</td></tr>
 </table>
 <p><b>À faire sur le vrai projet</b> : un achat réel de 100 F de bout en bout (mode test Chariow s'il existe),
-un webhook envoyé deux fois, un webhook à signature fausse (doit répondre 401), et une coupure du Space pendant
+un webhook envoyé deux fois, un webhook à signature fausse (doit répondre 401), et une coupure de la fonction <code>discuter</code> pendant
 une réponse (la réservation doit être annulée par <code>entretien()</code> au bout de 5 minutes).</p>
 
 <h2>12. Points ouverts</h2>

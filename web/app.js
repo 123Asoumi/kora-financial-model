@@ -22,6 +22,8 @@ let langue = "fr"
 let attente = null // question en cours : { type: "expediteur" | "nom" | "repondre" | "premier" }
 let dernier = null // dernier message analysé : { texte, original, ctx, r, niveau1 }
 // le solde des forfaits IA (web/forfaits.js), lu au démarrage puis après chaque achat ou décompte
+// la réserve des pass : la maquette dans le téléphone, remplacée par Supabase quand il est configuré
+let reserveGT5 = creerReserveLocale()
 let soldeGT5 = { passes: [], parModele: {}, aDejaEuUnPass: false, debitRestant: 0 }
 let historique = [] // la discussion libre avec l'assistant, en français : [{ role, content }]
 
@@ -373,7 +375,14 @@ async function traduire(texte, sens) {
 // L'assistant de KORA (modèle de langage dans le Space) : il répond aux questions, à partir du verdict.
 async function demanderAssistant(question) {
     const donnees = { question, contexte: contexteVerdict(), historique: JSON.stringify(historique.slice(-8)) }
-    // un grand modèle choisi dans la barre de saisie (Claude, Gemini, GPT) : par le Space, qui garde les clés
+    // un grand modèle avec un vrai pass : la fonction Supabase « discuter » appelle directement son API,
+    // à côté des compteurs (réserver, appeler, décompter). Les clés restent sur le serveur.
+    if (modeleExterne() && !reserveGT5.demo) {
+        const r = await reserveGT5.discuter({ modele: reglages.modele, ...donnees, historique: historique.slice(-8), longue: !modeleExterne().debit && !!reglages.longue })
+        if (r.solde) { soldeGT5 = r.solde; majPuceModele() }
+        return String(r.reponse || "").trim()
+    }
+    // la maquette : par le Space (seulement si GT5_ACTIF=1 y est réglé), qui garde aussi les clés
     const r = modeleExterne()
         ? await appelerService("/discuter_modele", { modele: reglages.modele, ...donnees, longue: !modeleExterne().debit && !!reglages.longue }, DELAI_ASSISTANT)
         : await appelerService("/discuter", donnees, DELAI_ASSISTANT)
@@ -452,6 +461,14 @@ async function converser(fr) {
             if (reponse && externe) await decompter(corps, externe, cout) // payé seulement si la réponse est arrivée
         } catch (e) {
             reponse = ""
+            // le serveur a refusé faute de solde (dépensé sur un autre téléphone, par exemple) : on propose les pass
+            if (externe && e?.statut === 402) {
+                clearTimeout(patience)
+                tape.remove()
+                await majSolde()
+                etat(dernier ? ETATS[dernier.r.niveau] : "Prêt à vérifier", dernier ? dernier.r.niveau : "pret")
+                return proposerPass(corps, externe, externe.debit ? soldeGT5.debitRestant : soldeGT5.parModele[externe.id] || 0, fr)
+            }
             if (/quota|runs limit|exceeded|too many/i.test(String(e?.message || e))) assistantEnPanne = Date.now()
         }
     }
@@ -1817,15 +1834,17 @@ const MODELES = [
 ].filter((m) => !m.externe || MODELES_EXTERNES_EN_LIGNE)
 // le grand modèle choisi dans la barre de saisie, joignable ou pas
 const modeleChoisi = () => MODELES.find((x) => x.id === reglages.modele && x.externe) || null
+// avec Supabase, les grands modèles passent par lui (pas par le Space) : il suffit d'être connecté à internet
+const grandsModelesJoignables = () => (reserveGT5.demo ? serviceDispo() : connecte)
 const modeleExterne = () => {
     const m = modeleChoisi()
-    return m && serviceDispo() ? m : null
+    return m && grandsModelesJoignables() ? m : null
 }
 function etatModele(id) {
     if (id === "lite") return { dispo: true }
     const m = MODELES.find((x) => x.id === id && x.externe)
     if (m) {
-        if (!serviceDispo()) return { dispo: false, note: "Avec internet" }
+        if (!grandsModelesJoignables()) return { dispo: false, note: "Avec internet" }
         if (m.debit) return { dispo: true, note: `${soldeGT5.debitRestant} gratuits aujourd'hui` }
         const n = soldeGT5.parModele[id] || 0
         return { dispo: true, note: n ? `${n} restant${n > 1 ? "s" : ""}` : "Sans pass", sansPass: !n }
@@ -1935,7 +1954,6 @@ majPuceModele()
 // Forfaits IA de GT5 : « les forfaits Internet, mais pour l'IA » (web/forfaits.js).
 // MAQUETTE : les pass sont gardés dans le téléphone ; ils passeront dans une base Supabase, côté serveur.
 // ---------------------------------------------------------------------------
-let reserveGT5 = creerReserveLocale()
 async function majSolde() {
     soldeGT5 = await reserveGT5.etat()
     majPuceModele()
@@ -1944,7 +1962,8 @@ async function majSolde() {
 const quand = (t) => new Date(t).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).replace(":", " h ")
 const nomPass = (p) => `Pass ${FAMILLES[p.famille].nom} ${francs(p.prix)}`
 function restantPass(p) {
-    const r = p.restant || {}
+    // le serveur donne « restant » ; un pass venu directement de la maquette n'a que ses quotas
+    const r = p.restant || Object.fromEntries(Object.entries(p.quotas || {}).map(([q, n]) => [q, Math.floor((1 - p.utilise) * n + 1e-6)]))
     return p.famille === "pro" ? `${r.opus || 0} messages Opus 5.5 ou ${r.gemini || 0} messages Gemini 4 Argon` : `${r.premium || 0} messages Premium`
 }
 
@@ -1981,6 +2000,7 @@ function proposerPass(corps, m, n, question) {
 async function decompter(corps, m, cout) {
     const r = await reserveGT5.consommer(m.id, cout)
     await majSolde()
+    if (!reserveGT5.demo) majNotifs() // les alertes du serveur, même si le direct (Realtime) est coupé
     if (!r.alerte) return
     const { seuil, pass } = r.alerte
     const texte = seuil >= 1
@@ -1994,7 +2014,11 @@ const MAX_MESSAGES_CONVERSATION = 20
 async function resumerSiBesoin(corps) {
     if (historique.filter((x) => x.role === "user").length < MAX_MESSAGES_CONVERSATION) return
     let resume = ""
-    try { resume = String((await appelerService("/resumer", { historique: JSON.stringify(historique) }, DELAI_ASSISTANT)).data[0] ?? "").trim() } catch (_) { /* on garde la fin */ }
+    try {
+        resume = reserveGT5.demo
+            ? String((await appelerService("/resumer", { historique: JSON.stringify(historique) }, DELAI_ASSISTANT)).data[0] ?? "").trim()
+            : await reserveGT5.resumer(historique)
+    } catch (_) { /* on garde la fin */ }
     historique = resume
         ? [{ role: "user", content: `Résumé de notre conversation précédente : ${resume}` }, { role: "assistant", content: "Compris, je continue à partir de ce résumé." }]
         : historique.slice(-6)
@@ -2305,8 +2329,8 @@ async function verifierAchat() {
     if (st.statut === "paye") {
         arreterSuivi()
         Object.assign(achat, { etape: 5, ecran: null, pass: st.pass })
-        await majSolde()
-    } else if (st.statut === "echoue") { arreterSuivi(); achat.ecran = "echec" }
+        await Promise.all([majSolde(), majNotifs()])
+    } else if (st.statut === "echoue") { arreterSuivi(); achat.ecran = "echec"; majNotifs() }
     else if (st.statut === "expire" || (st.statut === "en_attente" && Date.now() > (st.limite || achat.limite))) { arreterSuivi(); achat.ecran = "delai" }
     else return
     afficherAchat()

@@ -239,8 +239,9 @@ def discuter(question, contexte="", historique="[]"):
 #
 # SÉCURITÉ : tant que les pass sont une maquette dans le téléphone, le serveur ne peut pas vérifier qu'un
 # pass a été payé. Ces routes ne répondent donc que si GT5_ACTIF=1 est réglé dans les variables du Space
-# (sinon n'importe qui pourrait dépenser les clés d'API). À la connexion Supabase, chaque demande sera
-# vérifiée et décomptée ici, côté serveur.
+# (sinon n'importe qui pourrait dépenser les clés d'API). Ces routes ne servent qu'à la MAQUETTE : avec les vrais
+# pass, l'app passe par la fonction Supabase « discuter » (supabase/functions/discuter), qui appelle directement
+# les API et décompte à côté des compteurs. Elles pourront être retirées une fois Supabase en service.
 MODELES_EXTERNES = {
     "claude-opus-5-5": "anthropic",
     "gemini-4-argon": "google",

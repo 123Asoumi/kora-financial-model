@@ -335,7 +335,22 @@ export async function creerReserveSupabase({ url, cle, charger = () => import(SU
         },
         async marquerLues() { await sb.from("notifications").update({ lu: true }).eq("lu", false) },
         ecouter(f) { ecouteurs.add(f); return () => ecouteurs.delete(f) },
-        // le décompte est fait par le Space : rien à faire ici
+        /** Une question au grand modèle : la fonction « discuter » réserve, appelle l'API, puis décompte. */
+        async discuter(donnees) {
+            const { data, error } = await sb.functions.invoke("discuter", { body: donnees })
+            if (error) {
+                let corps = {}
+                try { corps = await error.context.json() } catch (_) { /* réponse non JSON */ }
+                throw Object.assign(new Error(corps.erreur || "modèle indisponible"), { statut: error.context?.status, solde: corps.solde })
+            }
+            return { ...data, solde: data.solde ? { ...data.solde, passes: data.solde.passes.map((p) => ({ ...p, expire: Date.parse(p.expire) })) } : null }
+        },
+        /** Règle 2 : le résumé d'une conversation de 20 messages (non décompté). */
+        async resumer(historique) {
+            const { data } = await sb.functions.invoke("discuter", { body: { action: "resumer", historique } })
+            return String(data?.resume || "").trim()
+        },
+        // le décompte est fait sur le serveur, par la fonction « discuter » : rien à faire ici
         async consommer() { return { ok: true } },
         async effacer() { await sb.auth.signOut() },
     }
