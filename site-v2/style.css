@@ -348,18 +348,30 @@
     animation: roue 48s linear infinite; }
   .carte-ia { position: absolute; left: 50%; top: 50%; width: var(--w); height: var(--w); margin: calc(var(--w) / -2) 0 0 calc(var(--w) / -2);
     object-fit: cover; border-radius: 14px; box-shadow: 0 22px 40px -18px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.12);
-    transform: rotate(calc(var(--i) * 36deg)) translateX(calc(var(--R) * -1)); background: #111; }
+    transform: rotate(calc(var(--i) * 36deg + var(--ecart, 0deg))) translateX(calc(var(--R) * -1)) rotate(var(--redresse, 0deg)) scale(var(--s, 1)); background: #111; }
   .hero .scene { pointer-events: none; }
   .carte-ia { pointer-events: auto; }
-  .carte-ia { transition: scale .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s, filter .35s; cursor: pointer; }
-  .carte-ia:hover { scale: 1.18; z-index: 3; filter: brightness(1.08);
+  .carte-ia { transition: transform .6s cubic-bezier(.2,.8,.2,1), box-shadow .35s, filter .35s; cursor: pointer; }
+  /* Effet tambour : la roue est inclinée en 3D, les cartes du bord gauche viennent vers nous */
+  .hero .scene { perspective: 1100px; perspective-origin: 85% 50%; }
+  .roue { transform-style: preserve-3d; }
+  /* Clic sur une carte : la roue s'arrête, la carte grandit et ses voisines s'écartent */
+  .roue.arret { animation-play-state: paused; }
+  .carte-ia.ouverte, .carte-ia.ouverte:hover { --s: 1.6; z-index: 4; filter: none;
+    box-shadow: 0 0 0 2px var(--accent, #00D245), 0 0 50px -6px rgba(0,210,69,.6), 0 40px 80px -24px rgba(0,0,0,.95); }
+  .roue.arret .carte-ia:not(.ouverte) { filter: brightness(.7); }
+  .carte-ia:hover { --s: 1.18; z-index: 3; filter: brightness(1.08);
     box-shadow: 0 0 0 2px var(--accent, #00D245), 0 0 34px -4px rgba(0,210,69,.55), 0 30px 60px -20px rgba(0,0,0,.9); }
-  @keyframes roue { to { transform: rotate(360deg); } }
+  @keyframes roue { from { transform: rotateY(24deg) rotate(0deg); } to { transform: rotateY(24deg) rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .roue { animation: none; transform: rotateY(24deg); } }
 
   /* ---------- Page KORA : présentation en une colonne ---------- */
   .kora-page { padding-top: 112px; }
   .lettre { width: min(720px, calc(100% - 32px)); margin: 0 auto; }
-  .kora-3d { width: 120px; height: auto; margin: 0 0 28px -6px; filter: drop-shadow(0 24px 30px rgba(0,0,0,.6)); animation: flotte 5s ease-in-out infinite; }
+  .kora-3d { position: relative; width: 200px; height: 280px; margin: 0 0 20px -24px; }
+  .kora-3d img { position: absolute; left: 50%; bottom: 4%; height: 84%; width: auto; translate: -50% 0; transition: opacity .35s; }
+  .kora-3d iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; }
+  .kora-3d.pret img { opacity: 0; }
   @keyframes flotte { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-10px) rotate(4deg); } }
   .kora-page h1 { font-size: clamp(40px, 6.4vw, 68px); letter-spacing: -.045em; }
   .lettre .texte strong { color: var(--encre); }
@@ -412,7 +424,7 @@
     .bento .large { grid-column: span 2; }
     .kora-haut { grid-template-columns: 1.2fr 1fr; gap: 64px; }
     .kora-page { padding-top: 150px; }
-    .kora-3d { width: 150px; }
+    .kora-3d { width: 260px; height: 360px; }
     .canaux { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .equipe { grid-template-columns: 1fr 1fr; gap: 56px; }
     .deux { grid-template-columns: 1fr 1fr; gap: 56px; }

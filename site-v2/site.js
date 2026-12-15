@@ -73,3 +73,50 @@
       new ResizeObserver(taille).observe(zone);
     });
   })();
+
+  // Roue de l'accueil : un clic sur une carte l'agrandit, arrête la roue et écarte les voisines
+  (() => {
+    const roue = document.querySelector('.roue');
+    if (!roue) return;
+    const cartes = [...roue.querySelectorAll('.carte-ia')];
+    const n = cartes.length;
+    function fermer() {
+      roue.classList.remove('arret');
+      cartes.forEach(c => { c.classList.remove('ouverte'); c.style.removeProperty('--ecart'); c.style.removeProperty('--redresse'); });
+    }
+    cartes.forEach((carte, k) => carte.addEventListener('click', e => {
+      e.stopPropagation();
+      if (carte.classList.contains('ouverte')) { fermer(); return; }
+      roue.classList.add('arret');
+      // angle actuel de la roue, pour redresser la carte ouverte
+      const m = new DOMMatrix(getComputedStyle(roue).transform);
+      const angle = Math.atan2(m.m12, m.m22) * 180 / Math.PI;
+      cartes.forEach((c, j) => {
+        c.style.setProperty('--redresse', j === k ? (-(angle + k * 36) % 360 + 540) % 360 - 180 + 'deg' : '0deg');
+        let d = ((j - k) % n + n) % n; if (d > n / 2) d -= n;
+        c.classList.toggle('ouverte', d === 0);
+        const ecart = d === 0 ? 0 : Math.sign(d) * (Math.abs(d) === 1 ? 14 : Math.abs(d) === 2 ? 8 : 4);
+        c.style.setProperty('--ecart', ecart + 'deg');
+      });
+    }));
+    document.addEventListener('click', e => { if (!e.target.closest('.carte-ia')) fermer(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
+  })();
+
+  // Page KORA : Korachoupi, la mascotte 3D (mascotte/korachoupi.html), remplace son image dès son premier rendu
+  (() => {
+    const hote = document.querySelector('[data-kora-3d]');
+    if (!hote) return;
+    const f = document.createElement('iframe');
+    f.title = 'Korachoupi, la mascotte de KORA'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.setAttribute('allowtransparency', 'true');
+    f.src = 'mascotte/korachoupi.html?embed&fond=transparent';
+    hote.append(f);
+    addEventListener('message', e => {
+      if (e.source === f.contentWindow && e.data && e.data.korachoupi === 'pret') {
+        hote.classList.add('pret');
+        // elle salue en arrivant
+        setTimeout(() => f.contentWindow.postMessage({ kora: { emotion: 'joyeux', gratter: true } }, '*'), 400);
+      }
+    });
+  })();
+
