@@ -55,6 +55,24 @@ export function contenu(pass, famille) {
 export const coutDemande = (longue) => (longue ? 2 : 1)
 export const plafondJetons = (modele, longue) => (MODELES_PASS[modele]?.jetons || 500) * (longue ? 2 : 1)
 
+/** Numéro béninois (10 chiffres depuis 2024, commence par 01) -> « +22901XXXXXXXX », sinon null. */
+export function normaliserTelephone(saisie) {
+    const c = String(saisie || "").replace(/\D/g, "")
+    if (/^22901\d{8}$/.test(c)) return `+${c}`
+    if (/^01\d{8}$/.test(c)) return `+229${c}`
+    return null
+}
+/** « +22901971234 56 » -> « +229 01 97 12 34 56 » */
+export function afficherTelephone(tel) {
+    const c = String(tel || "").replace(/\D/g, "").replace(/^229/, "")
+    return c.length === 10 ? `+229 ${c.replace(/(\d{2})(?=\d)/g, "$1 ")}` : String(tel || "")
+}
+// Le temps laissé pour valider le paiement sur le téléphone (comme le serveur : achats.limite_paiement)
+export const DELAI_PAIEMENT = 10 * 60e3
+// Maquette : le code « reçu par SMS » est toujours celui-ci (aucun SMS n'est envoyé)
+export const CODE_DEMO = "123456"
+const nouvelId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`)
+
 // ---------------------------------------------------------------------------
 // La réserve de maquette, dans le téléphone
 // ---------------------------------------------------------------------------
@@ -72,7 +90,9 @@ export function creerReserveLocale({ cle = "kora-gt5-pass", maintenant = () => D
             .reduce((n, p) => n + Math.floor((1 - p.utilise) * p.quotas[m.quota] + 1e-6), 0)
     }
     function resume(d) {
-        const passes = actifs(d).sort((a, b) => a.expire - b.expire)
+        const passes = actifs(d).sort((a, b) => a.expire - b.expire).map((p) => ({
+            ...p, restant: Object.fromEntries(Object.entries(p.quotas).map(([q, n]) => [q, Math.floor((1 - p.utilise) * n + 1e-6)])),
+        }))
         const parModele = Object.fromEntries(Object.keys(MODELES_PASS).map((id) => [id, restant(d, id)]))
         const jour = new Date(maintenant()).toDateString()
         return {
@@ -82,9 +102,99 @@ export function creerReserveLocale({ cle = "kora-gt5-pass", maintenant = () => D
         }
     }
 
+    // les notifications du serveur (étape 5, alertes), imitées : même forme que la table notifications
+    const ecouteurs = new Set()
+    function notifier(d, type, texte, donnees = {}) {
+        const n = { id: nouvelId(), type, texte, donnees, lu: false, cree: maintenant() }
+        d.notifs = [n, ...(d.notifs || [])].slice(0, 50)
+        return n
+    }
+    const diffuser = (liste) => liste.forEach((n) => ecouteurs.forEach((f) => { try { f(n) } catch (_) { /* écouteur fautif */ } }))
+    const texteActif = (pass) => {
+        const modele = PASS.find((x) => x.prix === pass.prix)
+        return `Ton Pass ${FAMILLES[pass.famille].nom} ${francs(pass.prix)} est actif : ${contenu(modele, pass.famille)}.`
+    }
+
     return {
         demo: true,
         async etat() { return resume(donnees()) },
+
+        // --- le compte (maquette : aucun SMS, le code est CODE_DEMO) ---
+        async compte() {
+            const c = donnees().compte
+            return c ? { connecte: true, telephone: c.telephone } : { connecte: false }
+        },
+        async envoyerCode(telephone) {
+            if (!normaliserTelephone(telephone)) throw new Error("Numéro invalide")
+            return { demo: true }
+        },
+        async verifierCode(telephone, code) {
+            const tel = normaliserTelephone(telephone)
+            if (!tel) throw new Error("Numéro invalide")
+            if (String(code).trim() !== CODE_DEMO) throw new Error("Code incorrect")
+            const d = donnees()
+            d.compte = { telephone: tel }
+            ecrire(d)
+            return { connecte: true, telephone: tel }
+        },
+        async deconnecter() { const d = donnees(); delete d.compte; ecrire(d) },
+        jeton: async () => null,
+
+        // --- le paiement (étapes 3 et 4) : un achat « en attente », puis la réponse de l'opérateur ---
+        async payer({ passId, famille, proche }) {
+            const d = donnees()
+            if (!d.compte) throw new Error("Connecte-toi d'abord")
+            if (!PASS.find((p) => p.id === passId) || !FAMILLES[famille]) throw new Error("pass inconnu")
+            const beneficiaire = proche ? normaliserTelephone(proche) : null
+            if (proche && !beneficiaire) throw new Error("Numéro du proche invalide")
+            if (beneficiaire && beneficiaire === d.compte.telephone) throw new Error("C'est ton propre numéro : choisis « Pour moi »")
+            const a = { id: nouvelId(), passId, famille, proche: beneficiaire, statut: "en_attente", cree: maintenant(), limite: maintenant() + DELAI_PAIEMENT }
+            d.achats = [a, ...(d.achats || [])].slice(0, 20)
+            ecrire(d)
+            return { achatId: a.id, url: null }
+        },
+        async statutAchat(id) {
+            const a = (donnees().achats || []).find((x) => x.id === id)
+            return a ? { statut: a.statut, limite: a.limite, pass: a.pass || null, proche: a.proche } : { statut: "inconnu" }
+        },
+        /** Maquette seulement : ce que répondrait l'opérateur (« paye », « echoue », « delai »). */
+        async simuler(id, issue) {
+            const d = donnees()
+            const a = (d.achats || []).find((x) => x.id === id)
+            if (!a || a.statut !== "en_attente") return
+            const nouvelles = []
+            if (issue === "delai") a.limite = maintenant() - 1
+            else if (issue === "echoue") {
+                a.statut = "echoue"
+                nouvelles.push(notifier(d, "paiement_echoue", "Le paiement n'a pas abouti. Rien n'a été débité. Tu peux réessayer quand tu veux."))
+            } else if (issue === "paye") {
+                a.statut = "paye"
+                const modele = PASS.find((p) => p.id === a.passId)
+                if (a.proche) {
+                    nouvelles.push(notifier(d, "pass_offert", `Tu as offert un Pass ${FAMILLES[a.famille].nom} ${francs(modele.prix)} au ${afficherTelephone(a.proche)}. Il le retrouve dans KORA.`))
+                } else {
+                    ecrire(d)
+                    a.pass = await this.acheter({ passId: a.passId, famille: a.famille })
+                    const d2 = donnees()
+                    d2.achats = d2.achats.map((x) => (x.id === a.id ? a : x))
+                    nouvelles.push(notifier(d2, "pass_actif", texteActif(a.pass), { pass_id: a.pass.id }))
+                    ecrire(d2)
+                    return diffuser(nouvelles)
+                }
+            }
+            ecrire(d)
+            diffuser(nouvelles)
+        },
+
+        // --- les notifications ---
+        async notifications() { return donnees().notifs || [] },
+        async marquerLues() {
+            const d = donnees()
+            ;(d.notifs || []).forEach((n) => { n.lu = true })
+            ecrire(d)
+        },
+        ecouter(f) { ecouteurs.add(f); return () => ecouteurs.delete(f) },
+
         /** Active un pass payé. En maquette, appelé après le paiement de démonstration. */
         async acheter({ passId, famille }) {
             const modele = PASS.find((p) => p.id === passId)
@@ -111,6 +221,7 @@ export function creerReserveLocale({ cle = "kora-gt5-pass", maintenant = () => D
             const m = MODELES_PASS[modele]
             if (!m || restant(d, modele) < messages) return { ok: false, restant: restant(d, modele) }
             let reste = messages, alerte = null
+            const nouvelles = []
             for (const p of actifs(d).filter((x) => x.famille === m.famille).sort((a, b) => a.expire - b.expire)) {
                 while (reste > 0 && Math.floor((1 - p.utilise) * p.quotas[m.quota] + 1e-6) >= 1) {
                     p.utilise = Math.min(1, p.utilise + 1 / p.quotas[m.quota])
@@ -120,14 +231,112 @@ export function creerReserveLocale({ cle = "kora-gt5-pass", maintenant = () => D
                 if (Object.values(p.quotas).every((q) => Math.floor((1 - p.utilise) * q + 1e-6) < 1)) p.utilise = 1
                 // alertes à 50 %, 80 % et 100 % : une seule fois par seuil et par pass
                 for (const s of SEUILS_ALERTE) {
-                    if (p.utilise >= s - 1e-6 && !p.alertes.includes(s)) { p.alertes.push(s); alerte = { seuil: s, pass: p } }
+                    if (p.utilise >= s - 1e-6 && !p.alertes.includes(s)) {
+                        p.alertes.push(s)
+                        alerte = { seuil: s, pass: p }
+                        const nom = `Pass ${FAMILLES[p.famille].nom} ${francs(p.prix)}`
+                        nouvelles.push(notifier(d, s >= 1 ? "pass_epuise" : s >= 0.8 ? "alerte_80" : "alerte_50",
+                            s >= 1 ? `Ton ${nom} est épuisé. Tu peux en reprendre un, ou continuer en débit réduit gratuit.`
+                                : `Tu as utilisé ${Math.round(s * 100)} % de ton ${nom}.`, { pass_id: p.id }))
+                    }
                 }
                 if (!reste) break
             }
             ecrire(d)
+            diffuser(nouvelles)
             return { ok: true, alerte, restant: restant(d, modele) }
         },
         /** Remet la maquette à zéro (Paramètres, « Effacer mes données »). */
         async effacer() { try { localStorage.removeItem(cle) } catch (_) { /* rien */ } },
+    }
+}
+
+// ---------------------------------------------------------------------------
+// La vraie réserve : Supabase (docs/gt5-pass/GT5-moteur-des-pass.pdf). Mêmes fonctions que la maquette.
+// Ici, le téléphone ne compte rien : il lit son solde (mon_solde), demande un paiement (creer-paiement)
+// et écoute ses notifications. Le décompte se fait sur le serveur (le Space réserve puis confirme).
+// Seule la clé PUBLIQUE (anon) de Supabase est utilisée ici : la RLS ne laisse lire que ses propres lignes.
+// ---------------------------------------------------------------------------
+const SUPABASE_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"
+
+export async function creerReserveSupabase({ url, cle, charger = () => import(SUPABASE_JS) }) {
+    const { createClient } = await charger()
+    const sb = createClient(url, cle, { auth: { persistSession: true, autoRefreshToken: true } })
+    const ecouteurs = new Set()
+    let canal = null
+    const versNotif = (n) => ({ id: n.id, type: n.type, texte: n.texte, donnees: n.donnees || {}, lu: n.lu, cree: Date.parse(n.cree_le) })
+
+    async function utilisateur() { return (await sb.auth.getSession()).data.session?.user || null }
+    // une seule écoute en direct des notifications du compte connecté (étape 5, alertes)
+    async function brancher() {
+        const u = await utilisateur()
+        if (canal) { sb.removeChannel(canal); canal = null }
+        if (!u) return
+        canal = sb.channel(`notifs-${u.id}`)
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `utilisateur=eq.${u.id}` },
+                (ev) => ecouteurs.forEach((f) => { try { f(versNotif(ev.new)) } catch (_) { /* écouteur fautif */ } }))
+            .subscribe()
+    }
+    sb.auth.onAuthStateChange((evt) => { if (evt === "SIGNED_IN" || evt === "SIGNED_OUT") brancher() })
+    brancher()
+
+    return {
+        demo: false,
+        async etat() {
+            if (!(await utilisateur())) return { passes: [], parModele: {}, aDejaEuUnPass: false, debitRestant: 0 }
+            const { data, error } = await sb.rpc("mon_solde")
+            if (error) throw error
+            return { ...data, passes: data.passes.map((p) => ({ ...p, expire: Date.parse(p.expire) })) }
+        },
+        async compte() {
+            const u = await utilisateur()
+            return u ? { connecte: true, telephone: u.phone ? `+${u.phone}` : u.email } : { connecte: false }
+        },
+        async envoyerCode(telephone) {
+            const tel = normaliserTelephone(telephone)
+            if (!tel) throw new Error("Numéro invalide")
+            const { error } = await sb.auth.signInWithOtp({ phone: tel })
+            if (error) throw error
+            return { demo: false }
+        },
+        async verifierCode(telephone, code) {
+            const { data, error } = await sb.auth.verifyOtp({ phone: normaliserTelephone(telephone), token: String(code).trim(), type: "sms" })
+            if (error) throw new Error("Code incorrect ou expiré")
+            return { connecte: true, telephone: `+${data.user.phone}` }
+        },
+        async deconnecter() { await sb.auth.signOut() },
+        /** Le jeton de session, envoyé au Space avec chaque message : il sait ainsi qui décompter. */
+        async jeton() { return (await sb.auth.getSession()).data.session?.access_token || null },
+
+        async payer({ passId, famille, proche }) {
+            const { data, error } = await sb.functions.invoke("creer-paiement", {
+                body: { produit: `${famille}-${passId}`, ...(proche ? { proche: normaliserTelephone(proche) } : {}) },
+            })
+            if (error) {
+                let message = "Le paiement n'a pas pu démarrer"
+                try { message = (await error.context.json()).erreur || message } catch (_) { /* réponse non JSON */ }
+                throw new Error(message)
+            }
+            return { achatId: data.achat_id, url: data.url_paiement || null }
+        },
+        async statutAchat(id) {
+            const { data } = await sb.from("achats").select("statut, limite_paiement, beneficiaire, utilisateur").eq("id", id).maybeSingle()
+            if (!data) return { statut: "inconnu" }
+            let pass = null
+            if (data.statut === "paye") {
+                const r = await sb.from("pass").select("*").eq("achat_id", id).maybeSingle()
+                if (r.data) pass = { ...r.data, prix: r.data.prix_fcfa, expire: Date.parse(r.data.expire_le) }
+            }
+            return { statut: data.statut, limite: Date.parse(data.limite_paiement), pass, proche: data.beneficiaire !== data.utilisateur }
+        },
+        async notifications() {
+            const { data } = await sb.from("notifications").select("*").order("cree_le", { ascending: false }).limit(50)
+            return (data || []).map(versNotif)
+        },
+        async marquerLues() { await sb.from("notifications").update({ lu: true }).eq("lu", false) },
+        ecouter(f) { ecouteurs.add(f); return () => ecouteurs.delete(f) },
+        // le décompte est fait par le Space : rien à faire ici
+        async consommer() { return { ok: true } },
+        async effacer() { await sb.auth.signOut() },
     }
 }

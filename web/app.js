@@ -1,6 +1,6 @@
 import { BULLES_VERDICT, creerBulles } from "./bulles.js"
-import { SPACE_FON, MODELE_EN_LIGNE, CERVEAU_FORT_EN_LIGNE, MODELES_EXTERNES_EN_LIGNE, GT5_PAIEMENT_DEMO, CHARIOW_LIENS } from "./config.js"
-import { PASS, FAMILLES, CATEGORIES, MODELES_PASS, DEBIT_REDUIT, creerReserveLocale, contenu, duree, francs, coutDemande } from "./forfaits.js"
+import { SPACE_FON, MODELE_EN_LIGNE, CERVEAU_FORT_EN_LIGNE, MODELES_EXTERNES_EN_LIGNE, GT5_PAIEMENT_DEMO, SUPABASE_URL, SUPABASE_CLE_PUBLIQUE } from "./config.js"
+import { PASS, FAMILLES, CATEGORIES, MODELES_PASS, DEBIT_REDUIT, CODE_DEMO, DELAI_PAIEMENT, creerReserveLocale, creerReserveSupabase, normaliserTelephone, afficherTelephone, contenu, duree, francs, coutDemande } from "./forfaits.js"
 import { stockageCerveau, chargerCerveau, consulterCerveau, installerCerveau, retirerCerveau, probasRenforcees } from "./cerveau-fort.js"
 import { chargerModele, verifierMiseAJour, stockageNavigateur } from "./maj-modele.js"
 import { estAppli, estAndroid, estBureau, etatBulle, demarrerBulle, arreterBulle, ecouterAppli, chercherMiseAJour, etatMiseAJour, telechargerMiseAJour, installerMiseAJour, surInstallation, nettoyerMisesAJour, etatAppel } from "./natif.js"
@@ -1935,7 +1935,7 @@ majPuceModele()
 // Forfaits IA de GT5 : « les forfaits Internet, mais pour l'IA » (web/forfaits.js).
 // MAQUETTE : les pass sont gardés dans le téléphone ; ils passeront dans une base Supabase, côté serveur.
 // ---------------------------------------------------------------------------
-const reserveGT5 = creerReserveLocale()
+let reserveGT5 = creerReserveLocale()
 async function majSolde() {
     soldeGT5 = await reserveGT5.etat()
     majPuceModele()
@@ -1944,8 +1944,8 @@ async function majSolde() {
 const quand = (t) => new Date(t).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).replace(":", " h ")
 const nomPass = (p) => `Pass ${FAMILLES[p.famille].nom} ${francs(p.prix)}`
 function restantPass(p) {
-    const r = (q) => Math.floor((1 - p.utilise) * q + 1e-6)
-    return p.famille === "pro" ? `${r(p.quotas.opus)} messages Opus 5.5 ou ${r(p.quotas.gemini)} messages Gemini 4 Argon` : `${r(p.quotas.premium)} messages Premium`
+    const r = p.restant || {}
+    return p.famille === "pro" ? `${r.opus || 0} messages Opus 5.5 ou ${r.gemini || 0} messages Gemini 4 Argon` : `${r.premium || 0} messages Premium`
 }
 
 // Pas assez de messages : on le dit et on laisse choisir (jamais de bascule cachée vers un autre modèle)
@@ -2002,12 +2002,35 @@ async function resumerSiBesoin(corps) {
 }
 
 // --- la feuille « Forfaits IA » : le parcours d'achat de MTN et Moov ---
-const achat = { etape: 2, famille: "pro", categorie: "jour", passId: null, pass: null }
+// 2 le pass · 3 le compte puis « pour qui ? » · 4 le paiement (attente, échec, délai) · 5 la confirmation
+const achat = { etape: 2, famille: "pro", categorie: "jour", passId: null, pass: null, pour: "moi", proche: "",
+    ecran: null, tel: "", achatId: null, url: null, limite: 0, erreur: "", suivi: 0 }
+let compteGT5 = { connecte: false }
+// le paiement est-il ouvert ? Démo : oui (rien n'est débité). Vrai paiement : seulement avec Supabase.
+const paiementOuvert = () => (reserveGT5.demo ? GT5_PAIEMENT_DEMO : true)
+
+async function majCompte() {
+    compteGT5 = await reserveGT5.compte().catch(() => ({ connecte: false }))
+    const z = $("gt5-compte")
+    z.hidden = !compteGT5.connecte
+    if (!compteGT5.connecte) return
+    const t = el("span")
+    t.textContent = `Connecté : ${afficherTelephone(compteGT5.telephone)}`
+    const sortir = boutonGT5("Se déconnecter", "gt5-lien", async () => {
+        arreterSuivi()
+        await reserveGT5.deconnecter()
+        await Promise.all([majCompte(), majSolde(), majNotifs()])
+        if (achat.etape > 2) Object.assign(achat, { etape: 3, ecran: null, erreur: "" })
+        afficherAchat()
+    })
+    z.replaceChildren(t, sortir)
+}
 function ouvrirForfaits(famille) {
-    Object.assign(achat, { etape: 2, passId: null, pass: null })
+    arreterSuivi()
+    Object.assign(achat, { etape: 2, passId: null, pass: null, pour: "moi", ecran: null, achatId: null, url: null, erreur: "" })
     if (famille) achat.famille = famille
-    $("gt5-demo").hidden = !GT5_PAIEMENT_DEMO
-    majSolde().then(() => { afficherSolde(); afficherAchat() })
+    $("gt5-demo").hidden = !reserveGT5.demo || !GT5_PAIEMENT_DEMO
+    Promise.all([majSolde(), majCompte()]).then(() => { afficherSolde(); afficherAchat() })
     ouvrirFeuille($("voile-forfaits"))
 }
 function afficherSolde() {
@@ -2035,6 +2058,37 @@ function boutonGT5(texte, classe, action) {
     b.addEventListener("click", action)
     return b
 }
+// un petit formulaire : une étiquette, un champ, un message d'erreur, un bouton
+function formulaireGT5({ etiquette, prefixe, attributs, valeur = "", bouton, envoyer }) {
+    const f = el("form", "gt5-form")
+    const id = `gt5-champ-${attributs.name}`
+    const lab = el("label", "gt5-etiquette")
+    lab.htmlFor = id
+    lab.textContent = etiquette
+    const ligne = el("div", "gt5-champ")
+    if (prefixe) { const s = el("span"); s.textContent = prefixe; ligne.append(s) }
+    const input = el("input")
+    Object.assign(input, { id, value: valeur, required: true, ...attributs })
+    ligne.append(input)
+    const err = el("p", "gt5-erreur")
+    err.setAttribute("role", "alert")
+    err.textContent = achat.erreur
+    err.hidden = !achat.erreur
+    const ok = el("button", "gt5-payer")
+    ok.type = "submit"
+    ok.textContent = bouton
+    f.append(lab, ligne, err, ok)
+    f.addEventListener("submit", async (e) => {
+        e.preventDefault()
+        ok.disabled = true
+        achat.erreur = ""
+        try { await envoyer(input.value) } catch (x) { achat.erreur = x.message || "Ça n'a pas marché. Réessaie." }
+        afficherAchat()
+    })
+    setTimeout(() => input.focus({ preventScroll: true }), 50)
+    return f
+}
+
 function afficherAchat() {
     const zone = $("gt5-achat")
     zone.replaceChildren()
@@ -2042,6 +2096,7 @@ function afficherAchat() {
     etape.textContent = `Étape ${achat.etape} sur 5`
     zone.append(etape)
     const titre = (t) => { const h = el("h3"); h.textContent = t; zone.append(h) }
+    const texte = (t, classe = "gt5-sous") => { const p = el("p", classe); p.textContent = t; zone.append(p); return p }
 
     if (achat.etape === 2) { // la famille, la durée et le volume
         titre("Choisis ton pass")
@@ -2064,7 +2119,7 @@ function afficherAchat() {
         }
         const liste = el("div", "gt5-liste")
         for (const p of PASS.filter((x) => x.categorie === achat.categorie)) {
-            const b = boutonGT5("", "gt5-offre", () => { achat.passId = p.id; achat.etape = 3; afficherAchat() })
+            const b = boutonGT5("", "gt5-offre", () => { Object.assign(achat, { passId: p.id, etape: 3, ecran: null, erreur: "" }); afficherAchat() })
             b.innerHTML = `<b>${francs(p.prix)}</b><span>${echapper(contenu(p, achat.famille))}</span><small>Valable ${duree(p.heures)} · débit réduit gratuit ensuite</small><em>Choisir</em>`
             liste.append(b)
         }
@@ -2073,60 +2128,238 @@ function afficherAchat() {
     }
     const p = PASS.find((x) => x.id === achat.passId)
     const recap = el("div", "gt5-recap")
-    recap.innerHTML = `<b>Pass ${FAMILLES[achat.famille].nom} ${francs(p.prix)}</b><span>${echapper(contenu(p, achat.famille))}</span><small>Valable ${duree(p.heures)}</small>`
-    const retour = boutonGT5("Retour", "gt5-lien", () => { achat.etape -= 1; afficherAchat() })
+    const pour = achat.etape >= 4 ? `<small>Pour : ${achat.pour === "proche" ? echapper(afficherTelephone(achat.proche)) : "moi"}</small>` : ""
+    recap.innerHTML = `<b>Pass ${FAMILLES[achat.famille].nom} ${francs(p.prix)}</b><span>${echapper(contenu(p, achat.famille))}</span><small>Valable ${duree(p.heures)}</small>${pour}`
+    const retour = (vers = achat.etape - 1) => boutonGT5("Retour", "gt5-lien", () => { Object.assign(achat, { etape: vers, ecran: null, erreur: "" }); afficherAchat() })
 
-    if (achat.etape === 3) { // le bénéficiaire
-        titre("Pour qui ?")
-        const moi = boutonGT5("Pour moi", "gt5-offre gt5-choix", () => { achat.etape = 4; afficherAchat() })
-        const proche = boutonGT5("Pour un proche (bientôt, avec les comptes)", "gt5-offre gt5-choix", () => {})
-        proche.disabled = true
-        zone.append(recap, moi, proche, retour)
+    if (achat.etape === 3 && !compteGT5.connecte) { // le compte : le pass est lié au numéro
+        if (achat.ecran !== "code") {
+            titre("Ton numéro Mobile Money")
+            texte("Ton pass est lié à ton numéro : tu le retrouves même si tu changes de téléphone. Tu vas recevoir un code par SMS pour confirmer.")
+            zone.append(formulaireGT5({
+                etiquette: "Numéro de téléphone", prefixe: "+229", valeur: achat.tel.replace(/^\+229/, ""),
+                attributs: { name: "tel", type: "tel", inputMode: "numeric", autocomplete: "tel-national", placeholder: "01 97 00 00 00", maxLength: 14 },
+                bouton: "Recevoir le code",
+                envoyer: async (v) => {
+                    const tel = normaliserTelephone(v)
+                    if (!tel) throw new Error("Ce numéro n'est pas valide : 10 chiffres, il commence par 01.")
+                    await reserveGT5.envoyerCode(tel)
+                    Object.assign(achat, { tel, ecran: "code" })
+                },
+            }), retour())
+            return
+        }
+        titre("Le code reçu par SMS")
+        texte(`Envoyé au ${afficherTelephone(achat.tel)}. Ne le donne à personne : aucun agent GT5 ne te le demandera.`)
+        if (reserveGT5.demo) texte(`Démo : aucun SMS n'est envoyé, le code est ${CODE_DEMO}.`, "gt5-astuce")
+        zone.append(formulaireGT5({
+            etiquette: "Code à 6 chiffres",
+            attributs: { name: "code", type: "text", inputMode: "numeric", autocomplete: "one-time-code", pattern: "[0-9]{6}", maxLength: 6, placeholder: "••••••" },
+            bouton: "Valider",
+            envoyer: async (v) => {
+                await reserveGT5.verifierCode(achat.tel, v)
+                achat.ecran = null
+                await Promise.all([majCompte(), majSolde(), majNotifs()])
+                brancherNotifs()
+            },
+        }))
+        const liens = el("div", "gt5-liens")
+        liens.append(
+            boutonGT5("Changer de numéro", "gt5-lien", () => { Object.assign(achat, { ecran: null, erreur: "" }); afficherAchat() }),
+            boutonGT5("Renvoyer le code", "gt5-lien", async () => { await reserveGT5.envoyerCode(achat.tel).catch(() => {}); toast("Code renvoyé") }))
+        zone.append(liens)
         return
     }
-    if (achat.etape === 4) { // le paiement, par Chariow
-        titre(`Payer ${francs(p.prix)} en Mobile Money`)
-        const info = el("p", "gt5-sous")
-        const lien = CHARIOW_LIENS[`${achat.famille}-${p.prix}`]
+    if (achat.etape === 3) { // le bénéficiaire
+        titre("Pour qui ?")
         zone.append(recap)
-        if (GT5_PAIEMENT_DEMO) {
-            info.textContent = "En vrai, une demande de paiement s'afficherait sur ton téléphone et tu la validerais avec ton code PIN, sur l'écran de ton opérateur. Ne tape jamais ton code PIN dans KORA ni dans aucune autre appli."
-            const payer = boutonGT5("Simuler la validation (démo, rien n'est débité)", "gt5-payer", async (ev) => {
-                ev.currentTarget.disabled = true
-                achat.pass = await reserveGT5.acheter({ passId: p.id, famille: achat.famille })
-                await majSolde()
-                achat.etape = 5
-                afficherAchat()
-            })
-            zone.append(info, payer, retour)
-        } else if (lien) {
-            info.textContent = "Le paiement se fait sur la page sécurisée de Chariow. Ton pass s'activera dès que Chariow confirmera le paiement."
-            const payer = el("a", "gt5-payer")
-            payer.href = lien
-            payer.target = "_blank"
-            payer.rel = "noopener"
-            payer.textContent = `Payer ${francs(p.prix)} avec Chariow`
-            zone.append(info, payer, retour)
-        } else {
-            info.textContent = "Le paiement des pass n'est pas encore ouvert. Reviens bientôt !"
-            zone.append(info, retour)
+        const moi = boutonGT5("", "gt5-offre gt5-choix", () => { Object.assign(achat, { pour: "moi", etape: 4, ecran: null, erreur: "" }); afficherAchat() })
+        moi.innerHTML = `<span>Pour moi</span><small>${echapper(afficherTelephone(compteGT5.telephone))}</small>`
+        const proche = boutonGT5("", "gt5-offre gt5-choix", () => { achat.pour = "proche"; achat.erreur = ""; afficherAchat() })
+        proche.innerHTML = "<span>Pour un proche</span><small>Le pass arrive directement dans son appli KORA</small>"
+        proche.setAttribute("aria-expanded", String(achat.pour === "proche"))
+        zone.append(moi, proche)
+        if (achat.pour === "proche") {
+            zone.append(formulaireGT5({
+                etiquette: "Numéro de ton proche", prefixe: "+229", valeur: achat.proche.replace(/^\+229/, ""),
+                attributs: { name: "proche", type: "tel", inputMode: "numeric", autocomplete: "off", placeholder: "01 97 00 00 00", maxLength: 14 },
+                bouton: "Continuer",
+                envoyer: async (v) => {
+                    const tel = normaliserTelephone(v)
+                    if (!tel) throw new Error("Ce numéro n'est pas valide : 10 chiffres, il commence par 01.")
+                    if (tel === compteGT5.telephone) throw new Error("C'est ton propre numéro : choisis « Pour moi ».")
+                    Object.assign(achat, { proche: tel, etape: 4, ecran: null })
+                },
+            }))
+            texte("Ton proche doit avoir KORA, connecté avec ce numéro. Les crédits ne se revendent pas et ne se remboursent pas.", "gt5-astuce")
         }
+        zone.append(retour(2))
+        return
+    }
+    if (achat.etape === 4 && achat.ecran === "attente") return ecranAttente(zone, p, titre, texte)
+    if (achat.etape === 4 && achat.ecran === "echec") {
+        const c = el("div", "gt5-alerte gt5-rouge")
+        c.innerHTML = "<b>Le paiement n'a pas abouti</b><p>Rien n'a été débité. Ça arrive si le code PIN est refusé, si le solde Mobile Money ne suffit pas ou si la demande a été annulée.</p>"
+        zone.append(recap, c,
+            boutonGT5("Réessayer", "gt5-payer", () => { Object.assign(achat, { ecran: null, erreur: "" }); afficherAchat() }),
+            boutonGT5("Choisir un autre pass", "gt5-lien", () => { Object.assign(achat, { etape: 2, ecran: null }); afficherAchat() }))
+        return
+    }
+    if (achat.etape === 4 && achat.ecran === "delai") {
+        const c = el("div", "gt5-alerte gt5-ambre")
+        c.innerHTML = "<b>Pas de confirmation pour l'instant</b><p>Ton opérateur n'a pas confirmé le paiement dans les 10 minutes. Si ton compte a été débité, ton pass s'activera tout seul dès la confirmation, et tu recevras une notification. Sinon, rien n'est débité.</p>"
+        zone.append(recap, c,
+            boutonGT5("Réessayer", "gt5-payer", () => { Object.assign(achat, { ecran: null, erreur: "" }); afficherAchat() }),
+            boutonGT5("Fermer", "gt5-lien", () => fermerFeuille($("voile-forfaits"))))
+        return
+    }
+    if (achat.etape === 4) { // le paiement
+        titre(`Payer ${francs(p.prix)} en Mobile Money`)
+        zone.append(recap)
+        if (!paiementOuvert()) {
+            texte("Le paiement des pass n'est pas encore ouvert. Reviens bientôt !")
+            zone.append(retour())
+            return
+        }
+        texte(`Une demande de paiement de ${francs(p.prix)} va s'afficher sur ton téléphone. Valide-la avec ton code PIN, sur l'écran de ton opérateur. Ne tape jamais ton code PIN dans KORA ni dans aucune autre appli.`)
+        if (achat.erreur) texte(achat.erreur, "gt5-erreur").setAttribute("role", "alert")
+        const payer = boutonGT5(`Payer ${francs(p.prix)}`, "gt5-payer", async (ev) => {
+            ev.currentTarget.disabled = true
+            achat.erreur = ""
+            try {
+                const r = await reserveGT5.payer({ passId: p.id, famille: achat.famille, proche: achat.pour === "proche" ? achat.proche : null })
+                Object.assign(achat, { achatId: r.achatId, url: r.url, limite: Date.now() + DELAI_PAIEMENT, ecran: "attente" })
+                if (r.url) window.open(r.url, "_blank", "noopener")
+                demarrerSuivi()
+            } catch (x) { achat.erreur = x.message || "Le paiement n'a pas pu démarrer. Réessaie." }
+            afficherAchat()
+        })
+        zone.append(payer, retour())
         return
     }
     // étape 5 : la confirmation, comme le SMS d'un opérateur
-    titre("C'est fait !")
+    titre(achat.pour === "proche" ? "C'est offert !" : "C'est fait !")
     const sms = el("div", "gt5-sms")
-    sms.innerHTML = `<small>GT5</small><p>Ton ${echapper(nomPass(achat.pass))} est actif : ${echapper(contenu(p, achat.famille))}, valables jusqu'au ${echapper(quand(achat.pass.expire))}. Merci !</p>`
+    sms.innerHTML = achat.pour === "proche"
+        ? `<small>GT5</small><p>Tu as offert un Pass ${echapper(FAMILLES[achat.famille].nom)} ${francs(p.prix)} au ${echapper(afficherTelephone(achat.proche))}. Il le retrouve dans son appli KORA. Merci !</p>`
+        : `<small>GT5</small><p>Ton ${echapper(nomPass(achat.pass))} est actif : ${echapper(contenu(p, achat.famille))}, valables jusqu'au ${echapper(quand(achat.pass.expire))}. Merci !</p>`
+    zone.append(sms)
+    if (achat.pour === "proche") return zone.append(boutonGT5("Fermer", "gt5-payer", () => fermerFeuille($("voile-forfaits"))))
     const premier = MODELES.find((m) => MODELES_PASS[m.id]?.famille === achat.famille)
-    const utiliser = boutonGT5(`Discuter avec ${premier.nom}`, "gt5-payer", () => {
+    if (!premier) return
+    zone.append(boutonGT5(`Discuter avec ${premier.nom}`, "gt5-payer", () => {
         reglages.modele = premier.id
         sauverReglages()
         majPuceModele()
         fermerFeuille($("voile-forfaits"))
         saisie.focus()
-    })
-    zone.append(sms, utiliser)
+    }))
 }
+
+// étape 4 : on attend la réponse de l'opérateur (la notification de Chariow arrive au serveur)
+const minutes = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` }
+function ecranAttente(zone, p, titre, texte) {
+    const tel = el("div", "gt5-attente")
+    tel.innerHTML = `<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>`
+    zone.append(tel)
+    titre("Valide le paiement sur ton téléphone")
+    texte(`Une demande de ${francs(p.prix)} s'affiche sur l'écran de ton opérateur (MTN ou Moov). Tape ton code PIN là-bas, jamais dans KORA.`)
+    const m = texte("", "gt5-minuteur")
+    m.id = "gt5-minuteur"
+    m.setAttribute("aria-live", "off")
+    m.textContent = `Temps restant : ${minutes(achat.limite - Date.now())}`
+    if (achat.url) {
+        const a = el("a", "gt5-payer")
+        Object.assign(a, { href: achat.url, target: "_blank", rel: "noopener", textContent: "Ouvrir la page de paiement" })
+        zone.append(a)
+    }
+    if (reserveGT5.demo) { // la maquette : on choisit ce que répondrait l'opérateur
+        const simu = el("div", "gt5-simu")
+        const t = el("p")
+        t.textContent = "Démo : choisis la réponse de l'opérateur"
+        simu.append(t)
+        for (const [nom, issue] of [["Paiement validé", "paye"], ["Paiement refusé", "echoue"], ["Pas de réponse", "delai"]]) {
+            simu.append(boutonGT5(nom, "gt5-onglet", async () => { await reserveGT5.simuler(achat.achatId, issue); verifierAchat() }))
+        }
+        zone.append(simu)
+    }
+    const aide = el("details", "gt5-aide")
+    aide.innerHTML = "<summary>Je n'ai rien reçu</summary><p>Vérifie que ton téléphone a du réseau et que ton solde Mobile Money suffit. La demande peut mettre une minute à arriver. Tu peux aussi annuler et réessayer : rien n'est débité tant que tu n'as pas tapé ton code PIN.</p>"
+    zone.append(aide, boutonGT5("Annuler", "gt5-lien", () => { arreterSuivi(); Object.assign(achat, { ecran: null }); afficherAchat() }))
+}
+function arreterSuivi() { clearInterval(achat.suivi); achat.suivi = 0 }
+function demarrerSuivi() {
+    arreterSuivi()
+    let tic = 0
+    achat.suivi = setInterval(() => {
+        if ($("voile-forfaits").hidden) return arreterSuivi() // la notification prendra le relais
+        const m = $("gt5-minuteur")
+        if (m) m.textContent = `Temps restant : ${minutes(achat.limite - Date.now())}`
+        if (++tic % 3 === 0) verifierAchat()
+    }, 1000)
+}
+async function verifierAchat() {
+    if (achat.etape !== 4 || achat.ecran !== "attente" || !achat.achatId) return
+    const st = await reserveGT5.statutAchat(achat.achatId).catch(() => null)
+    if (!st || achat.ecran !== "attente") return
+    if (st.statut === "paye") {
+        arreterSuivi()
+        Object.assign(achat, { etape: 5, ecran: null, pass: st.pass })
+        await majSolde()
+    } else if (st.statut === "echoue") { arreterSuivi(); achat.ecran = "echec" }
+    else if (st.statut === "expire" || (st.statut === "en_attente" && Date.now() > (st.limite || achat.limite))) { arreterSuivi(); achat.ecran = "delai" }
+    else return
+    afficherAchat()
+}
+
+// --- les notifications (le « SMS » de l'opérateur, les alertes) : la cloche de l'en-tête ---
+let notifsGT5 = []
+let desabonnerNotifs = null
+async function majNotifs() {
+    notifsGT5 = await reserveGT5.notifications().catch(() => [])
+    const nonLues = notifsGT5.filter((n) => !n.lu).length
+    const btn = $("notifs-btn"), pastille = $("notifs-pastille")
+    btn.hidden = !notifsGT5.length
+    pastille.hidden = !nonLues
+    pastille.textContent = nonLues > 9 ? "9+" : String(nonLues)
+    btn.setAttribute("aria-label", nonLues ? `Notifications, ${nonLues} non lue${nonLues > 1 ? "s" : ""}` : "Notifications")
+}
+const TON_NOTIF = { pass_actif: "vert", pass_offert: "vert", paiement_echoue: "rouge", pass_epuise: "rouge", alerte_80: "ambre", alerte_50: "ambre", expire_bientot: "ambre" }
+function ouvrirNotifs() {
+    const liste = $("notifs-liste")
+    liste.replaceChildren()
+    for (const n of notifsGT5) {
+        const li = el("li", `notif notif-${TON_NOTIF[n.type] || "neutre"}`)
+        if (!n.lu) li.classList.add("non-lue")
+        li.innerHTML = `<i aria-hidden="true"></i><div><p>${echapper(n.texte)}</p><small>${echapper(quand(n.cree))}</small></div>`
+        liste.append(li)
+    }
+    $("notifs-vide").hidden = !!notifsGT5.length
+    ouvrirFeuille($("voile-notifs"))
+    reserveGT5.marquerLues().then(majNotifs)
+}
+function brancherNotifs() {
+    desabonnerNotifs?.()
+    desabonnerNotifs = reserveGT5.ecouter((n) => {
+        majNotifs()
+        majSolde()
+        const surLEcran = achat.ecran === "attente" && /^(pass_actif|pass_offert|paiement_echoue)$/.test(n.type)
+        if (surLEcran) return verifierAchat()
+        // en démo, les alertes de décompte sont déjà dites dans la conversation
+        if (reserveGT5.demo && /^(alerte_|pass_epuise)/.test(n.type)) return
+        toast(n.texte)
+    })
+}
+$("notifs-btn").addEventListener("click", ouvrirNotifs)
+
+// la vraie réserve (Supabase) remplace la maquette dès qu'elle est configurée (config.js)
+if (SUPABASE_URL && SUPABASE_CLE_PUBLIQUE && !GT5_PAIEMENT_DEMO) {
+    creerReserveSupabase({ url: SUPABASE_URL, cle: SUPABASE_CLE_PUBLIQUE })
+        .then((r) => { reserveGT5 = r; brancherNotifs(); majSolde(); majNotifs() })
+        .catch(() => { /* hors ligne : la maquette reste, le paiement est fermé */ })
+}
+brancherNotifs()
+majNotifs()
 majSolde()
 
 function remplirReglages() {

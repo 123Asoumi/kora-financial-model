@@ -491,3 +491,47 @@ body:has(#menu-modeles:not([hidden]), #voile-forfaits:not([hidden])) :is(.perso,
 .gt5-sms { padding: 12px 14px; border-radius: 18px 18px 18px 4px; background: #E9F7EF; color: #0B3D22; }
 .gt5-sms small { font-weight: 800; }
 .gt5-sms p { margin: 4px 0 0; font-size: 14.5px; line-height: 1.4; }
+
+/* Forfaits IA : compte, connexion, attente du paiement, notifications */
+.gt5-compte { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 0; font-size: 13.5px; font-weight: 700; color: var(--titre); }
+.gt5-compte .gt5-lien { padding: 4px 2px; font-size: 13px; }
+.gt5-form { display: grid; gap: 8px; }
+.gt5-etiquette { font-size: 13px; font-weight: 800; color: var(--titre); }
+.gt5-champ { display: flex; align-items: center; min-height: 52px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--ligne); overflow: hidden; }
+.gt5-champ:focus-within { box-shadow: inset 0 0 0 2px var(--bois); }
+.gt5-champ span { padding: 0 4px 0 14px; font-weight: 800; color: var(--titre); }
+.gt5-champ input { flex: 1; min-width: 0; height: 52px; padding: 0 14px 0 6px; border: 0; background: none; font: inherit; font-size: 18px; letter-spacing: .04em; color: var(--titre); outline: none; }
+.gt5-erreur { margin: 0; padding: 8px 12px; border-radius: 12px; background: #FDE8E8; color: #8A1C1C; font-size: 13.5px; font-weight: 700; }
+.gt5-astuce { margin: 0; font-size: 13px; padding: 8px 12px; border-radius: 12px; background: #FFF1DC; color: #7A4300; }
+.gt5-liens { display: flex; justify-content: space-between; }
+.gt5-choix { justify-items: start; text-align: left; gap: 2px; padding-block: 10px; }
+.gt5-choix span, .gt5-choix small { grid-area: auto; }
+.gt5-choix span { font-size: 15px; font-weight: 800; }
+.gt5-choix small { font-size: 12.5px; opacity: .7; font-weight: 600; }
+.gt5-choix[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--bois); }
+.gt5-attente { justify-self: center; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--brun-2); color: var(--bois); position: relative; }
+.gt5-attente::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 0 var(--bois); animation: gt5-pouls 1.6s ease-out infinite; }
+@keyframes gt5-pouls { from { box-shadow: 0 0 0 0 rgba(91,71,224,.45); } to { box-shadow: 0 0 0 22px rgba(91,71,224,0); } }
+body.calme .gt5-attente::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .gt5-attente::after { animation: none; } }
+.gt5-achat .gt5-attente + h3 { text-align: center; }
+.gt5-minuteur { margin: 0; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--titre); }
+.gt5-simu { display: grid; gap: 6px; padding: 10px; border-radius: 16px; border: 1.5px dashed #E0A458; background: #FFF8EE; }
+.gt5-simu p { margin: 0; font-size: 12.5px; font-weight: 800; color: #7A4300; }
+.gt5-simu .gt5-onglet { min-height: 40px; font-size: 14px; }
+.gt5-aide summary { cursor: pointer; font-weight: 700; color: var(--bois); }
+.gt5-aide p { margin: 6px 0 0; font-size: 13.5px; }
+.gt5-alerte { padding: 12px 14px; border-radius: 16px; }
+.gt5-alerte b { font-size: 15px; }
+.gt5-alerte p { margin: 4px 0 0; font-size: 14px; line-height: 1.4; }
+.gt5-rouge { background: #FDE8E8; color: #6E1414; }
+.gt5-ambre { background: #FFF1DC; color: #6B3B00; }
+.notifs-btn { position: relative; }
+.notifs-pastille { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #D6336C; color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+.notifs-liste { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.notif { display: grid; grid-template-columns: 10px 1fr; gap: 10px; align-items: start; padding: 12px 14px; border-radius: 16px; background: var(--brun-2); }
+.notif i { width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: #9A93B8; }
+.notif-vert i { background: #1F9D55; } .notif-rouge i { background: #D64545; } .notif-ambre i { background: #E0A458; }
+.notif p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--titre); }
+.notif small { opacity: .65; font-size: 12px; }
+.notif.non-lue { box-shadow: inset 3px 0 0 var(--bois); }

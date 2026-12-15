@@ -562,6 +562,10 @@
       <span class="reseau" id="reseau" data-etat="inconnu" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="reseau-txt">Connexion…</span></span>
     </div>
     <div class="tete-actions">
+      <button class="icone-btn notifs-btn" id="notifs-btn" type="button" aria-label="Notifications" title="Notifications" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+        <b class="notifs-pastille" id="notifs-pastille" aria-hidden="true" hidden></b>
+      </button>
       <button type="button" class="langue-btn" id="langue" aria-pressed="false" title="Écrire en fon">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 3.8 6 3.8 9.5s-1.2 6.9-3.8 9.5c-2.6-2.6-3.8-6-3.8-9.5S9.4 5.1 12 2.5Z"/></svg><span id="langue-txt">FR</span></button>
       <button class="icone-btn" id="nouveau" type="button" aria-label="Nouvelle conversation" title="Nouvelle conversation">
@@ -707,8 +711,21 @@
     </div>
     <p class="aide">Les forfaits Internet, mais pour l'IA. Pas d'abonnement, pas de carte bancaire : tu paies en Mobile Money, seulement quand tu en as besoin.</p>
     <p class="gt5-demo" id="gt5-demo" hidden>Démonstration : aucun paiement réel. Les pass sont gardés sur ce téléphone.</p>
+    <p class="gt5-compte" id="gt5-compte" hidden></p>
     <div class="gt5-solde" id="gt5-solde" aria-live="polite"></div>
     <div class="gt5-achat" id="gt5-achat"></div>
+  </section>
+</div>
+
+<div class="voile" id="voile-notifs" hidden>
+  <section class="feuille" role="dialog" aria-modal="true" aria-labelledby="notifs-titre">
+    <div class="feuille-tete">
+      <h2 id="notifs-titre">Notifications</h2>
+      <button class="icone-btn" data-fermer type="button" aria-label="Fermer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <p class="aide">Tes pass, tes paiements et tes alertes de consommation.</p>
+    <ul class="notifs-liste" id="notifs-liste"></ul>
+    <p class="gt5-vide" id="notifs-vide" hidden>Aucune notification pour l'instant.</p>
   </section>
 </div>
 
@@ -825,7 +842,7 @@
       <button class="secondaire" id="installer" type="button" hidden>Installer l'appli</button>
       <a class="secondaire" id="telecharger" href="https://github.com/123Asoumi/kora-financial-model/releases/latest" target="_blank" rel="noopener">Télécharger l'appli Android</a>
     </div>
-    <p class="aide" id="version">KORA-lite version 1.0.18</p>
+    <p class="aide" id="version">KORA-lite version 1.0.19</p>
     <p class="aide" id="modele-info"></p>
   </section>
 </div>

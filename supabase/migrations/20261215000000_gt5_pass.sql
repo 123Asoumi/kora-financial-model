@@ -108,7 +108,7 @@ create index on public.consommations (statut, cree_le) where statut = 'reservee'
 create table public.notifications (
     id            uuid primary key default gen_random_uuid(),
     utilisateur   uuid not null references auth.users (id) on delete cascade,
-    type          text not null check (type in ('pass_actif', 'alerte_50', 'alerte_80', 'pass_epuise',
+    type          text not null check (type in ('pass_actif', 'pass_offert', 'alerte_50', 'alerte_80', 'pass_epuise',
                                                 'expire_bientot', 'paiement_echoue')),
     texte         text not null,
     donnees       jsonb not null default '{}',
@@ -252,8 +252,22 @@ begin
                 else format('%s messages Premium', v_offre.quota_premium) end,
             to_char((now() + v_offre.validite) at time zone 'Africa/Porto-Novo', 'DD/MM à HH24"h"MI')),
         jsonb_build_object('pass_id', v_pass, 'achat_id', v_achat.id));
+    -- pass offert à un proche : l'acheteur est prévenu aussi
+    if v_achat.beneficiaire <> v_achat.utilisateur then
+        insert into notifications (utilisateur, type, texte, donnees)
+        values (v_achat.utilisateur, 'pass_offert',
+            format('Tu as offert un Pass %s %s F au +%s. Il le retrouve dans KORA.', initcap(v_famille), v_achat.prix_fcfa,
+                   (select phone from auth.users where id = v_achat.beneficiaire)),
+            jsonb_build_object('achat_id', v_achat.id));
+    end if;
     return v_pass;
 end $$;
+
+-- « Pour un proche » : retrouver le compte KORA d'un numéro (+229…). Serveur seulement.
+create or replace function public.utilisateur_par_telephone(p_telephone text) returns uuid
+language sql stable security definer set search_path = public, auth as $$
+    select id from auth.users where phone = regexp_replace(p_telephone, '\D', '', 'g') limit 1
+$$;
 
 create or replace function public.echec_achat(p_reference text) returns void
 language plpgsql security definer set search_path = public as $$

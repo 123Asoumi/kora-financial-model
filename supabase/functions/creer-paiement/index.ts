@@ -44,14 +44,25 @@ Deno.serve(async (req) => {
     const { data: { user } } = await admin.auth.getUser(jeton)
     if (!user) return repondre({ erreur: "connexion requise" }, 401)
 
-    const { produit } = await req.json().catch(() => ({}))
+    const { produit, proche } = await req.json().catch(() => ({}))
     if (typeof produit !== "string") return repondre({ erreur: "produit manquant" }, 400)
 
-    // le prix vient du catalogue côté serveur, jamais du téléphone
-    const { data: achat, error } = await admin.rpc("creer_achat", { p_utilisateur: user.id, p_produit: produit })
-    if (error) return repondre({ erreur: error.message }, 400)
+    // le pass doit être en vente sur Chariow avant de créer quoi que ce soit
     const { data: prod } = await admin.from("produits").select("chariow_produit_id").eq("id", produit).single()
     if (!prod?.chariow_produit_id) return repondre({ erreur: "pass pas encore en vente" }, 409)
+
+    // « Pour un proche » : il doit déjà avoir un compte KORA (son numéro)
+    let beneficiaire: string | null = null
+    if (proche) {
+        const { data } = await admin.rpc("utilisateur_par_telephone", { p_telephone: String(proche) })
+        if (!data) return repondre({ erreur: "Ce numéro n'a pas encore de compte KORA. Demande à ton proche d'installer KORA et de s'y connecter." }, 404)
+        if (data === user.id) return repondre({ erreur: "C'est ton propre numéro : choisis « Pour moi »." }, 400)
+        beneficiaire = data
+    }
+
+    // le prix vient du catalogue côté serveur, jamais du téléphone
+    const { data: achat, error } = await admin.rpc("creer_achat", { p_utilisateur: user.id, p_produit: produit, p_beneficiaire: beneficiaire })
+    if (error) return repondre({ erreur: error.message }, 400)
 
     try {
         const url = await demanderPaiementChariow({

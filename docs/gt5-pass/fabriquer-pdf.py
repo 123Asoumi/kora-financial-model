@@ -81,7 +81,7 @@ CORPS = f"""
   <p class="sur">GT5 · l'opérateur de l'IA</p>
   <h1>Le moteur des pass IA</h1>
   <p class="sous">Architecture des données Supabase et branchement Chariow</p>
-  <p class="meta">Document technique · version 1 · 15 décembre 2026</p>
+  <p class="meta">Document technique · version 2 · 15 décembre 2026</p>
   <div class="encadre">
     <p><b>En une phrase :</b> les pass s'achètent en Mobile Money via Chariow, et c'est Supabase qui
     garde le compteur de chaque client — comme le système de facturation d'un opérateur. Le téléphone
@@ -177,6 +177,7 @@ Tout reste en nombres entiers exacts, et « 16 Opus <i>ou</i> 25 Gemini » tombe
 <tr><td>mon_solde()</td><td>l'app</td><td>le solde du client connecté : pass actifs, messages restants par modèle, débit réduit restant</td></tr>
 <tr><td>creer_achat(utilisateur, produit)</td><td>creer-paiement</td><td>crée l'achat en attente au prix du catalogue ; 3 paiements en attente au plus</td></tr>
 <tr><td>activer_pass(reference, vente, montant, devise)</td><td>webhook-chariow</td><td>vérifie montant et devise, crée le pass, écrit la notification ; <b>rejouable sans doublon</b></td></tr>
+<tr><td>utilisateur_par_telephone(tel)</td><td>creer-paiement</td><td>« Pour un proche » : retrouve le compte KORA d'un numéro (le proche doit avoir un compte)</td></tr>
 <tr><td>echec_achat(reference)</td><td>webhook-chariow</td><td>marque l'échec et prévient le client (rien n'a été débité)</td></tr>
 <tr><td>reserver(utilisateur, modele, 1 ou 2)</td><td>Space</td><td>bloque le coût, d'abord sur le pass qui expire le plus tôt ; rend null si solde insuffisant</td></tr>
 <tr><td>confirmer(reservation)</td><td>Space</td><td>valide le décompte, déclenche les alertes 50 / 80 / 100 %</td></tr>
@@ -239,14 +240,15 @@ et l'exemple de la doc la lit dans l'en-tête <code>x-chariow-signature</code>. 
 en attente par numéro de téléphone + produit + montant. C'est moins sûr ; à n'utiliser que si nécessaire.</p>
 
 <h2>10. Le branchement de l'app et du Space (équipe KORA)</h2>
-<p><b>L'app</b> garde la même interface qu'aujourd'hui (<code>web/forfaits.js</code> : <code>etat</code>, <code>acheter</code>),
-seul l'intérieur change :</p>
+<p><b>L'app est prête</b> : <code>web/forfaits.js</code> contient déjà le mode Supabase (<code>creerReserveSupabase</code>),
+avec les écrans de connexion (numéro + code SMS), « Pour qui ? », l'attente du paiement (validé, refusé, délai dépassé)
+et la cloche des notifications. Pour l'activer, il suffit de remplir dans <code>web/config.js</code> :
+<code>SUPABASE_URL</code>, <code>SUPABASE_CLE_PUBLIQUE</code> (clé <b>anon</b>), et de passer <code>GT5_PAIEMENT_DEMO</code> à false.</p>
 <ul>
-<li><code>etat()</code> → <code>supabase.rpc('mon_solde')</code>, qui rend la même forme que la maquette
-    (<code>passes, parModele, aDejaEuUnPass, debitRestant</code>).</li>
-<li><code>acheter()</code> → <code>supabase.functions.invoke('creer-paiement', {{ body: {{ produit: 'pro-p500' }} }})</code>,
-    puis attente de la notification <code>pass_actif</code> (Realtime).</li>
-<li>Le décompte quitte le téléphone : c'est le Space qui le fait.</li>
+<li>Solde : <code>supabase.rpc('mon_solde')</code> ; connexion : <code>signInWithOtp</code> / <code>verifyOtp</code> (type sms).</li>
+<li>Achat : <code>supabase.functions.invoke('creer-paiement', {{ body: {{ produit: 'pro-p500', proche?: '+22901…' }} }})</code>,
+    puis lecture du statut de l'achat toutes les 3 s et écoute en direct de <code>notifications</code>.</li>
+<li>Le décompte quitte le téléphone : c'est le serveur qui le fait.</li>
 </ul>
 <p><b>Le Space</b> reçoit le jeton de session du client avec chaque message, vérifie qui il est auprès de Supabase,
 puis : <code>reserver</code> → appel du modèle → <code>confirmer</code> ou <code>annuler</code>. Il renvoie la réponse,
@@ -276,8 +278,8 @@ une réponse (la réservation doit être annulée par <code>entretien()</code> a
 <li><b>Comptes :</b> téléphone + SMS ou e-mail + code (coût du fournisseur SMS).</li>
 <li><b>Conservation des achats :</b> aujourd'hui, supprimer un compte supprime ses achats. La comptabilité impose
 peut-être de les garder (anonymisés) : à valider avant la mise en production.</li>
-<li><b>Plus tard :</b> « pour un proche » (le champ <code>beneficiaire</code> existe déjà), transfert de crédits
-avec plafond, report des crédits non utilisés, rapports entreprises (sans contenu des conversations).</li>
+<li><b>Plus tard :</b> transfert de crédits avec plafond, report des crédits non utilisés, rapports entreprises
+(sans contenu des conversations). « Pour un proche » est déjà prévu : le proche reçoit le pass, l'acheteur une notification.</li>
 </ul>
 
 <h2 class="annexe">Annexe A · Migration SQL</h2>

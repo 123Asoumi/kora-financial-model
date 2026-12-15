@@ -25,6 +25,8 @@ export const MODELES_EXTERNES_EN_LIGNE = true
 // et le pass est gardé dans le téléphone (web/forfaits.js). À mettre à false seulement quand la base
 // Supabase et la notification de paiement Chariow (vérifiée par sa signature) seront branchées.
 export const GT5_PAIEMENT_DEMO = true
-// CHARIOW_LIENS : la page de paiement Chariow de chaque pass, par famille et par prix,
-// par exemple { "pro-500": "https://…", "premium-500": "https://…" }. Vide = pas encore créés sur Chariow.
-export const CHARIOW_LIENS = {}
+// SUPABASE : la vraie réserve des pass (comptes, soldes, paiements Chariow vérifiés côté serveur).
+// Voir docs/gt5-pass/GT5-moteur-des-pass.pdf. Seule la clé PUBLIQUE (anon) va ici, jamais la clé service_role.
+// Vide = maquette (pass gardés sur le téléphone). Utilisée seulement quand GT5_PAIEMENT_DEMO = false.
+export const SUPABASE_URL = ""
+export const SUPABASE_CLE_PUBLIQUE = ""
