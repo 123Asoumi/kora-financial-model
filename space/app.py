@@ -19,6 +19,11 @@ Deux routes, utilisées par l'application KORA (https://kora-0-01.vercel.app) :
 - /discuter (question, contexte, historique) : l'assistant de KORA répond aux questions de
     l'utilisateur (Qwen3-4B-Instruct, Apache 2.0). Le verdict « arnaque ou pas » vient toujours
     du modèle KORA-lite, sur le téléphone : l'assistant l'explique, il ne le remplace pas.
+- /discuter_modele (modele, question, contexte, historique) : la même discussion, mais avec un grand
+    modèle choisi par l'utilisateur dans la barre de saisie : Claude Fable 5.2 et Claude Opus 5.5
+    (Anthropic), Gemini 4 Argon (Google), GPT-6.3 Astra (OpenAI). Les clés restent sur le serveur,
+    dans les secrets du Space : ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY. Un modèle sans clé,
+    ou en panne, renvoie "" : l'application répond alors avec ses fiches, sans jamais d'erreur.
 """
 import json
 import os
@@ -218,6 +223,99 @@ def discuter(question, contexte="", historique="[]"):
     return _generer_reponse(messages)
 
 
+# ---------------------------------------------------------------- grands modèles en ligne (au choix)
+# Identifiants exacts des API (vérifiés le 15/12/2026). Aucun GPU : de simples appels réseau.
+MODELES_EXTERNES = {
+    "claude-fable-5-2": "anthropic",
+    "claude-opus-5-5": "anthropic",
+    "gemini-4-argon": "google",
+    "gpt-6.3-astra": "openai",
+}
+CLES = {"anthropic": "ANTHROPIC_API_KEY", "google": "GEMINI_API_KEY", "openai": "OPENAI_API_KEY"}
+_clients = {}
+
+
+def _client(fournisseur):
+    """Le client de l'API, créé au premier appel ; None si la clé n'est pas dans les secrets du Space."""
+    if fournisseur in _clients:
+        return _clients[fournisseur]
+    if not os.environ.get(CLES[fournisseur]):
+        return None
+    if fournisseur == "anthropic":
+        import anthropic
+        c = anthropic.Anthropic(timeout=50.0)
+    elif fournisseur == "google":
+        from google import genai
+        c = genai.Client(api_key=os.environ[CLES["google"]])
+    else:
+        from openai import OpenAI
+        c = OpenAI(timeout=50.0)
+    _clients[fournisseur] = c
+    return c
+
+
+def _repondre_anthropic(client, modele, systeme, messages):
+    # Réponses courtes pour un téléphone : effort bas. Si le modèle refuse, l'API relance la même
+    # demande sur un modèle de secours (fallbacks "default").
+    reponse = client.beta.messages.create(
+        model=modele,
+        max_tokens=2000,
+        system=systeme,
+        messages=messages,
+        output_config={"effort": "low"},
+        betas=["server-side-fallback-2026-07-01"],
+        fallbacks="default",
+    )
+    if reponse.stop_reason == "refusal":
+        return ""
+    return "".join(b.text for b in reponse.content if b.type == "text").strip()
+
+
+def _repondre_google(client, modele, systeme, messages):
+    from google.genai import types
+    contenus = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part(text=m["content"])])
+                for m in messages]
+    reponse = client.models.generate_content(
+        model=modele, contents=contenus, config=types.GenerateContentConfig(system_instruction=systeme))
+    return (reponse.text or "").strip()
+
+
+def _repondre_openai(client, modele, systeme, messages):
+    reponse = client.responses.create(model=modele, instructions=systeme, input=messages)
+    return (reponse.output_text or "").strip()
+
+
+def discuter_modele(modele, question, contexte="", historique="[]"):
+    """Comme /discuter, mais avec le grand modèle choisi. "" si le modèle n'est pas branché ou échoue."""
+    fournisseur = MODELES_EXTERNES.get(str(modele))
+    question = _propre(question)
+    if not fournisseur or not question:
+        return ""
+    client = _client(fournisseur)
+    if client is None:
+        print(f"KORA : {modele} demandé, mais {CLES[fournisseur]} n'est pas dans les secrets du Space")
+        return ""
+    try:
+        passe = json.loads(historique or "[]")
+    except (TypeError, ValueError):
+        passe = []
+    passe = [{"role": m["role"], "content": str(m["content"])[:800]} for m in passe
+             if isinstance(m, dict) and m.get("role") in ("user", "assistant") and m.get("content")][-8:]
+    # l'historique doit commencer par l'utilisateur
+    while passe and passe[0]["role"] != "user":
+        passe.pop(0)
+    systeme = CONSIGNES
+    if _propre(contexte):
+        systeme += "\n\nContexte (message analysé par le modèle KORA) :\n" + str(contexte)[:1500]
+    messages = [*passe, {"role": "user", "content": question[:800]}]
+    repondre = {"anthropic": _repondre_anthropic, "google": _repondre_google, "openai": _repondre_openai}[fournisseur]
+    try:
+        return repondre(client, modele, systeme, messages)[:2500]
+    except Exception as e:  # panne, quota, clé refusée : l'application répond avec ses fiches
+        print(f"KORA : {modele} a échoué : {type(e).__name__}: {str(e)[:200]}")
+        return ""
+
+
 # ---------------------------------------------------------------- interface
 with gr.Blocks(title="KORA — service fon et discussion") as demo:
     gr.Markdown(f"# 🪕 KORA — service fon et discussion\n"
@@ -251,5 +349,12 @@ with gr.Blocks(title="KORA — service fon et discussion") as demo:
         h = gr.Textbox(label="Historique (JSON)", value="[]")
         r = gr.Textbox(label="Réponse de KORA", lines=4)
         gr.Button("Demander à KORA", variant="primary").click(discuter, [q, c, h], r, api_name="discuter")
+    with gr.Tab("Grands modèles"):
+        mm = gr.Dropdown(list(MODELES_EXTERNES), value="claude-opus-5-5", label="Modèle")
+        qm = gr.Textbox(label="Question", lines=2)
+        cm = gr.Textbox(label="Contexte (verdict de KORA)", lines=3)
+        hm = gr.Textbox(label="Historique (JSON)", value="[]")
+        rm = gr.Textbox(label="Réponse", lines=4)
+        gr.Button("Demander", variant="primary").click(discuter_modele, [mm, qm, cm, hm], rm, api_name="discuter_modele", concurrency_limit=4)
 
 demo.queue(max_size=16).launch()

@@ -15,3 +15,8 @@ export const MODELE_EN_LIGNE = "https://raw.githubusercontent.com/123Asoumi/kora
 // KORA-lite sur les vrais messages ("adopte": true), téléchargé seulement avec l'accord de l'utilisateur et en Wi-Fi.
 // "" = jamais proposé : KORA-lite seul.
 export const CERVEAU_FORT_EN_LIGNE = ""
+// MODELES_EXTERNES_EN_LIGNE : les grands modèles au choix dans la barre de saisie (Claude Fable 5.2, Claude Opus 5.5,
+// Gemini 4 Argon, GPT-6.3 Astra), appelés par le Space (route /discuter_modele) qui garde les clés secrètes.
+// Ils répondent aux questions ; le verdict « arnaque ou pas » reste celui de KORA-lite, sur le téléphone.
+// false = cachés du menu.
+export const MODELES_EXTERNES_EN_LIGNE = true

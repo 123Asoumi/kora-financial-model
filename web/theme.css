@@ -380,7 +380,9 @@ body.s-chat .compo { padding-left: 12px; }
   display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 20px;
   background: #fff; box-shadow: inset 0 0 0 1px var(--brun-3), 0 18px 40px -18px rgba(30,21,53,.5);
 }
+.menu-modeles { max-height: min(70vh, 560px); overflow-y: auto; overscroll-behavior: contain; }
 .menu-modeles[hidden] { display: none; }
+.modele-rubrique { margin: 6px 12px 2px; padding-top: 8px; border-top: 1px solid var(--brun-3); font-size: 12px; font-weight: 800; opacity: .7; }
 .modele-choix {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px; border: 0; border-radius: 14px;
   background: transparent; color: var(--titre); font: inherit; text-align: left; cursor: pointer;
@@ -441,3 +443,6 @@ body.s-chat .compo { padding-left: 12px; }
   body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) .micro { margin-left: auto; }
   body.s-chat .barre-chat:is(:focus-within, :has(textarea:not(:placeholder-shown))) .micro[hidden] + .envoyer { margin-left: auto; }
 }
+
+/* menu des modèles ouvert : la mascotte s'efface le temps du choix (elle passerait devant le menu) */
+body:has(#menu-modeles:not([hidden])) :is(.perso, .perso-bulle, .poignee) { opacity: 0; pointer-events: none; transition: opacity .15s ease; }

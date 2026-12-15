@@ -1,5 +1,5 @@
 import { BULLES_VERDICT, creerBulles } from "./bulles.js"
-import { SPACE_FON, ASSISTANT_EN_LIGNE, MODELE_EN_LIGNE, CERVEAU_FORT_EN_LIGNE } from "./config.js"
+import { SPACE_FON, ASSISTANT_EN_LIGNE, MODELE_EN_LIGNE, CERVEAU_FORT_EN_LIGNE, MODELES_EXTERNES_EN_LIGNE } from "./config.js"
 import { stockageCerveau, chargerCerveau, consulterCerveau, installerCerveau, retirerCerveau, probasRenforcees } from "./cerveau-fort.js"
 import { chargerModele, verifierMiseAJour, stockageNavigateur } from "./maj-modele.js"
 import { estAppli, estAndroid, estBureau, etatBulle, demarrerBulle, arreterBulle, ecouterAppli, chercherMiseAJour, etatMiseAJour, telechargerMiseAJour, installerMiseAJour, surInstallation, nettoyerMisesAJour, etatAppel } from "./natif.js"
@@ -369,8 +369,11 @@ async function traduire(texte, sens) {
 
 // L'assistant de KORA (modèle de langage dans le Space) : il répond aux questions, à partir du verdict.
 async function demanderAssistant(question) {
-    const r = await appelerService("/discuter",
-        { question, contexte: contexteVerdict(), historique: JSON.stringify(historique.slice(-8)) }, DELAI_ASSISTANT)
+    const donnees = { question, contexte: contexteVerdict(), historique: JSON.stringify(historique.slice(-8)) }
+    // un grand modèle choisi dans la barre de saisie (Claude, Gemini, GPT) : par le Space, qui garde les clés
+    const r = modeleExterne()
+        ? await appelerService("/discuter_modele", { modele: reglages.modele, ...donnees }, DELAI_ASSISTANT)
+        : await appelerService("/discuter", donnees, DELAI_ASSISTANT)
     return String(r.data[0] ?? "").trim()
 }
 function contexteVerdict() {
@@ -398,8 +401,9 @@ function estQuestion(fr) {
 }
 let assistantEnPanne = 0
 const assistantDispo = () => ASSISTANT_EN_LIGNE && serviceDispo()
-// l'assistant libre ne répond que si on l'a choisi dans la barre de saisie (puce du modèle)
-const assistantEnLigne = () => assistantDispo() && reglages.modele === "assistant"
+// l'assistant libre ne répond que si on l'a choisi dans la barre de saisie (puce du modèle) :
+// KORA assistant (Qwen3-4B) ou un grand modèle (Claude, Gemini, GPT)
+const assistantEnLigne = () => (assistantDispo() && reglages.modele === "assistant") || !!modeleExterne()
 async function converser(fr) {
     // KORA-lite n'est pas un modèle conversationnel : il répond aux questions d'aide qu'une fiche
     // écrite à la main couvre (reponses.js), et pour tout le reste il montre comment l'utiliser.
@@ -419,6 +423,7 @@ async function converser(fr) {
     if (enLigne && Date.now() - assistantEnPanne > 600000) {
         try {
             reponse = await demanderAssistant(fr)
+            if (!reponse && modeleExterne()) toast(`${modeleExterne().nom} n'a pas répondu : je te réponds avec mes fiches`)
         } catch (e) {
             reponse = ""
             if (/quota|runs limit|exceeded|too many/i.test(String(e?.message || e))) assistantEnPanne = Date.now()
@@ -1778,7 +1783,16 @@ const MODELES = [
     { id: "lite", nom: "KORA-lite", desc: "Rapide, dans ton téléphone, même sans internet" },
     { id: "renforce", nom: "KORA renforcé", desc: "Plus précis sur les arnaques (AfroXLMR distillé), dans le téléphone" },
     { id: "assistant", nom: "KORA assistant", desc: "Répond aussi à tes questions libres (Qwen3-4B, en ligne)" },
-]
+    // les grands modèles : ils répondent aux questions, le verdict reste celui de KORA-lite
+    { id: "claude-fable-5-2", nom: "Claude Fable 5.2", desc: "Anthropic : le plus puissant, pour les questions difficiles", externe: "Anthropic" },
+    { id: "claude-opus-5-5", nom: "Claude Opus 5.5", desc: "Anthropic : précis et rapide", externe: "Anthropic" },
+    { id: "gemini-4-argon", nom: "Gemini 4 Argon", desc: "Google : le modèle phare de Gemini", externe: "Google" },
+    { id: "gpt-6.3-astra", nom: "GPT-6.3 Astra", desc: "OpenAI : le modèle phare de GPT", externe: "OpenAI" },
+].filter((m) => !m.externe || MODELES_EXTERNES_EN_LIGNE)
+const modeleExterne = () => {
+    const m = MODELES.find((x) => x.id === reglages.modele && x.externe)
+    return m && serviceDispo() ? m : null
+}
 function etatModele(id) {
     if (id === "lite") return { dispo: true }
     if (id === "renforce") {
@@ -1791,6 +1805,7 @@ function etatModele(id) {
         if (ASSISTANT_EN_LIGNE) return { dispo: false, note: "Avec internet" }
         return { dispo: false, note: "Bientôt" }
     }
+    if (MODELES.some((m) => m.id === id && m.externe)) return serviceDispo() ? { dispo: true, note: "En ligne" } : { dispo: false, note: "Avec internet" }
     return { dispo: false }
 }
 const modeleActif = () => (etatModele(reglages.modele).dispo ? reglages.modele : "lite")
@@ -1804,6 +1819,11 @@ function remplirMenuModeles() {
     menu.replaceChildren()
     const actif = modeleActif()
     for (const m of MODELES) {
+        if (m.externe && !menu.querySelector(".modele-rubrique")) {
+            const t = el("p", "modele-rubrique")
+            t.textContent = "Grands modèles, en ligne : ils répondent à tes questions"
+            menu.append(t)
+        }
         const e = etatModele(m.id)
         const b = el("button", "modele-choix")
         b.type = "button"
@@ -1840,7 +1860,9 @@ $("menu-modeles").addEventListener("click", (ev) => {
     sauverReglages()
     majPuceModele()
     fermerMenuModeles(true)
-    toast(`${m.nom} : ${m.desc.charAt(0).toLowerCase()}${m.desc.slice(1)}`)
+    // un grand modèle reçoit tes questions : on le dit clairement (le verdict reste dans le téléphone)
+    if (m.externe) toast(`${m.nom} : tes questions seront envoyées à ${m.externe}. Le verdict reste fait par KORA-lite, dans ton téléphone.`)
+    else toast(`${m.nom} : ${m.desc.charAt(0).toLowerCase()}${m.desc.slice(1)}`)
 })
 $("menu-modeles").addEventListener("keydown", (ev) => {
     const choix = [...$("menu-modeles").querySelectorAll(".modele-choix")]
