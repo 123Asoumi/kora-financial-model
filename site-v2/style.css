@@ -182,6 +182,14 @@
   .famille.sombre .modeles li { background: rgba(255,255,255,.08); }
   .modeles li small { font-weight: 500; color: var(--gris); font-size: 12px; }
   .famille.sombre .modeles li small { color: var(--gris); }
+  .modeles li .nom { display: flex; align-items: center; gap: 12px; }
+  .logo-modele { width: 36px; height: 36px; flex: none; border-radius: 9px; object-fit: cover; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+  .logo-kora { width: 72px; height: 72px; border-radius: 16px; object-fit: cover; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+  .logos-modeles { margin-top: 28px; display: grid; gap: 12px; }
+  .logos-modeles > div { display: flex; flex-wrap: wrap; gap: 16px; }
+  .logos-modeles figure { margin: 0; display: grid; justify-items: center; gap: 6px; width: 76px; text-align: center; font-size: 12px; color: var(--gris); }
+  .logos-modeles img { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; box-shadow: 0 0 0 1px rgba(255,255,255,.12); transition: transform .3s var(--ressort); }
+  .logos-modeles figure:hover img { transform: translateY(-3px) scale(1.06); }
   .note-marques { margin-top: 18px; color: var(--gris); font-size: 13px; }
 
   /* ---------- Les pass ---------- */
