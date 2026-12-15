@@ -361,7 +361,8 @@
   .lettre { width: min(720px, calc(100% - 32px)); margin: 0 auto; }
   .kora-3d { width: 120px; height: auto; margin: 0 0 28px -6px; filter: drop-shadow(0 24px 30px rgba(0,0,0,.6)); animation: flotte 5s ease-in-out infinite; }
   @keyframes flotte { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-10px) rotate(4deg); } }
-  .kora-page h1 { font-size: clamp(48px, 8vw, 84px); letter-spacing: -.045em; }
+  .kora-page h1 { font-size: clamp(40px, 6.4vw, 68px); letter-spacing: -.045em; }
+  .lettre .texte strong { color: var(--encre); }
   .sous-titre { margin-top: 10px; color: var(--gris); font-size: 19px; }
   .phrase { margin: 64px 0 0; padding: 0; }
   .phrase .guillemet { display: block; font: 700 64px/0.6 var(--titre); color: var(--accent); margin-bottom: 14px; }
