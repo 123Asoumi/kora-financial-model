@@ -423,6 +423,17 @@
   .lettre .texte .exemple { margin-top: -12px; text-align: left; }
   .signature { color: var(--encre); font-weight: 600; }
   .lettre > .actions { margin-top: 40px; }
+  .kora-infos { padding: 24px 0 96px; }
+  .kora-infos h2 { margin: 8px 0 28px; font-size: clamp(30px, 4.6vw, 44px); letter-spacing: -.035em; }
+  .kora-infos .infos { display: grid; gap: 14px; }
+  .kora-infos .info { padding: 22px; display: grid; gap: 10px; }
+  .kora-infos .info h3 { font-size: 20px; }
+  .kora-infos .info p { color: #D5DBD6; font-size: 15.5px; line-height: 1.65; }
+  .kora-infos .gratuit { border-color: rgba(0,210,69,.5); background: var(--accent-pale); }
+  .kora-infos .prix-gratuit { font: 700 34px/1 var(--titre); color: var(--accent); }
+  .kora-infos .verdict { margin-top: 28px; }
+  .kora-infos .exemple { text-align: left; }
+  @media (min-width: 760px) { .kora-infos .infos { grid-template-columns: 1fr 1fr; } .kora-infos .gratuit { grid-column: 1 / -1; } }
 
   /* ---------- Tablette (768 px et plus) ---------- */
   @media (min-width: 768px) {
