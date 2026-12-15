@@ -183,13 +183,12 @@
   .modeles li small { font-weight: 500; color: var(--gris); font-size: 12px; }
   .famille.sombre .modeles li small { color: var(--gris); }
   .modeles li .nom { display: flex; align-items: center; gap: 12px; }
-  .logo-modele { width: 36px; height: 36px; flex: none; border-radius: 9px; object-fit: cover; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
-  .logo-kora { width: 72px; height: 72px; border-radius: 16px; object-fit: cover; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+  .logo-modele { width: 28px; height: 28px; flex: none; object-fit: contain; }
   .logos-modeles { margin-top: 28px; display: grid; gap: 12px; }
   .logos-modeles > div { display: flex; flex-wrap: wrap; gap: 16px; }
-  .logos-modeles figure { margin: 0; display: grid; justify-items: center; gap: 6px; width: 76px; text-align: center; font-size: 12px; color: var(--gris); }
-  .logos-modeles img { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; box-shadow: 0 0 0 1px rgba(255,255,255,.12); transition: transform .3s var(--ressort); }
-  .logos-modeles figure:hover img { transform: translateY(-3px) scale(1.06); }
+  .logos-modeles figure { margin: 0; display: grid; justify-items: center; gap: 8px; width: 76px; text-align: center; font-size: 12px; color: var(--gris); }
+  .logos-modeles img { width: 44px; height: 44px; object-fit: contain; transition: transform .3s var(--ressort); }
+  .logos-modeles figure:hover img { transform: translateY(-3px) scale(1.08); }
   .note-marques { margin-top: 18px; color: var(--gris); font-size: 13px; }
 
   /* ---------- Les pass ---------- */
@@ -357,6 +356,23 @@
     box-shadow: 0 0 0 2px var(--accent, #00D245), 0 0 34px -4px rgba(0,210,69,.55), 0 30px 60px -20px rgba(0,0,0,.9); }
   @keyframes roue { to { transform: rotate(360deg); } }
 
+  /* ---------- Page KORA : présentation en une colonne ---------- */
+  .kora-page { padding-top: 112px; }
+  .lettre { width: min(720px, calc(100% - 32px)); margin: 0 auto; }
+  .kora-3d { width: 120px; height: auto; margin: 0 0 28px -6px; filter: drop-shadow(0 24px 30px rgba(0,0,0,.6)); animation: flotte 5s ease-in-out infinite; }
+  @keyframes flotte { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-10px) rotate(4deg); } }
+  .kora-page h1 { font-size: clamp(48px, 8vw, 84px); letter-spacing: -.045em; }
+  .sous-titre { margin-top: 10px; color: var(--gris); font-size: 19px; }
+  .phrase { margin: 64px 0 0; padding: 0; }
+  .phrase .guillemet { display: block; font: 700 64px/0.6 var(--titre); color: var(--accent); margin-bottom: 14px; }
+  .phrase p { font-family: var(--titre); font-weight: 600; font-size: clamp(24px, 3.4vw, 36px); line-height: 1.25; letter-spacing: -.02em; }
+  .phrase .auteur { margin-top: 18px; color: var(--gris); font-family: var(--texte); font-size: 15px; font-weight: 400; letter-spacing: 0; }
+  .lettre .texte { margin-top: 56px; display: grid; gap: 22px; font-size: 17px; line-height: 1.75; color: #D5DBD6; }
+  .lettre .texte .verdict { margin-top: 8px; }
+  .lettre .texte .exemple { margin-top: -12px; text-align: left; }
+  .signature { color: var(--encre); font-weight: 600; }
+  .lettre > .actions { margin-top: 40px; }
+
   /* ---------- Tablette (768 px et plus) ---------- */
   @media (min-width: 768px) {
     section { padding: 96px 0; }
@@ -394,6 +410,8 @@
     .bento { grid-template-columns: repeat(3, 1fr); }
     .bento .large { grid-column: span 2; }
     .kora-haut { grid-template-columns: 1.2fr 1fr; gap: 64px; }
+    .kora-page { padding-top: 150px; }
+    .kora-3d { width: 150px; }
     .canaux { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .equipe { grid-template-columns: 1fr 1fr; gap: 56px; }
     .deux { grid-template-columns: 1fr 1fr; gap: 56px; }
