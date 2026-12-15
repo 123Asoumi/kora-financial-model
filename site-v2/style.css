@@ -213,6 +213,7 @@
   .pass li::before { content: ""; flex: none; width: 16px; height: 16px; margin-top: 3px; border-radius: 50%; background: var(--accent-pale) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%2300D245' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat; }
   .pass .bt { margin-top: auto; }
   .plus-pass { display: flex; justify-content: center; margin-top: 20px; }
+  .liste-pass td:first-child, .liste-pass td:nth-child(2) { white-space: nowrap; }
   .liste-pass { margin-top: 20px; overflow: hidden; }
   .liste-pass table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
   .liste-pass th, .liste-pass td { padding: 14px 16px; text-align: left; border-top: 1px solid var(--ligne); }
@@ -220,6 +221,8 @@
   .liste-pass td:first-child { font-family: var(--titre); font-weight: 600; font-size: 18px; }
   .liste-pass td:last-child { font-weight: 600; }
   .petites-lignes { margin: 24px auto 0; max-width: 46em; color: var(--gris); font-size: 14px; text-align: center; }
+  .encart-honnete { margin: 28px auto 0; max-width: 720px; padding: 20px 22px; display: grid; gap: 10px; font-size: 15px; line-height: 1.6; color: var(--gris); border-left: 3px solid var(--accent); }
+  .encart-honnete b { color: var(--encre); }
   .encart-kora { margin: 28px auto 0; max-width: 720px; padding: 16px 20px; display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 15px; }
 
   /* ---------- Ce qui rend GT5 différent ---------- */
