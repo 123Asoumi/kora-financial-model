@@ -1,5 +1,6 @@
 import { BULLES_VERDICT, creerBulles } from "./bulles.js"
-import { SPACE_FON, ASSISTANT_EN_LIGNE, MODELE_EN_LIGNE, CERVEAU_FORT_EN_LIGNE } from "./config.js"
+import { SPACE_FON, MODELE_EN_LIGNE, CERVEAU_FORT_EN_LIGNE, MODELES_EXTERNES_EN_LIGNE, GT5_PAIEMENT_DEMO, SUPABASE_URL, SUPABASE_CLE_PUBLIQUE } from "./config.js"
+import { PASS, FAMILLES, CATEGORIES, MODELES_PASS, DEBIT_REDUIT, CODE_DEMO, DELAI_PAIEMENT, creerReserveLocale, creerReserveSupabase, normaliserTelephone, afficherTelephone, contenu, duree, francs, coutDemande } from "./forfaits.js"
 import { stockageCerveau, chargerCerveau, consulterCerveau, installerCerveau, retirerCerveau, probasRenforcees } from "./cerveau-fort.js"
 import { chargerModele, verifierMiseAJour, stockageNavigateur } from "./maj-modele.js"
 import { estAppli, estAndroid, estBureau, etatBulle, demarrerBulle, arreterBulle, ecouterAppli, chercherMiseAJour, etatMiseAJour, telechargerMiseAJour, installerMiseAJour, surInstallation, nettoyerMisesAJour, etatAppel } from "./natif.js"
@@ -20,6 +21,10 @@ let fonHumain = {} // traductions humaines : phrase française → phrase en fon
 let langue = "fr"
 let attente = null // question en cours : { type: "expediteur" | "nom" | "repondre" | "premier" }
 let dernier = null // dernier message analysé : { texte, original, ctx, r, niveau1 }
+// le solde des forfaits IA (web/forfaits.js), lu au démarrage puis après chaque achat ou décompte
+// la réserve des pass : la maquette dans le téléphone, remplacée par Supabase quand il est configuré
+let reserveGT5 = creerReserveLocale()
+let soldeGT5 = { passes: [], parModele: {}, aDejaEuUnPass: false, debitRestant: 0 }
 let historique = [] // la discussion libre avec l'assistant, en français : [{ role, content }]
 
 const BULLES = BULLES_VERDICT
@@ -369,8 +374,18 @@ async function traduire(texte, sens) {
 
 // L'assistant de KORA (modèle de langage dans le Space) : il répond aux questions, à partir du verdict.
 async function demanderAssistant(question) {
-    const r = await appelerService("/discuter",
-        { question, contexte: contexteVerdict(), historique: JSON.stringify(historique.slice(-8)) }, DELAI_ASSISTANT)
+    const donnees = { question, contexte: contexteVerdict(), historique: JSON.stringify(historique.slice(-8)) }
+    // un grand modèle avec un vrai pass : la fonction Supabase « discuter » appelle directement son API,
+    // à côté des compteurs (réserver, appeler, décompter). Les clés restent sur le serveur.
+    if (modeleExterne() && !reserveGT5.demo) {
+        const r = await reserveGT5.discuter({ modele: reglages.modele, ...donnees, historique: historique.slice(-8), longue: !modeleExterne().debit && !!reglages.longue })
+        if (r.solde) { soldeGT5 = r.solde; majPuceModele() }
+        return String(r.reponse || "").trim()
+    }
+    // la maquette : par le Space (seulement si GT5_ACTIF=1 y est réglé), qui garde aussi les clés
+    const r = modeleExterne()
+        ? await appelerService("/discuter_modele", { modele: reglages.modele, ...donnees, longue: !modeleExterne().debit && !!reglages.longue }, DELAI_ASSISTANT)
+        : await appelerService("/discuter", donnees, DELAI_ASSISTANT)
     return String(r.data[0] ?? "").trim()
 }
 function contexteVerdict() {
@@ -397,12 +412,24 @@ function estQuestion(fr) {
     return t.length <= 220 && !RESSEMBLE_SMS.test(t)
 }
 let assistantEnPanne = 0
-const assistantEnLigne = () => ASSISTANT_EN_LIGNE && serviceDispo()
+// une question libre part en ligne seulement si un grand modèle (Claude, Gemini, GPT) est choisi
+// dans la barre de saisie ; sinon KORA-lite répond avec ses fiches
+const assistantEnLigne = () => !!modeleExterne()
 async function converser(fr) {
     // KORA-lite n'est pas un modèle conversationnel : il répond aux questions d'aide qu'une fiche
     // écrite à la main couvre (reponses.js), et pour tout le reste il montre comment l'utiliser.
     const ficheSure = chercherFiche(fr)
-    if (!ficheSure.sure) return pasConversationnel()
+    // un grand modèle choisi mais pas joignable (pas d'internet, service en pause) : on le dit, sans rien décompter
+    const choisi = modeleChoisi()
+    if (choisi && !modeleExterne()) {
+        const corps = msgKora()
+        dire(corps, connecte
+            ? `${choisi.nom} n'est pas joignable pour le moment. Réessaie dans un instant, ou repasse sur KORA.lite dans la barre de saisie.`
+            : `${choisi.nom} a besoin d'internet. Sans connexion, KORA.lite continue de vérifier tes messages dans le téléphone.`)
+        piloter({ emotion: "triste", bulle: "" })
+        return
+    }
+    if (!ficheSure.sure && !assistantEnLigne()) return pasConversationnel()
     const corps = msgKora()
     const tape = reflechir(corps)
     piloter({ emotion: "surpris", bulle: "Je réfléchis…" })
@@ -410,18 +437,43 @@ async function converser(fr) {
     // 1. la fiche écrite à la main la plus proche (reponses.js) : dans le téléphone, aucun appel au serveur
     const fiche = ficheSure
     // 2. l'assistant libre en ligne (Qwen3-4B, GPU) seulement pour une question qu'aucune fiche ne couvre
-    const enLigne = !fiche.sure && assistantEnLigne()
+    const externe = modeleExterne() // gardé : une panne du service pendant l'appel ne doit pas le faire oublier
+    const enLigne = (!fiche.sure || !!externe) && assistantEnLigne() // un grand modèle choisi répond toujours
+    // forfaits IA : un grand modèle demande un pass (ou le débit réduit). Rien n'est décompté avant la réponse.
+    const cout = externe ? (externe.debit ? 1 : coutDemande(reglages.longue)) : 0
+    if (enLigne && externe) {
+        await majSolde()
+        const n = externe.debit ? soldeGT5.debitRestant : soldeGT5.parModele[externe.id] || 0
+        if (n < cout) {
+            tape.remove()
+            etat(dernier ? ETATS[dernier.r.niveau] : "Prêt à vérifier", dernier ? dernier.r.niveau : "pret")
+            piloter({ emotion: "triste", bulle: "" })
+            return proposerPass(corps, externe, n, fr)
+        }
+        await resumerSiBesoin(corps) // règle 2 : 20 messages au plus par conversation
+    }
     const patience = enLigne ? setTimeout(() => dire(corps, "Je réfléchis… La première fois, ça peut prendre jusqu'à une minute.", { classe: "doux", traduire: false }), 7000) : 0
     let reponse = ""
     // l'assistant en ligne (GPU gratuit) peut être saturé : après un refus, on ne le réessaie pas avant 10 min
     if (enLigne && Date.now() - assistantEnPanne > 600000) {
         try {
             reponse = await demanderAssistant(fr)
+            if (reponse && externe) await decompter(corps, externe, cout) // payé seulement si la réponse est arrivée
         } catch (e) {
             reponse = ""
+            // le serveur a refusé faute de solde (dépensé sur un autre téléphone, par exemple) : on propose les pass
+            if (externe && e?.statut === 402) {
+                clearTimeout(patience)
+                tape.remove()
+                await majSolde()
+                etat(dernier ? ETATS[dernier.r.niveau] : "Prêt à vérifier", dernier ? dernier.r.niveau : "pret")
+                return proposerPass(corps, externe, externe.debit ? soldeGT5.debitRestant : soldeGT5.parModele[externe.id] || 0, fr)
+            }
             if (/quota|runs limit|exceeded|too many/i.test(String(e?.message || e))) assistantEnPanne = Date.now()
         }
     }
+    // un grand modèle qui n'a pas répondu : on le dit simplement (une fiche anti-arnaque n'aurait pas de sens ici)
+    if (!reponse && externe) reponse = `${externe.nom} n'est pas joignable pour le moment. Réessaie dans un instant, ou repasse sur KORA.lite dans la barre de saisie.`
     // sinon : la fiche, ou les deux règles d'or (jamais un message d'erreur)
     if (!reponse) reponse = fiche.reponse
     if (modeFon()) await enFonSiPossible([reponse])
@@ -958,6 +1010,9 @@ async function envoyer(brut, { vocal = false, fr: frVocal = null } = {}) {
         // une réponse courte que KORA ne comprend pas : il repose sa question au lieu d'analyser
         if (fr.length < 40 && !lireIntention(t)) { moi(); return redemander() }
     }
+    // 1 bis. un grand modèle choisi dans la barre de saisie (offre GT5) : il répond à tout ce qu'on lui écrit,
+    // sauf quand on a demandé « Vérifier un message » (KORA.lite, dans le téléphone)
+    if (modeleChoisi() && !modeVerif) { attente = null; moi(); return converser(fr) }
     // 2. question de suivi sur le dernier message
     if (dernier && fr.length < 70) {
         const intention = lireIntention(t)
@@ -1173,8 +1228,6 @@ async function lireImage(fichier, etiquette = "Capture d'écran") {
     }
 }
 $("joindre").addEventListener("click", () => basculerMenu())
-$("modele-puce").addEventListener("click", () =>
-    toast("KORA-lite : le modèle d'IA de KORA. Il vérifie tes messages sur ton téléphone, même sans internet."))
 $("fichier").addEventListener("change", (e) => { lireImage(e.target.files[0]); e.target.value = "" })
 document.addEventListener("paste", (e) => {
     const img = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"))
@@ -1609,7 +1662,7 @@ async function verdictAppel() {
 
 /* ================= menu, feuilles et paramètres (structure reprise de Dan) ================= */
 const CLE_REGLAGES = "kora-reglages"
-const REGLAGES_DEFAUT = { grand: false, calme: false, histo: true, voix: false, prenom: "" }
+const REGLAGES_DEFAUT = { grand: false, calme: false, histo: true, voix: false, prenom: "", modele: "lite", longue: false }
 const reglages = (() => { try { return { ...REGLAGES_DEFAUT, ...JSON.parse(memoire(CLE_REGLAGES) || "{}") } } catch (_) { return { ...REGLAGES_DEFAUT } } })()
 function sauverReglages() { memoire(CLE_REGLAGES, JSON.stringify(reglages)) }
 function appliquerReglages() {
@@ -1666,6 +1719,7 @@ const ALLER = {
     arnaques: () => ouvrirFeuille($("voile-arnaques")),
     reglages: () => { remplirReglages(); ouvrirFeuille($("voile-reglages")) },
     apropos: () => ouvrirApropos(),
+    forfaits: () => ouvrirForfaits(),
 }
 function majNav(cle) {
     document.querySelectorAll("#nav-bas button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.nav === cle))
@@ -1756,11 +1810,581 @@ $("r-cerveau").addEventListener("click", async (e) => {
     const etat = await installerCerveau({ adresse: CERVEAU_FORT_EN_LIGNE, accord: true, stockage: s, categories: kora?.m.categories, seuils: kora?.m.seuils,
         progression: (fait, total) => { etatC.textContent = `Téléchargement… ${Math.round((100 * fait) / total)} % (${mo(fait)} sur ${mo(total)})` } })
     bouton.disabled = false
-    if (etat === "installe" || etat === "deja") { await chargerLeCerveau(); toast(cerveau ? "Cerveau renforcé prêt" : "Le cerveau renforcé n'a pas démarré : KORA-lite continue seul") }
-    else if (etat === "pas-wifi") toast("Connecte-toi au Wi-Fi pour le télécharger")
+    if (etat === "installe" || etat === "deja") {
+        await chargerLeCerveau()
+        toast(cerveau ? "Cerveau renforcé prêt" : "Le cerveau renforcé n'a pas démarré : KORA-lite continue seul")
+    } else if (etat === "pas-wifi") toast("Connecte-toi au Wi-Fi pour le télécharger")
     else { console.warn("KORA : cerveau renforcé", etat); toast("Le téléchargement n'a pas abouti : KORA-lite continue seul") }
     remplirCerveau()
 })
+
+// ---------------------------------------------------------------------------
+// Le choix du modèle, dans la barre de saisie (puce « KORA-lite ») : KORA-lite est toujours là ;
+// les grands modèles (Claude, Gemini, GPT) s'affichent avec leur état (en ligne, ou avec internet).
+// Un modèle choisi mais indisponible (hors connexion) laisse KORA-lite répondre seul.
+// ---------------------------------------------------------------------------
+const MODELES = [
+    // l'offre GT5 (site claude/site-gt5, page Pass) : KORA.lite gratuit, Pass Pro, Pass Premium
+    { id: "lite", nom: "KORA.lite", desc: "Anti-arnaque, dans ton téléphone, même sans internet", offre: "Gratuit" },
+    { id: DEBIT_REDUIT.id, nom: "Débit réduit", desc: "Modèle léger gratuit quand ton pass est fini, en usage raisonnable", externe: "Anthropic", offre: "Gratuit", debit: true },
+    { id: "claude-opus-5-5", nom: "Claude Opus 5.5", desc: "Anthropic : cours, exposés, mails, code", externe: "Anthropic", offre: "Pass Pro" },
+    { id: "gemini-4-argon", nom: "Gemini 4 Argon", desc: "Google : cours, exposés, mails, code", externe: "Google", offre: "Pass Pro" },
+    { id: "claude-fable-5-2", nom: "Claude Fable 5.2", desc: "Anthropic : gros travaux, raisonnements longs", externe: "Anthropic", offre: "Pass Premium" },
+    { id: "gpt-6.3-astra", nom: "GPT-6.3 Astra", desc: "OpenAI : gros travaux, raisonnements longs", externe: "OpenAI", offre: "Pass Premium" },
+].filter((m) => !m.externe || MODELES_EXTERNES_EN_LIGNE)
+// le grand modèle choisi dans la barre de saisie, joignable ou pas
+const modeleChoisi = () => MODELES.find((x) => x.id === reglages.modele && x.externe) || null
+// avec Supabase, les grands modèles passent par lui (pas par le Space) : il suffit d'être connecté à internet
+const grandsModelesJoignables = () => (reserveGT5.demo ? serviceDispo() : connecte)
+const modeleExterne = () => {
+    const m = modeleChoisi()
+    return m && grandsModelesJoignables() ? m : null
+}
+function etatModele(id) {
+    if (id === "lite") return { dispo: true }
+    const m = MODELES.find((x) => x.id === id && x.externe)
+    if (m) {
+        if (!grandsModelesJoignables()) return { dispo: false, note: "Avec internet" }
+        if (m.debit) return { dispo: true, note: `${soldeGT5.debitRestant} gratuits aujourd'hui` }
+        const n = soldeGT5.parModele[id] || 0
+        return { dispo: true, note: n ? `${n} restant${n > 1 ? "s" : ""}` : "Sans pass", sansPass: !n }
+    }
+    return { dispo: false }
+}
+const modeleActif = () => (etatModele(reglages.modele).dispo ? reglages.modele : "lite")
+function majPuceModele() {
+    const m = MODELES.find((x) => x.id === modeleActif()) || MODELES[0]
+    // le solde reste toujours visible à côté du modèle (transparence : pas de mauvaise surprise)
+    const n = m.externe ? (m.debit ? soldeGT5.debitRestant : soldeGT5.parModele[m.id] || 0) : null
+    $("modele-nom").textContent = n === null ? m.nom : `${m.nom} · ${n}`
+    $("modele-puce").title = `Modèle : ${m.nom}. Toucher pour en choisir un autre.`
+}
+function remplirMenuModeles() {
+    const menu = $("menu-modeles")
+    menu.replaceChildren()
+    const actif = modeleActif()
+    for (const m of MODELES) {
+        if (m.debit && !soldeGT5.aDejaEuUnPass) continue // le débit réduit vient après un premier pass
+        if (m.offre !== MODELES[MODELES.indexOf(m) - 1]?.offre) {
+            const t = el("p", "modele-rubrique")
+            t.textContent = m.offre
+            menu.append(t)
+        }
+        const e = etatModele(m.id)
+        const b = el("button", "modele-choix")
+        b.type = "button"
+        b.setAttribute("role", "menuitemradio")
+        b.setAttribute("aria-checked", String(m.id === actif))
+        b.dataset.modele = m.id
+        if (!e.dispo && !e.action) b.setAttribute("aria-disabled", "true")
+        b.innerHTML = `<span><b>${echapper(m.nom)}</b><small>${echapper(m.desc)}</small></span>${e.note ? `<em>${echapper(e.note)}</em>` : ""}<i aria-hidden="true">✓</i>`
+        menu.append(b)
+    }
+    // réponse longue (2 messages) et achat d'un pass
+    const longue = el("button", "modele-choix modele-option")
+    longue.type = "button"
+    longue.setAttribute("role", "menuitemcheckbox")
+    longue.setAttribute("aria-checked", String(!!reglages.longue))
+    longue.dataset.action = "longue"
+    longue.innerHTML = `<span><b>Réponse longue</b><small>Pour le code ou un long document : compte pour 2 messages</small></span><em>${reglages.longue ? "Oui" : "Non"}</em><i aria-hidden="true">✓</i>`
+    const acheter = el("button", "modele-choix modele-option")
+    acheter.type = "button"
+    acheter.setAttribute("role", "menuitem")
+    acheter.dataset.action = "forfaits"
+    acheter.innerHTML = `<span><b>Forfaits IA</b><small>Mon solde, acheter un pass dès 100 F en Mobile Money</small></span>`
+    const options = el("p", "modele-rubrique")
+    options.textContent = "Options"
+    menu.append(options, longue, acheter)
+}
+function ouvrirMenuModeles() {
+    remplirMenuModeles()
+    $("menu-modeles").hidden = false
+    $("modele-puce").setAttribute("aria-expanded", "true")
+    $("menu-modeles").querySelector('[aria-checked="true"]')?.focus()
+}
+function fermerMenuModeles(rendreFocus = false) {
+    if ($("menu-modeles").hidden) return
+    $("menu-modeles").hidden = true
+    $("modele-puce").setAttribute("aria-expanded", "false")
+    if (rendreFocus) $("modele-puce").focus()
+}
+$("modele-puce").addEventListener("click", () => ($("menu-modeles").hidden ? ouvrirMenuModeles() : fermerMenuModeles()))
+$("menu-modeles").addEventListener("click", (ev) => {
+    const b = ev.target.closest(".modele-choix")
+    if (!b) return
+    if (b.dataset.action === "longue") {
+        reglages.longue = !reglages.longue
+        sauverReglages()
+        remplirMenuModeles()
+        $("menu-modeles").querySelector('[data-action="longue"]')?.focus()
+        return toast(reglages.longue ? "Réponse longue : chaque demande compte pour 2 messages" : "Réponse normale : 1 message par demande")
+    }
+    if (b.dataset.action === "forfaits") { fermerMenuModeles(); return ouvrirForfaits() }
+    const id = b.dataset.modele, e = etatModele(id), m = MODELES.find((x) => x.id === id)
+    if (!e.dispo) {
+        return toast(e.note === "Avec internet" ? `${m.nom} a besoin d'internet. KORA-lite continue sans.` : `${m.nom} arrive bientôt. KORA-lite fonctionne normalement.`)
+    }
+    reglages.modele = id
+    sauverReglages()
+    majPuceModele()
+    fermerMenuModeles(true)
+    // un grand modèle reçoit tes questions : on le dit clairement (le verdict reste dans le téléphone)
+    if (e.sansPass) { toast(`${m.nom} demande un pass ${FAMILLES[MODELES_PASS[id].famille].nom}`); return ouvrirForfaits(MODELES_PASS[id].famille) }
+    if (m.externe) toast(`${m.nom} te répond. Tes messages lui sont envoyés (${m.externe}). Pour vérifier un message, KORA.lite reste dans ton téléphone.`)
+    else toast(`${m.nom} : ${m.desc.charAt(0).toLowerCase()}${m.desc.slice(1)}`)
+})
+$("menu-modeles").addEventListener("keydown", (ev) => {
+    const choix = [...$("menu-modeles").querySelectorAll(".modele-choix")]
+    const i = choix.indexOf(document.activeElement)
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault()
+        choix[(i + (ev.key === "ArrowDown" ? 1 : choix.length - 1)) % choix.length]?.focus()
+    } else if (ev.key === "Escape") { ev.stopPropagation(); fermerMenuModeles(true) }
+    else if (ev.key === "Tab") fermerMenuModeles()
+})
+document.addEventListener("pointerdown", (ev) => {
+    if (!ev.target.closest("#menu-modeles, #modele-puce")) fermerMenuModeles()
+})
+addEventListener("online", majPuceModele)
+addEventListener("offline", majPuceModele)
+majPuceModele()
+
+
+// ---------------------------------------------------------------------------
+// Forfaits IA de GT5 : « les forfaits Internet, mais pour l'IA » (web/forfaits.js).
+// MAQUETTE : les pass sont gardés dans le téléphone ; ils passeront dans une base Supabase, côté serveur.
+// ---------------------------------------------------------------------------
+async function majSolde() {
+    soldeGT5 = await reserveGT5.etat()
+    majPuceModele()
+    if (!$("voile-forfaits").hidden) afficherSolde()
+}
+const quand = (t) => new Date(t).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).replace(":", " h ")
+const nomPass = (p) => `Pass ${FAMILLES[p.famille].nom} ${francs(p.prix)}`
+function restantPass(p) {
+    // le serveur donne « restant » ; un pass venu directement de la maquette n'a que ses quotas
+    const r = p.restant || Object.fromEntries(Object.entries(p.quotas || {}).map(([q, n]) => [q, Math.floor((1 - p.utilise) * n + 1e-6)]))
+    return p.famille === "pro" ? `${r.opus || 0} messages Opus 5.5 ou ${r.gemini || 0} messages Gemini 4 Argon` : `${r.premium || 0} messages Premium`
+}
+
+// Pas assez de messages : on le dit et on laisse choisir (jamais de bascule cachée vers un autre modèle)
+function proposerPass(corps, m, n, question) {
+    const famille = MODELES_PASS[m.id]?.famille
+    let texte, choix
+    if (m.debit) {
+        texte = "Tu as utilisé tous tes messages gratuits en débit réduit pour aujourd'hui. Ils reviennent demain, ou tu peux prendre un pass."
+        choix = [["Voir les pass", "pass"], ["Revenir à KORA.lite", "lite"]]
+    } else if (n > 0 && reglages.longue) {
+        texte = `Il te reste ${n} message ${m.nom}, et une réponse longue en compte 2.`
+        choix = [["Envoyer en réponse normale", "normale"], ["Voir les pass", "pass"]]
+    } else {
+        const fini = soldeGT5.aDejaEuUnPass
+        texte = fini
+            ? `Tu n'as plus de messages ${m.nom}. Tu peux prendre un pass ${FAMILLES[famille].nom}, ou continuer gratuitement en débit réduit (un modèle plus léger).`
+            : `Pour discuter avec ${m.nom}, il te faut un pass ${FAMILLES[famille].nom}, dès 100 F en Mobile Money. KORA.lite, lui, reste gratuit.`
+        choix = [["Voir les pass", "pass"], ...(fini && soldeGT5.debitRestant > 0 ? [["Débit réduit gratuit", "debit"]] : []), ["Revenir à KORA.lite", "lite"]]
+    }
+    dire(corps, texte, { traduire: false })
+    puces(corps, choix, (v) => {
+        if (v === "pass") return ouvrirForfaits(famille)
+        if (v === "normale") { reglages.longue = false; sauverReglages(); return converser(question) }
+        reglages.modele = v === "debit" ? DEBIT_REDUIT.id : "lite"
+        sauverReglages()
+        majPuceModele()
+        if (v === "debit") { toast("Débit réduit : un modèle léger, gratuit, en usage raisonnable"); return converser(question) }
+        toast("KORA.lite : la vérification des messages, gratuite, dans ton téléphone")
+    })
+}
+
+// Après une réponse complète : on décompte, puis les alertes à 50 %, 80 % et 100 %
+async function decompter(corps, m, cout) {
+    const r = await reserveGT5.consommer(m.id, cout)
+    await majSolde()
+    if (!reserveGT5.demo) majNotifs() // les alertes du serveur, même si le direct (Realtime) est coupé
+    if (!r.alerte) return
+    const { seuil, pass } = r.alerte
+    const texte = seuil >= 1
+        ? `Ton ${nomPass(pass)} est épuisé. Tu peux en reprendre un quand tu veux, ou continuer en débit réduit gratuit.`
+        : `Tu as utilisé ${Math.round(seuil * 100)} % de ton ${nomPass(pass)}. Il te reste ${restantPass(pass)}, jusqu'au ${quand(pass.expire)}.`
+    setTimeout(() => dire(corps, texte, { classe: "doux", traduire: false }), 300)
+}
+
+// Règle 2 de la grille : 20 messages au plus par conversation, puis on repart d'un résumé
+const MAX_MESSAGES_CONVERSATION = 20
+async function resumerSiBesoin(corps) {
+    if (historique.filter((x) => x.role === "user").length < MAX_MESSAGES_CONVERSATION) return
+    let resume = ""
+    try {
+        resume = reserveGT5.demo
+            ? String((await appelerService("/resumer", { historique: JSON.stringify(historique) }, DELAI_ASSISTANT)).data[0] ?? "").trim()
+            : await reserveGT5.resumer(historique)
+    } catch (_) { /* on garde la fin */ }
+    historique = resume
+        ? [{ role: "user", content: `Résumé de notre conversation précédente : ${resume}` }, { role: "assistant", content: "Compris, je continue à partir de ce résumé." }]
+        : historique.slice(-6)
+    dire(corps, "Cette conversation a atteint 20 messages : je repars d'un résumé. Les détails anciens peuvent se perdre.", { classe: "doux", traduire: false })
+}
+
+// --- la feuille « Forfaits IA » : le parcours d'achat de MTN et Moov ---
+// 2 le pass · 3 le compte puis « pour qui ? » · 4 le paiement (attente, échec, délai) · 5 la confirmation
+const achat = { etape: 2, famille: "pro", categorie: "jour", passId: null, pass: null, pour: "moi", proche: "",
+    ecran: null, tel: "", achatId: null, url: null, limite: 0, erreur: "", suivi: 0 }
+let compteGT5 = { connecte: false }
+// le paiement est-il ouvert ? Démo : oui (rien n'est débité). Vrai paiement : seulement avec Supabase.
+const paiementOuvert = () => (reserveGT5.demo ? GT5_PAIEMENT_DEMO : true)
+
+async function majCompte() {
+    compteGT5 = await reserveGT5.compte().catch(() => ({ connecte: false }))
+    const z = $("gt5-compte")
+    z.hidden = !compteGT5.connecte
+    if (!compteGT5.connecte) return
+    const t = el("span")
+    t.textContent = `Connecté : ${afficherTelephone(compteGT5.telephone)}`
+    const sortir = boutonGT5("Se déconnecter", "gt5-lien", async () => {
+        arreterSuivi()
+        await reserveGT5.deconnecter()
+        await Promise.all([majCompte(), majSolde(), majNotifs()])
+        if (achat.etape > 2) Object.assign(achat, { etape: 3, ecran: null, erreur: "" })
+        afficherAchat()
+    })
+    z.replaceChildren(t, sortir)
+}
+function ouvrirForfaits(famille) {
+    arreterSuivi()
+    Object.assign(achat, { etape: 2, passId: null, pass: null, pour: "moi", ecran: null, achatId: null, url: null, erreur: "" })
+    if (famille) achat.famille = famille
+    $("gt5-demo").hidden = !reserveGT5.demo || !GT5_PAIEMENT_DEMO
+    Promise.all([majSolde(), majCompte()]).then(() => { afficherSolde(); afficherAchat() })
+    ouvrirFeuille($("voile-forfaits"))
+}
+function afficherSolde() {
+    const zone = $("gt5-solde")
+    zone.replaceChildren()
+    if (!soldeGT5.passes.length) {
+        const p = el("p", "gt5-vide")
+        p.textContent = soldeGT5.aDejaEuUnPass
+            ? `Aucun pass actif. Débit réduit : ${soldeGT5.debitRestant} messages gratuits aujourd'hui. KORA.lite reste gratuit.`
+            : "Aucun pass actif. KORA.lite, la vérification des messages, reste gratuit."
+        return zone.append(p)
+    }
+    for (const p of soldeGT5.passes) {
+        const c = el("div", "gt5-pass")
+        c.innerHTML = `<b>${echapper(nomPass(p))}</b><span>Il te reste ${echapper(restantPass(p))}</span>
+            <div class="gt5-jauge" role="progressbar" aria-label="Utilisé" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p.utilise * 100)}"><i style="width:${Math.round(p.utilise * 100)}%"></i></div>
+            <small>Valable jusqu'au ${echapper(quand(p.expire))}</small>`
+        zone.append(c)
+    }
+}
+function boutonGT5(texte, classe, action) {
+    const b = el("button", classe)
+    b.type = "button"
+    b.textContent = texte
+    b.addEventListener("click", action)
+    return b
+}
+// un petit formulaire : une étiquette, un champ, un message d'erreur, un bouton
+function formulaireGT5({ etiquette, prefixe, attributs, valeur = "", bouton, envoyer }) {
+    const f = el("form", "gt5-form")
+    const id = `gt5-champ-${attributs.name}`
+    const lab = el("label", "gt5-etiquette")
+    lab.htmlFor = id
+    lab.textContent = etiquette
+    const ligne = el("div", "gt5-champ")
+    if (prefixe) { const s = el("span"); s.textContent = prefixe; ligne.append(s) }
+    const input = el("input")
+    Object.assign(input, { id, value: valeur, required: true, ...attributs })
+    ligne.append(input)
+    const err = el("p", "gt5-erreur")
+    err.setAttribute("role", "alert")
+    err.textContent = achat.erreur
+    err.hidden = !achat.erreur
+    const ok = el("button", "gt5-payer")
+    ok.type = "submit"
+    ok.textContent = bouton
+    f.append(lab, ligne, err, ok)
+    f.addEventListener("submit", async (e) => {
+        e.preventDefault()
+        ok.disabled = true
+        achat.erreur = ""
+        try { await envoyer(input.value) } catch (x) { achat.erreur = x.message || "Ça n'a pas marché. Réessaie." }
+        afficherAchat()
+    })
+    setTimeout(() => input.focus({ preventScroll: true }), 50)
+    return f
+}
+
+function afficherAchat() {
+    const zone = $("gt5-achat")
+    zone.replaceChildren()
+    const etape = el("p", "gt5-etape")
+    etape.textContent = `Étape ${achat.etape} sur 5`
+    zone.append(etape)
+    const titre = (t) => { const h = el("h3"); h.textContent = t; zone.append(h) }
+    const texte = (t, classe = "gt5-sous") => { const p = el("p", classe); p.textContent = t; zone.append(p); return p }
+
+    if (achat.etape === 2) { // la famille, la durée et le volume
+        titre("Choisis ton pass")
+        const familles = el("div", "gt5-onglets")
+        familles.setAttribute("role", "tablist")
+        for (const [id, f] of Object.entries(FAMILLES)) {
+            const b = boutonGT5(`${f.nom}`, "gt5-onglet", () => { achat.famille = id; afficherAchat() })
+            b.setAttribute("role", "tab")
+            b.setAttribute("aria-selected", String(achat.famille === id))
+            b.title = f.modeles
+            familles.append(b)
+        }
+        const sous = el("p", "gt5-sous")
+        sous.textContent = FAMILLES[achat.famille].modeles
+        const cats = el("div", "gt5-onglets gt5-cats")
+        for (const [id, nom] of CATEGORIES) {
+            const b = boutonGT5(nom, "gt5-onglet", () => { achat.categorie = id; afficherAchat() })
+            b.setAttribute("aria-pressed", String(achat.categorie === id))
+            cats.append(b)
+        }
+        const liste = el("div", "gt5-liste")
+        for (const p of PASS.filter((x) => x.categorie === achat.categorie)) {
+            const b = boutonGT5("", "gt5-offre", () => { Object.assign(achat, { passId: p.id, etape: 3, ecran: null, erreur: "" }); afficherAchat() })
+            b.innerHTML = `<b>${francs(p.prix)}</b><span>${echapper(contenu(p, achat.famille))}</span><small>Valable ${duree(p.heures)} · débit réduit gratuit ensuite</small><em>Choisir</em>`
+            liste.append(b)
+        }
+        zone.append(familles, sous, cats, liste)
+        return
+    }
+    const p = PASS.find((x) => x.id === achat.passId)
+    const recap = el("div", "gt5-recap")
+    const pour = achat.etape >= 4 ? `<small>Pour : ${achat.pour === "proche" ? echapper(afficherTelephone(achat.proche)) : "moi"}</small>` : ""
+    recap.innerHTML = `<b>Pass ${FAMILLES[achat.famille].nom} ${francs(p.prix)}</b><span>${echapper(contenu(p, achat.famille))}</span><small>Valable ${duree(p.heures)}</small>${pour}`
+    const retour = (vers = achat.etape - 1) => boutonGT5("Retour", "gt5-lien", () => { Object.assign(achat, { etape: vers, ecran: null, erreur: "" }); afficherAchat() })
+
+    if (achat.etape === 3 && !compteGT5.connecte) { // le compte : le pass est lié au numéro
+        if (achat.ecran !== "code") {
+            titre("Ton numéro Mobile Money")
+            texte("Ton pass est lié à ton numéro : tu le retrouves même si tu changes de téléphone. Tu vas recevoir un code par SMS pour confirmer.")
+            zone.append(formulaireGT5({
+                etiquette: "Numéro de téléphone", prefixe: "+229", valeur: achat.tel.replace(/^\+229/, ""),
+                attributs: { name: "tel", type: "tel", inputMode: "numeric", autocomplete: "tel-national", placeholder: "01 97 00 00 00", maxLength: 14 },
+                bouton: "Recevoir le code",
+                envoyer: async (v) => {
+                    const tel = normaliserTelephone(v)
+                    if (!tel) throw new Error("Ce numéro n'est pas valide : 10 chiffres, il commence par 01.")
+                    await reserveGT5.envoyerCode(tel)
+                    Object.assign(achat, { tel, ecran: "code" })
+                },
+            }), retour())
+            return
+        }
+        titre("Le code reçu par SMS")
+        texte(`Envoyé au ${afficherTelephone(achat.tel)}. Ne le donne à personne : aucun agent GT5 ne te le demandera.`)
+        if (reserveGT5.demo) texte(`Démo : aucun SMS n'est envoyé, le code est ${CODE_DEMO}.`, "gt5-astuce")
+        zone.append(formulaireGT5({
+            etiquette: "Code à 6 chiffres",
+            attributs: { name: "code", type: "text", inputMode: "numeric", autocomplete: "one-time-code", pattern: "[0-9]{6}", maxLength: 6, placeholder: "••••••" },
+            bouton: "Valider",
+            envoyer: async (v) => {
+                await reserveGT5.verifierCode(achat.tel, v)
+                achat.ecran = null
+                await Promise.all([majCompte(), majSolde(), majNotifs()])
+                brancherNotifs()
+            },
+        }))
+        const liens = el("div", "gt5-liens")
+        liens.append(
+            boutonGT5("Changer de numéro", "gt5-lien", () => { Object.assign(achat, { ecran: null, erreur: "" }); afficherAchat() }),
+            boutonGT5("Renvoyer le code", "gt5-lien", async () => { await reserveGT5.envoyerCode(achat.tel).catch(() => {}); toast("Code renvoyé") }))
+        zone.append(liens)
+        return
+    }
+    if (achat.etape === 3) { // le bénéficiaire
+        titre("Pour qui ?")
+        zone.append(recap)
+        const moi = boutonGT5("", "gt5-offre gt5-choix", () => { Object.assign(achat, { pour: "moi", etape: 4, ecran: null, erreur: "" }); afficherAchat() })
+        moi.innerHTML = `<span>Pour moi</span><small>${echapper(afficherTelephone(compteGT5.telephone))}</small>`
+        const proche = boutonGT5("", "gt5-offre gt5-choix", () => { achat.pour = "proche"; achat.erreur = ""; afficherAchat() })
+        proche.innerHTML = "<span>Pour un proche</span><small>Le pass arrive directement dans son appli KORA</small>"
+        proche.setAttribute("aria-expanded", String(achat.pour === "proche"))
+        zone.append(moi, proche)
+        if (achat.pour === "proche") {
+            zone.append(formulaireGT5({
+                etiquette: "Numéro de ton proche", prefixe: "+229", valeur: achat.proche.replace(/^\+229/, ""),
+                attributs: { name: "proche", type: "tel", inputMode: "numeric", autocomplete: "off", placeholder: "01 97 00 00 00", maxLength: 14 },
+                bouton: "Continuer",
+                envoyer: async (v) => {
+                    const tel = normaliserTelephone(v)
+                    if (!tel) throw new Error("Ce numéro n'est pas valide : 10 chiffres, il commence par 01.")
+                    if (tel === compteGT5.telephone) throw new Error("C'est ton propre numéro : choisis « Pour moi ».")
+                    Object.assign(achat, { proche: tel, etape: 4, ecran: null })
+                },
+            }))
+            texte("Ton proche doit avoir KORA, connecté avec ce numéro. Les crédits ne se revendent pas et ne se remboursent pas.", "gt5-astuce")
+        }
+        zone.append(retour(2))
+        return
+    }
+    if (achat.etape === 4 && achat.ecran === "attente") return ecranAttente(zone, p, titre, texte)
+    if (achat.etape === 4 && achat.ecran === "echec") {
+        const c = el("div", "gt5-alerte gt5-rouge")
+        c.innerHTML = "<b>Le paiement n'a pas abouti</b><p>Rien n'a été débité. Ça arrive si le code PIN est refusé, si le solde Mobile Money ne suffit pas ou si la demande a été annulée.</p>"
+        zone.append(recap, c,
+            boutonGT5("Réessayer", "gt5-payer", () => { Object.assign(achat, { ecran: null, erreur: "" }); afficherAchat() }),
+            boutonGT5("Choisir un autre pass", "gt5-lien", () => { Object.assign(achat, { etape: 2, ecran: null }); afficherAchat() }))
+        return
+    }
+    if (achat.etape === 4 && achat.ecran === "delai") {
+        const c = el("div", "gt5-alerte gt5-ambre")
+        c.innerHTML = "<b>Pas de confirmation pour l'instant</b><p>Ton opérateur n'a pas confirmé le paiement dans les 10 minutes. Si ton compte a été débité, ton pass s'activera tout seul dès la confirmation, et tu recevras une notification. Sinon, rien n'est débité.</p>"
+        zone.append(recap, c,
+            boutonGT5("Réessayer", "gt5-payer", () => { Object.assign(achat, { ecran: null, erreur: "" }); afficherAchat() }),
+            boutonGT5("Fermer", "gt5-lien", () => fermerFeuille($("voile-forfaits"))))
+        return
+    }
+    if (achat.etape === 4) { // le paiement
+        titre(`Payer ${francs(p.prix)} en Mobile Money`)
+        zone.append(recap)
+        if (!paiementOuvert()) {
+            texte("Le paiement des pass n'est pas encore ouvert. Reviens bientôt !")
+            zone.append(retour())
+            return
+        }
+        texte(`Une demande de paiement de ${francs(p.prix)} va s'afficher sur ton téléphone. Valide-la avec ton code PIN, sur l'écran de ton opérateur. Ne tape jamais ton code PIN dans KORA ni dans aucune autre appli.`)
+        if (achat.erreur) texte(achat.erreur, "gt5-erreur").setAttribute("role", "alert")
+        const payer = boutonGT5(`Payer ${francs(p.prix)}`, "gt5-payer", async (ev) => {
+            ev.currentTarget.disabled = true
+            achat.erreur = ""
+            try {
+                const r = await reserveGT5.payer({ passId: p.id, famille: achat.famille, proche: achat.pour === "proche" ? achat.proche : null })
+                Object.assign(achat, { achatId: r.achatId, url: r.url, limite: Date.now() + DELAI_PAIEMENT, ecran: "attente" })
+                if (r.url) window.open(r.url, "_blank", "noopener")
+                demarrerSuivi()
+            } catch (x) { achat.erreur = x.message || "Le paiement n'a pas pu démarrer. Réessaie." }
+            afficherAchat()
+        })
+        zone.append(payer, retour())
+        return
+    }
+    // étape 5 : la confirmation, comme le SMS d'un opérateur
+    titre(achat.pour === "proche" ? "C'est offert !" : "C'est fait !")
+    const sms = el("div", "gt5-sms")
+    sms.innerHTML = achat.pour === "proche"
+        ? `<small>GT5</small><p>Tu as offert un Pass ${echapper(FAMILLES[achat.famille].nom)} ${francs(p.prix)} au ${echapper(afficherTelephone(achat.proche))}. Il le retrouve dans son appli KORA. Merci !</p>`
+        : `<small>GT5</small><p>Ton ${echapper(nomPass(achat.pass))} est actif : ${echapper(contenu(p, achat.famille))}, valables jusqu'au ${echapper(quand(achat.pass.expire))}. Merci !</p>`
+    zone.append(sms)
+    if (achat.pour === "proche") return zone.append(boutonGT5("Fermer", "gt5-payer", () => fermerFeuille($("voile-forfaits"))))
+    const premier = MODELES.find((m) => MODELES_PASS[m.id]?.famille === achat.famille)
+    if (!premier) return
+    zone.append(boutonGT5(`Discuter avec ${premier.nom}`, "gt5-payer", () => {
+        reglages.modele = premier.id
+        sauverReglages()
+        majPuceModele()
+        fermerFeuille($("voile-forfaits"))
+        saisie.focus()
+    }))
+}
+
+// étape 4 : on attend la réponse de l'opérateur (la notification de Chariow arrive au serveur)
+const minutes = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` }
+function ecranAttente(zone, p, titre, texte) {
+    const tel = el("div", "gt5-attente")
+    tel.innerHTML = `<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>`
+    zone.append(tel)
+    titre("Valide le paiement sur ton téléphone")
+    texte(`Une demande de ${francs(p.prix)} s'affiche sur l'écran de ton opérateur (MTN ou Moov). Tape ton code PIN là-bas, jamais dans KORA.`)
+    const m = texte("", "gt5-minuteur")
+    m.id = "gt5-minuteur"
+    m.setAttribute("aria-live", "off")
+    m.textContent = `Temps restant : ${minutes(achat.limite - Date.now())}`
+    if (achat.url) {
+        const a = el("a", "gt5-payer")
+        Object.assign(a, { href: achat.url, target: "_blank", rel: "noopener", textContent: "Ouvrir la page de paiement" })
+        zone.append(a)
+    }
+    if (reserveGT5.demo) { // la maquette : on choisit ce que répondrait l'opérateur
+        const simu = el("div", "gt5-simu")
+        const t = el("p")
+        t.textContent = "Démo : choisis la réponse de l'opérateur"
+        simu.append(t)
+        for (const [nom, issue] of [["Paiement validé", "paye"], ["Paiement refusé", "echoue"], ["Pas de réponse", "delai"]]) {
+            simu.append(boutonGT5(nom, "gt5-onglet", async () => { await reserveGT5.simuler(achat.achatId, issue); verifierAchat() }))
+        }
+        zone.append(simu)
+    }
+    const aide = el("details", "gt5-aide")
+    aide.innerHTML = "<summary>Je n'ai rien reçu</summary><p>Vérifie que ton téléphone a du réseau et que ton solde Mobile Money suffit. La demande peut mettre une minute à arriver. Tu peux aussi annuler et réessayer : rien n'est débité tant que tu n'as pas tapé ton code PIN.</p>"
+    zone.append(aide, boutonGT5("Annuler", "gt5-lien", () => { arreterSuivi(); Object.assign(achat, { ecran: null }); afficherAchat() }))
+}
+function arreterSuivi() { clearInterval(achat.suivi); achat.suivi = 0 }
+function demarrerSuivi() {
+    arreterSuivi()
+    let tic = 0
+    achat.suivi = setInterval(() => {
+        if ($("voile-forfaits").hidden) return arreterSuivi() // la notification prendra le relais
+        const m = $("gt5-minuteur")
+        if (m) m.textContent = `Temps restant : ${minutes(achat.limite - Date.now())}`
+        if (++tic % 3 === 0) verifierAchat()
+    }, 1000)
+}
+async function verifierAchat() {
+    if (achat.etape !== 4 || achat.ecran !== "attente" || !achat.achatId) return
+    const st = await reserveGT5.statutAchat(achat.achatId).catch(() => null)
+    if (!st || achat.ecran !== "attente") return
+    if (st.statut === "paye") {
+        arreterSuivi()
+        Object.assign(achat, { etape: 5, ecran: null, pass: st.pass })
+        await Promise.all([majSolde(), majNotifs()])
+    } else if (st.statut === "echoue") { arreterSuivi(); achat.ecran = "echec"; majNotifs() }
+    else if (st.statut === "expire" || (st.statut === "en_attente" && Date.now() > (st.limite || achat.limite))) { arreterSuivi(); achat.ecran = "delai" }
+    else return
+    afficherAchat()
+}
+
+// --- les notifications (le « SMS » de l'opérateur, les alertes) : la cloche de l'en-tête ---
+let notifsGT5 = []
+let desabonnerNotifs = null
+async function majNotifs() {
+    notifsGT5 = await reserveGT5.notifications().catch(() => [])
+    const nonLues = notifsGT5.filter((n) => !n.lu).length
+    const btn = $("notifs-btn"), pastille = $("notifs-pastille")
+    btn.hidden = !notifsGT5.length
+    pastille.hidden = !nonLues
+    pastille.textContent = nonLues > 9 ? "9+" : String(nonLues)
+    btn.setAttribute("aria-label", nonLues ? `Notifications, ${nonLues} non lue${nonLues > 1 ? "s" : ""}` : "Notifications")
+}
+const TON_NOTIF = { pass_actif: "vert", pass_offert: "vert", paiement_echoue: "rouge", pass_epuise: "rouge", alerte_80: "ambre", alerte_50: "ambre", expire_bientot: "ambre" }
+function ouvrirNotifs() {
+    const liste = $("notifs-liste")
+    liste.replaceChildren()
+    for (const n of notifsGT5) {
+        const li = el("li", `notif notif-${TON_NOTIF[n.type] || "neutre"}`)
+        if (!n.lu) li.classList.add("non-lue")
+        li.innerHTML = `<i aria-hidden="true"></i><div><p>${echapper(n.texte)}</p><small>${echapper(quand(n.cree))}</small></div>`
+        liste.append(li)
+    }
+    $("notifs-vide").hidden = !!notifsGT5.length
+    ouvrirFeuille($("voile-notifs"))
+    reserveGT5.marquerLues().then(majNotifs)
+}
+function brancherNotifs() {
+    desabonnerNotifs?.()
+    desabonnerNotifs = reserveGT5.ecouter((n) => {
+        majNotifs()
+        majSolde()
+        const surLEcran = achat.ecran === "attente" && /^(pass_actif|pass_offert|paiement_echoue)$/.test(n.type)
+        if (surLEcran) return verifierAchat()
+        // en démo, les alertes de décompte sont déjà dites dans la conversation
+        if (reserveGT5.demo && /^(alerte_|pass_epuise)/.test(n.type)) return
+        toast(n.texte)
+    })
+}
+$("notifs-btn").addEventListener("click", ouvrirNotifs)
+
+// la vraie réserve (Supabase) remplace la maquette dès qu'elle est configurée (config.js)
+if (SUPABASE_URL && SUPABASE_CLE_PUBLIQUE && !GT5_PAIEMENT_DEMO) {
+    creerReserveSupabase({ url: SUPABASE_URL, cle: SUPABASE_CLE_PUBLIQUE })
+        .then((r) => { reserveGT5 = r; brancherNotifs(); majSolde(); majNotifs() })
+        .catch(() => { /* hors ligne : la maquette reste, le paiement est fermé */ })
+}
+brancherNotifs()
+majNotifs()
+majSolde()
 
 function remplirReglages() {
     remplirCerveau()
@@ -1815,6 +2439,7 @@ $("r-effacer").addEventListener("click", (e) => {
     const b = e.currentTarget
     if (!b.dataset.confirmer) { b.dataset.confirmer = "1"; b.textContent = "Toucher encore pour confirmer"; return }
     memoire(CLE_HISTO, "[]")
+    reserveGT5.effacer().then(majSolde)
     Object.assign(reglages, REGLAGES_DEFAUT)
     sauverReglages(); appliquerReglages(); remplirReglages()
     toast("Tes données sont effacées")

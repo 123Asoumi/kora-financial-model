@@ -3,3 +3,6 @@ torch
 sentencepiece
 accelerate
 librosa
+anthropic
+google-genai
+openai
